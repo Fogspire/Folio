@@ -1,6 +1,6 @@
 # Form controls
 
-Text fields, checkboxes, radios, selects, progress bars and tabsets with real behaviour, and a `<button>` that clicks.
+Text fields, checkboxes, radios, selects, sliders, progress bars and tabsets with real behaviour, and a `<button>` that clicks.
 ![A text field, a checked toggle and a volume slider](images/form_controls.png)
 
 ## Making `<button>` a button
@@ -86,6 +86,28 @@ The input keeps the focus, the checked state and the click target; the span carr
 ```
 
 RmlUi builds the popup itself. It is the least stylable control here; for a settings screen a segmented control is fully yours.
+
+## Sliders
+
+```html
+<input type="range" class="slider focusable" min="0" max="100" step="1" value="70" data-value="master_volume"/>
+```
+
+`min`, `max` and `step` set the range; `orientation="vertical"` turns it upright. `data-value` writes the value back as the thumb moves, and every change also raises `change` on the input.
+
+The input builds its own children, and these tag selectors style them:
+
+| | |
+|---|---|
+| `slidertrack` | the groove |
+| `sliderbar` | the thumb |
+| `sliderarrowdec`, `sliderarrowinc` | the step arrows at either end |
+
+`/folio/lib/slider.rcss` styles all four on `class="slider"`, hides the arrows, and adds a `.setting` row that lines a label, the slider and its value up in columns.
+
+**A focused slider takes left and right for itself.** They step the value and never reach navigation, so give it `nav: vertical` (the library's `.slider` does): up and down move between settings, left and right adjust.
+
+**The slider does not move:** it is bound to a read-only property. The log carries one warning naming the field as the document opens. Make the property writable; see **[view models](view_models.md)**.
 
 ## Progress bars
 

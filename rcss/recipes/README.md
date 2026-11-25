@@ -11,6 +11,7 @@ Copy one into your own `UI/screens/`, change the strings and the ids, and delete
 | `confirm.rml` | A destructive confirmation, with the safe action focused |
 | `dialogue.rml` | A line that types itself out, with emphasis, a shared place name and a continue prompt |
 | `nameplate.rml` | A marker document: a plate above a head, laid out at the component's Size |
+| `compass.rml` | A heading strip with objective pips and a readout, wrapping past north |
 | `subtitles.rml` | Close captions: a stack of spoken lines, newest bright, each on its own clock |
 | `prompts.rml` | Every drawn glyph the library ships |
 | `bindings.rml` | A rebinding list over `UFolioInputBindings` |

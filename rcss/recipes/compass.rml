@@ -1,0 +1,84 @@
+<rml>
+<head>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/* A heading strip across the top of a HUD: a tape of labels slides sideways inside a clipped
+		   window, objectives ride on it as pips, and the heading reads out underneath.
+
+		   Reads Heading (-180..180, 0 is north) and Markers (each a Bearing, degrees off the view
+		   direction, -180..180). Scale is 4dp per degree throughout. */
+		body {
+			background-color: transparent;
+			font-family: Inter;
+			color: #e8e8f0;
+			font-size: 0.95rem;
+			width: 100%;
+			height: 100%;
+		}
+
+		/* 360dp at 4dp per degree shows 90 degrees. */
+		.compass {
+			position: absolute;
+			top: 24dp;
+			left: 50%;
+			margin-left: -180dp;
+			width: 360dp;
+			height: 28dp;
+			overflow: hidden;
+		}
+
+		/* In flow on purpose: an absolutely positioned tape escapes the window's clip. No transition,
+		   or crossing south spins it the long way round. */
+		.tape {
+			width: 2880dp;
+			white-space: nowrap;
+		}
+
+		.cell {
+			display: inline-block;
+			width: 60dp;
+			text-align: center;
+			color: #e8e8f099;
+		}
+
+		.cell.major { color: #e8e8f0; font-weight: bold; }
+		.cell.inter { color: #e8e8f0cc; }
+
+		.pip {
+			position: absolute;
+			left: 50%;
+			top: 18dp;
+			width: 8dp;
+			height: 8dp;
+			margin-left: -4dp;
+			background-color: #f2d14b;
+		}
+
+		.readout {
+			position: absolute;
+			top: 56dp;
+			left: 50%;
+			margin-left: -30dp;
+			width: 60dp;
+			text-align: center;
+			font-weight: bold;
+			border: 1dp #e8e8f0;
+		}
+	</style>
+</head>
+
+<body data-model="compass">
+	<div class="compass">
+		<!-- The lap twice, so the window never runs off the end. -1290dp centres the second lap's N at Heading 0. -->
+		<div class="tape" data-style-transform="'translateX(' + (-1290 - Heading * 4) + 'dp)'">
+			<span class="cell major">N</span><span class="cell">15</span><span class="cell">30</span><span class="cell inter">NE</span><span class="cell">60</span><span class="cell">75</span><span class="cell major">E</span><span class="cell">105</span><span class="cell">120</span><span class="cell inter">SE</span><span class="cell">150</span><span class="cell">165</span><span class="cell major">S</span><span class="cell">195</span><span class="cell">210</span><span class="cell inter">SW</span><span class="cell">240</span><span class="cell">255</span><span class="cell major">W</span><span class="cell">285</span><span class="cell">300</span><span class="cell inter">NW</span><span class="cell">330</span><span class="cell">345</span>
+			<span class="cell major">N</span><span class="cell">15</span><span class="cell">30</span><span class="cell inter">NE</span><span class="cell">60</span><span class="cell">75</span><span class="cell major">E</span><span class="cell">105</span><span class="cell">120</span><span class="cell inter">SE</span><span class="cell">150</span><span class="cell">165</span><span class="cell major">S</span><span class="cell">195</span><span class="cell">210</span><span class="cell inter">SW</span><span class="cell">240</span><span class="cell">255</span><span class="cell major">W</span><span class="cell">285</span><span class="cell">300</span><span class="cell inter">NW</span><span class="cell">330</span><span class="cell">345</span>
+		</div>
+		<div class="pip"
+			data-for="m : Markers"
+			data-visible="m.Bearing &gt; -45 &amp;&amp; m.Bearing &lt; 45"
+			data-style-transform="'translateX(' + m.Bearing * 4 + 'dp)'"></div>
+	</div>
+	<div class="readout">{{ (Heading &lt; 0 ? Heading + 360 : Heading) | format(0) }}</div>
+</body>
+</rml>

@@ -1,6 +1,7 @@
 import type { Dialog } from './Dialogs';
 import type { Target } from './edit/target';
 import { Diagnostic, EngineClient, Inspection, TreeNode } from './engine';
+import { showPanel } from './dock';
 import { BuildStatus, host, HostState, ProjectInfo, TreeFile, UpdateStatus } from './host';
 import { COMMANDS, keysFor, toAccelerator } from './keys';
 import { formatModel } from './lang/formatting';
@@ -98,7 +99,7 @@ export interface State {
 	/** Which of the Folio checkout's own builds are behind its sources, and why. */
 	builds: BuildStatus;
 	/** A build the Terminal panel is asked to run in place of a shell. */
-	terminalBuild: keyof BuildStatus | null;
+	terminalBuild: keyof BuildStatus | 'studio' | null;
 	status: string;
 	/** Every status message shown this session, oldest first, so one that was replaced can still be read. */
 	messages: { time: number; text: string }[];
@@ -1155,18 +1156,30 @@ export async function saveAll() {
 	for (const path of Object.keys(store.get().dirty)) await save(path);
 }
 
+/** Asks what to do with unsaved changes before Studio goes away. False when the person backs out. */
+async function settleUnsaved(): Promise<boolean> {
+	const unsaved = Object.keys(store.get().dirty);
+	if (!unsaved.length) return true;
+	const names = unsaved.length === 1 ? basename(unsaved[0]) : unsaved.length + ' files';
+	const answer = await ask('Save changes to ' + names + '?', 'They are lost if you exit without saving.', ['Cancel', "Don't Save", 'Save'], 'Save');
+	if (answer === 'Save') {
+		await saveAll();
+		return Object.keys(store.get().dirty).length === 0;
+	}
+	return answer === "Don't Save";
+}
+
+/** Builds Studio from its checkout in the Terminal panel, which starts it again when the build succeeds. */
+export async function rebuildAndRestart() {
+	if (store.get().terminalBuild !== null) return setStatus('A build is already running');
+	if (!(await settleUnsaved())) return;
+	showPanel('terminal');
+	store.set({ terminalBuild: 'studio' });
+}
+
 /** Closes Studio, asking first when there are unsaved changes. */
 export async function quit() {
-	const unsaved = Object.keys(store.get().dirty);
-	if (unsaved.length) {
-		const names = unsaved.length === 1 ? basename(unsaved[0]) : unsaved.length + ' files';
-		const answer = await ask('Save changes to ' + names + '?', 'They are lost if you exit without saving.', ['Cancel', "Don't Save", 'Save'], 'Save');
-		if (answer === 'Save') {
-			await saveAll();
-			if (Object.keys(store.get().dirty).length) return;
-		}
-		else if (answer !== "Don't Save") return;
-	}
+	if (!(await settleUnsaved())) return;
 	host.quit(0);
 }
 

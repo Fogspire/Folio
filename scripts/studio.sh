@@ -50,6 +50,8 @@ sync_version() {
 install_dependencies() {
 	# Reinstalled when the lockfile has moved on from what is installed, which is what a pull does.
 	if [[ ! -d "$studio/node_modules" || "$studio/package-lock.json" -nt "$studio/node_modules/.package-lock.json" ]]; then
+		# A running Studio holds its own files open, and an install that fails half-way leaves none of them.
+		[[ -z "${FOLIO_STUDIO_RUNNING:-}" ]] || folio_die "the dependencies have changed. Exit Folio Studio and run ./scripts/studio.sh"
 		echo "Installing dependencies..."
 		(cd "$studio" && npm ci --no-audit --no-fund) || folio_die "npm ci failed."
 	fi

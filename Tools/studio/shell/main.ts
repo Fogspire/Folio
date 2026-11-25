@@ -177,7 +177,7 @@ function gitBash(): string | null {
 }
 
 /** Starts a process in a pseudo-terminal whose output and exit the page receives by id, or says why it could not. */
-function spawnTerminal(file: string, args: string[], directory: string, cols: number, rows: number): number | string {
+function spawnTerminal(file: string, args: string[], directory: string, cols: number, rows: number, env: Record<string, string> = {}): number | string {
 	try {
 		const pty: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
 		const id = nextTerminal++;
@@ -186,15 +186,15 @@ function spawnTerminal(file: string, args: string[], directory: string, cols: nu
 			cols: Math.max(2, cols),
 			rows: Math.max(2, rows),
 			cwd: fs.existsSync(directory) ? directory : app.getPath('home'),
-			env: process.env as Record<string, string>,
+			env: { ...(process.env as Record<string, string>), ...env },
 		});
 		terminals.set(id, terminal);
 		terminal.onData((data) => {
 			if (window && !window.isDestroyed()) window.webContents.send('terminal-data', id, data);
 		});
-		terminal.onExit(() => {
+		terminal.onExit(({ exitCode }) => {
 			terminals.delete(id);
-			if (window && !window.isDestroyed()) window.webContents.send('terminal-exit', id);
+			if (window && !window.isDestroyed()) window.webContents.send('terminal-exit', id, exitCode);
 		});
 		return id;
 	} catch (error) {
@@ -294,6 +294,7 @@ function buildMenu() {
 				item('Revert Unsaved Changes', 'revert-all'),
 				separator,
 				item('Create Shortcuts', 'create-shortcuts'),
+				...(app.isPackaged ? [] : [item('Rebuild and Restart', 'rebuild-restart')]),
 				separator,
 				process.platform === 'darwin' ? { role: 'close' } : item('Exit', 'quit'),
 			],
@@ -554,10 +555,17 @@ function registerIpc() {
 		return spawnTerminal(file, args, directory, cols, rows);
 	});
 	// Only Folio's own build scripts, named rather than passed, so the page cannot run anything else this way.
-	ipcMain.handle('terminal-build', (_event, which: keyof typeof BUILD_SCRIPTS, cols: number, rows: number) => {
+	ipcMain.handle('terminal-build', (_event, which: keyof typeof BUILD_SCRIPTS | 'studio', cols: number, rows: number) => {
+		const bash = process.platform === 'win32' ? gitBash() : '/bin/bash';
+		if (which === 'studio') {
+			// The checkout this Studio runs from, which need not be the one the open project uses.
+			const checkout = path.resolve(studioDir, '..', '..');
+			if (app.isPackaged || !fs.existsSync(path.join(checkout, 'scripts', 'studio.sh'))) return 'This copy of Folio Studio was not built from a checkout, so there is nothing to rebuild it from.';
+			if (!bash) return `Git Bash was not found. Run scripts/studio.sh build from a bash shell in ${checkout}.`;
+			return spawnTerminal(bash, ['-c', `cd "${forward(checkout)}" && ./scripts/studio.sh build`], checkout, cols, rows, { FOLIO_STUDIO_RUNNING: '1' });
+		}
 		const script = project && BUILD_SCRIPTS[which];
 		if (!project || !script) return 'Nothing to build.';
-		const bash = process.platform === 'win32' ? gitBash() : '/bin/bash';
 		if (!bash) return `Git Bash was not found. Run ${script} from a bash shell in ${project.folioRoot}.`;
 		return spawnTerminal(bash, ['-c', `cd "${forward(project.folioRoot)}" && ./${script}`], project.folioRoot, cols, rows);
 	});
@@ -666,6 +674,13 @@ function registerIpc() {
 		return found?.accelerator ?? null;
 	});
 	ipcMain.on('test-log', (_event, line: string) => console.log(line));
+	ipcMain.on('relaunch', () => {
+		// A scripted test would relaunch into itself.
+		if (testing) return console.log('[relaunch]');
+		closeTerminals();
+		app.relaunch();
+		app.exit(0);
+	});
 	ipcMain.on('quit', (_event, code: number) => {
 		closeTerminals();
 		app.exit(code);

@@ -24,7 +24,7 @@ const host = {
 	openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
 	checkUpdates: () => ipcRenderer.invoke('check-updates'),
 	checkBuilds: (): Promise<{ libraries: string | null; preview: string | null }> => ipcRenderer.invoke('check-builds'),
-	terminalBuild: (which: 'libraries' | 'preview', cols: number, rows: number): Promise<number | string> =>
+	terminalBuild: (which: 'libraries' | 'preview' | 'studio', cols: number, rows: number): Promise<number | string> =>
 		ipcRenderer.invoke('terminal-build', which, cols, rows),
 	onFilesChanged: (callback: (paths: string[]) => void) => {
 		ipcRenderer.on('files-changed', (_event, paths: string[]) => callback(paths));
@@ -54,8 +54,8 @@ const host = {
 		ipcRenderer.on('terminal-data', listener);
 		return () => { ipcRenderer.removeListener('terminal-data', listener); };
 	},
-	onTerminalExit: (callback: (id: number) => void) => {
-		const listener = (_event: unknown, id: number) => callback(id);
+	onTerminalExit: (callback: (id: number, code: number) => void) => {
+		const listener = (_event: unknown, id: number, code: number) => callback(id, code);
 		ipcRenderer.on('terminal-exit', listener);
 		return () => { ipcRenderer.removeListener('terminal-exit', listener); };
 	},
@@ -71,6 +71,7 @@ const host = {
 	testContextMenu: (id: string): Promise<string[]> => ipcRenderer.invoke('test-context-menu', id),
 	testLog: (line: string) => ipcRenderer.send('test-log', line),
 	quit: (code: number) => ipcRenderer.send('quit', code),
+	relaunch: () => ipcRenderer.send('relaunch'),
 };
 
 contextBridge.exposeInMainWorld('host', host);

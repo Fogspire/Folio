@@ -72,12 +72,18 @@ export function TerminalPanel() {
 		});
 
 		const offData = host.onTerminalData((from, data) => { if (from === attached.current) terminal.write(data); });
-		const offExit = host.onTerminalExit((from) => {
+		const offExit = host.onTerminalExit((from, code) => {
 			if (from !== attached.current) return;
 			attached.current = null;
 			if (building.current) {
+				const built = store.get().terminalBuild;
 				building.current = false;
 				store.set({ terminalBuild: null });
+				if (built === 'studio') {
+					if (code === 0) return host.relaunch();
+					terminal.write('\r\n[the build failed, so Studio was not restarted; press Enter for a shell]\r\n');
+					return;
+				}
 				checkBuilds();
 				terminal.write('\r\n[the build finished; press Enter for a shell]\r\n');
 			} else {

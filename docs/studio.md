@@ -26,7 +26,7 @@ Then:
 
 Every edit is a change to the `.rml` or `.rcss` text, and nothing else in the file moves. Edit by hand in **Code**, VSCode or anywhere else; Studio picks up changes from disk.
 
-To start it without a terminal, choose **File > Create Shortcuts**, or run `./scripts/studio.sh shortcut`. Either adds Folio Studio to the desktop and Start menu on Windows, the applications menu on Linux, and `~/Applications` on macOS. The shortcut opens the last build, so after a `git pull` run `./scripts/studio.sh build`.
+To start it without a terminal, choose **File > Create Shortcuts**, or run `./scripts/studio.sh shortcut`. Either adds Folio Studio to the desktop and Start menu on Windows, the applications menu on Linux, and `~/Applications` on macOS. The shortcut opens the last build, so after a `git pull` choose **File > Rebuild and Restart**, or run `./scripts/studio.sh build`. If the pull changed Studio's dependencies, exit Studio and run `./scripts/studio.sh` instead.
 
 Every panel, mouse action and shortcut is in the [Folio Studio reference](studio_reference.md).
 

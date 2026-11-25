@@ -236,6 +236,11 @@ function rememberRecent(root: string) {
 }
 
 /** The Unreal project this checkout is a plugin of, which is what running Studio from inside one means. */
+/** The most recently opened project that still exists on disk. */
+function lastProject(): string | null {
+	return readRecent().find((root) => fs.existsSync(root)) ?? null;
+}
+
 function enclosingProject(): string | null {
 	if (app.isPackaged) return null;
 	const plugins = path.dirname(bundledFolio);
@@ -390,7 +395,7 @@ function registerIpc() {
 	ipcMain.handle('state', () => ({
 		version: app.getVersion(),
 		recent: readRecent(),
-		initialProject: argument('project') ?? enclosingProject() ?? readRecent()[0] ?? null,
+		initialProject: argument('project') ?? lastProject() ?? enclosingProject() ?? null,
 		initialDocument: argument('open') ?? null,
 		platform: process.platform,
 		shots: argument('shots') ?? null,

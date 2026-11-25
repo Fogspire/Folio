@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.0
+* Compass recipe, `rcss/recipes/compass.rml`: a heading strip that wraps past north, with objective pips and a heading readout
+* Studio opens the project you last had open, rather than the project its own checkout sits in
+
 ## 1.17.0
 * Fixed a crash when a document using `display: grid` is opened a second time. In Studio it turned the canvas black and stopped every panel updating
 * When Studio's renderer crashes, a bar over the canvas says which document it was on, with **Copy Details** for a bug report and **Restart**

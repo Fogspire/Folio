@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0
+* Fixed a crash when a document using `display: grid` is opened a second time. In Studio it turned the canvas black and stopped every panel updating
+* When Studio's renderer crashes, a bar over the canvas says which document it was on, with **Copy Details** for a bug report and **Restart**
+* **File > Rebuild and Restart** builds Studio from its checkout and starts it again, for after a `git pull`
+* Sliders are documented in [docs/form_controls.md](docs/form_controls.md#sliders)
+
 ## 1.16.0
 * Studio has its own colour picker in **Properties** and for the canvas and bake backgrounds: a saturation square and hue strip, HSV, RGB or HSL sliders with alpha, hex with copy and paste, an eyedropper, and swatches of recent picks, the document's colours and shades. The canvas updates while you drag; the document is written once when the picker closes, so one undo takes back a whole pick
 * **Ctrl+Q** (**File > Exit**) closes Studio, and asks to save first when there are unsaved changes

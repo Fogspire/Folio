@@ -66,6 +66,8 @@ export interface State {
 	/** The .rml on the canvas, as a host path. */
 	document: string | null;
 	documentOpen: boolean;
+	/** Set once the renderer has crashed: what it reported, and the document it was showing. */
+	engineCrash: { message: string; document: string | null } | null;
 	openFiles: string[];
 	activeFile: string | null;
 	dirty: Record<string, true>;
@@ -124,6 +126,7 @@ export const store = createStore<State>({
 	engineReady: false,
 	document: null,
 	documentOpen: false,
+	engineCrash: null,
 	openFiles: [],
 	activeFile: null,
 	dirty: {},
@@ -329,6 +332,15 @@ export function toggleUpdateCheck() {
 }
 
 async function bootEngine() {
+	engine.onCrash = (message) => {
+		const crashed = store.get().document;
+		// The document comes off the canvas, so the restart does not open straight back into the crash.
+		store.set({
+			engineCrash: { message, document: crashed }, document: null, documentOpen: false,
+			tree: null, selection: null, hover: null, inspection: null,
+			status: 'The renderer crashed' + (crashed ? ' on ' + basename(crashed) : '') + ': ' + message,
+		});
+	};
 	engine.acceptsKeys = () => store.get().mode === 'play' && document.activeElement === engine.canvas;
 	await engine.boot();
 	store.set({ engineReady: true });
@@ -1131,6 +1143,12 @@ export async function revertFiles(paths: string[]) {
 
 export function revertAll() {
 	return revertFiles(Object.keys(store.get().dirty));
+}
+
+/** Loads Studio again with the same project and tabs, which is the only way back from a renderer crash. */
+export async function restart() {
+	await saveAll();
+	location.reload();
 }
 
 export async function saveAll() {

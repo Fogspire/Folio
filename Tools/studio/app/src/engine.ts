@@ -151,6 +151,13 @@ declare function createFolioEngine(options: Record<string, unknown>): Promise<En
 
 const KEY_EVENTS = new Set(['keydown', 'keypress', 'keyup']);
 
+/** What each renderer call answers once the renderer has crashed: the same as with no document open. */
+const AFTER_CRASH: Partial<Record<keyof NativeEngine, unknown>> = {
+	open: false, isOpen: false, setInlineProperty: false, screenshot: false, bake: false,
+	hitTest: '[]', diagnostics: '[]', checks: '[]',
+	tree: 'null', inspect: 'null', accessibilityTree: 'null', checkFlashing: 'null', activity: 'null',
+};
+
 /**
  * The real Folio renderer, compiled to WebAssembly and drawing into one canvas.
  *
@@ -163,6 +170,9 @@ export class EngineClient {
 	private gated = new Map<EventListener, EventListener>();
 	readonly canvas = document.createElement('canvas');
 	readonly log: string[] = [];
+	/** The error that stopped the renderer, which stays stopped until the page is loaded again. */
+	crashed: string | null = null;
+	onCrash: (message: string) => void = () => {};
 	/** Whether the document, rather than the editor around it, should receive the keyboard. */
 	acceptsKeys: () => boolean = () => false;
 	/**
@@ -216,9 +226,30 @@ export class EngineClient {
 			printErr: (line: string) => this.record(line),
 			preRun: [(module: { ENV: Record<string, string> }) => { module.ENV.FOLIO_ROOT = '/folio'; }],
 		});
-		this.native = new this.module.Engine();
+		this.native = this.guarded(new this.module.Engine());
 		// The canvas element's own background is what shows behind the document.
 		this.native.setTransparent(true);
+	}
+
+	/**
+	 * Wraps the renderer so that a trap inside it is reported once and every call from then on answers
+	 * as if no document were open. A trap leaves the module's memory in no state to be called again.
+	 */
+	private guarded(native: NativeEngine): NativeEngine {
+		return new Proxy(native, {
+			get: (target, name: keyof NativeEngine) => (...args: unknown[]) => {
+				if (this.crashed === null) {
+					try {
+						return (target[name] as (...args: unknown[]) => unknown)(...args);
+					} catch (error) {
+						this.crashed = error instanceof Error ? error.message : String(error);
+						console.error(error);
+						this.onCrash(this.crashed);
+					}
+				}
+				return AFTER_CRASH[name];
+			},
+		});
 	}
 
 	private record(line: string) {

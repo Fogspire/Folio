@@ -209,6 +209,8 @@ run_tests() {
 	run_scripted player "$scratch/player" UI/screens/skill_tree.rml
 	echo "Colour picker"
 	run_scripted colour "$scratch/colour" UI/screens/test.rml
+	echo "Renderer crash"
+	run_scripted crash "$scratch/activity" UI/screens/test.rml
 
 	rm -rf "$scratch"
 	[[ $failed -eq 0 ]] || folio_die "scripted tests failed."

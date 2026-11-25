@@ -2030,6 +2030,15 @@ select {
 	color: var(--text);
 }
 
+.crash-banner {
+	border-left: 2px solid var(--error);
+}
+
+.crash-detail {
+	color: var(--text-dim);
+	user-select: text;
+}
+
 .library-banner input {
 	width: 160px;
 	background: var(--bg-panel);

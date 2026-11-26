@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.18.1
+* Fixed MSVC warning C4996 (`sscanf`) when building FolioCore
+
 ## 1.18.0
 * Compass recipe, `rcss/recipes/compass.rml`: a heading strip that wraps past north, with objective pips and a heading readout
 * Studio opens the project you last had open, rather than the project its own checkout sits in

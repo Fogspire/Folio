@@ -103,11 +103,24 @@ namespace Folio
 				break;
 			case 'C':
 				Arg.Kind = FShaderFilterArg::EKind::Colour;
-				if (std::sscanf(Body.c_str(), "%f,%f,%f,%f", &Arg.Colour[0], &Arg.Colour[1], &Arg.Colour[2], &Arg.Colour[3]) != 4)
+			{
+				const char* Cursor = Body.c_str();
+				for (int Channel = 0; Channel < 4; ++Channel)
 				{
-					return false;
+					if (Channel > 0 && *Cursor++ != ',')
+					{
+						return false;
+					}
+					char* End = nullptr;
+					Arg.Colour[Channel] = std::strtof(Cursor, &End);
+					if (End == Cursor)
+					{
+						return false;
+					}
+					Cursor = End;
 				}
 				break;
+			}
 			case 'W':
 				Arg.Kind = FShaderFilterArg::EKind::Word;
 				Arg.Word = Body;

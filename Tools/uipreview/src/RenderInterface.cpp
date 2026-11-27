@@ -34,13 +34,8 @@ bool HasExtension(const std::string& source, const std::string& extension)
 		[](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); });
 }
 
-/**
- * RmlUi's own texture loader reads uncompressed TGA and nothing else, so every real atlas
- * would fail to load. Reads through the file interface rather than the filesystem, which is
- * what makes root-relative paths and the /folio/ mount work.
- */
-bool LoadPng(const std::string& source, std::vector<unsigned char>& out_pixels, Rml::Vector2i& out_size,
-	bool premultiply = true)
+/** Reads a whole file through the file interface, which is what makes root-relative paths and the /folio/ mount work. */
+bool ReadFileBytes(const std::string& source, std::vector<unsigned char>& out_bytes)
 {
 	Rml::FileInterface* files = Rml::GetFileInterface();
 	Rml::FileHandle file = files->Open(source);
@@ -51,12 +46,16 @@ bool LoadPng(const std::string& source, std::vector<unsigned char>& out_pixels, 
 	const size_t length = files->Tell(file);
 	files->Seek(file, 0, SEEK_SET);
 
-	std::vector<unsigned char> encoded(length);
-	const size_t read = files->Read(encoded.data(), length, file);
+	out_bytes.resize(length);
+	const size_t read = files->Read(out_bytes.data(), length, file);
 	files->Close(file);
-	if (read != length)
-		return false;
+	return read == length;
+}
 
+/** RmlUi's own texture loader reads uncompressed TGA and nothing else, so every real atlas would fail to load. */
+bool DecodePng(const std::vector<unsigned char>& encoded, std::vector<unsigned char>& out_pixels, Rml::Vector2i& out_size,
+	bool premultiply = true)
+{
 	unsigned width = 0;
 	unsigned height = 0;
 	if (lodepng::decode(out_pixels, width, height, encoded) != 0)
@@ -77,6 +76,13 @@ bool LoadPng(const std::string& source, std::vector<unsigned char>& out_pixels, 
 
 	out_size = {int(width), int(height)};
 	return true;
+}
+
+bool LoadPng(const std::string& source, std::vector<unsigned char>& out_pixels, Rml::Vector2i& out_size,
+	bool premultiply = true)
+{
+	std::vector<unsigned char> encoded;
+	return ReadFileBytes(source, encoded) && DecodePng(encoded, out_pixels, out_size, premultiply);
 }
 
 std::string Basename(const std::string& path)
@@ -167,20 +173,28 @@ Rml::TextureHandle PreviewRenderInterface::LoadTexture(Rml::Vector2i& texture_di
 		// from it scales like text. Without it, this is ordinary art.
 		const bool is_field = !Folio::MsdfSidecarPathFor(source).empty();
 
-		std::vector<unsigned char> pixels;
-		Rml::Vector2i size;
-		if (LoadPng(source, pixels, size, !is_field))
+		std::vector<unsigned char> encoded;
+		if (ReadFileBytes(source, encoded))
 		{
-			texture_dimensions = size;
-
-			if (is_field)
+			if (!is_field)
 			{
-				if (const Rml::TextureHandle field = LoadFieldAtlas(source, pixels, size))
-					return field;
+				if (const Rml::TextureHandle image = LoadCachedImage(source, std::move(encoded), texture_dimensions))
+					return image;
 			}
+			else
+			{
+				std::vector<unsigned char> pixels;
+				Rml::Vector2i size;
+				if (DecodePng(encoded, pixels, size, false))
+				{
+					texture_dimensions = size;
+					if (const Rml::TextureHandle field = LoadFieldAtlas(source, pixels, size))
+						return field;
 
-			return RenderInterface_GL3::GenerateTexture(
-				Rml::Span<const Rml::byte>(pixels.data(), pixels.size()), size);
+					return RenderInterface_GL3::GenerateTexture(
+						Rml::Span<const Rml::byte>(pixels.data(), pixels.size()), size);
+				}
+			}
 		}
 	}
 	else if (const Rml::TextureHandle handle = RenderInterface_GL3::LoadTexture(texture_dimensions, source))
@@ -222,8 +236,110 @@ Rml::TextureHandle PreviewRenderInterface::LoadTexture(Rml::Vector2i& texture_di
 	return handle;
 }
 
+Rml::TextureHandle PreviewRenderInterface::LoadCachedImage(const std::string& source, std::vector<unsigned char> encoded,
+	Rml::Vector2i& out_size)
+{
+	if (const auto found = images.find(source); found != images.end())
+	{
+		CachedImage& image = found->second;
+		if (image.encoded == encoded)
+		{
+			image.requested = true;
+			out_size = image.size;
+			return image.texture;
+		}
+
+		image_sources.erase(image.texture);
+		RenderInterface_GL3::ReleaseTexture(image.texture);
+		images.erase(found);
+	}
+
+	std::vector<unsigned char> pixels;
+	Rml::Vector2i size;
+	if (!DecodePng(encoded, pixels, size))
+		return {};
+
+	const Rml::TextureHandle texture =
+		RenderInterface_GL3::GenerateTexture(Rml::Span<const Rml::byte>(pixels.data(), pixels.size()), size);
+	if (!texture)
+		return {};
+
+	CachedImage& image = images[source];
+	image.encoded = std::move(encoded);
+	image.texture = texture;
+	image.size = size;
+	image.requested = true;
+	image_sources[texture] = source;
+
+	out_size = size;
+	return texture;
+}
+
+void PreviewRenderInterface::SweepImages()
+{
+	for (auto it = images.begin(); it != images.end();)
+	{
+		if (it->second.requested)
+		{
+			it->second.requested = false;
+			it->second.drawn_scale = 0.0f;
+			++it;
+			continue;
+		}
+
+		image_sources.erase(it->second.texture);
+		RenderInterface_GL3::ReleaseTexture(it->second.texture);
+		it = images.erase(it);
+	}
+}
+
+void PreviewRenderInterface::ReleaseImages()
+{
+	for (const auto& [source, image] : images)
+		RenderInterface_GL3::ReleaseTexture(image.texture);
+
+	images.clear();
+	image_sources.clear();
+}
+
+std::vector<PreviewRenderInterface::ImageUse> PreviewRenderInterface::DrawnImages() const
+{
+	std::vector<ImageUse> out;
+	for (const auto& [source, image] : images)
+	{
+		if (image.drawn_scale > 0.0f)
+			out.push_back({source, image.size, image.drawn_scale});
+	}
+	return out;
+}
+
+void PreviewRenderInterface::NoteImageDrawn(const std::string& source, Rml::CompiledGeometryHandle geometry)
+{
+	const auto image = images.find(source);
+	const auto shadow = shadow_geometry.find(geometry);
+	if (image == images.end() || shadow == shadow_geometry.end())
+		return;
+
+	image->second.requested = true;
+
+	// The part of the image this draw shows, in texels, against the pixels it covers. A sprite or a
+	// cropped fit shows part of the image, a tiled one more than all of it.
+	const Rml::Vector2f texels(shadow->second.uv_size.x * float(image->second.size.x),
+		shadow->second.uv_size.y * float(image->second.size.y));
+	if (texels.x <= 0.0f || texels.y <= 0.0f)
+		return;
+
+	const float scale = std::max(shadow->second.size.x / texels.x, shadow->second.size.y / texels.y);
+	image->second.drawn_scale = std::max(image->second.drawn_scale, scale);
+}
+
 void PreviewRenderInterface::ReleaseTexture(Rml::TextureHandle texture)
 {
+	// Kept across reloads, so an edit does not decode every image again. SweepImages frees the ones
+	// the reloaded document stopped using.
+	if (image_sources.find(texture) != image_sources.end())
+		return;
+
 	// The base class would pass the handle straight to glDeleteTextures. A field page's handle is
 	// an index into msdf_bindings, not a GL name, so that deletes whatever texture happens to
 	// share the number - which reads as random geometry losing its texture much later.
@@ -256,14 +372,21 @@ Rml::CompiledGeometryHandle PreviewRenderInterface::CompileGeometry(Rml::Span<co
 
 		Rml::Vector2f minimum = vertices[0].position;
 		Rml::Vector2f maximum = vertices[0].position;
+		Rml::Vector2f uv_minimum = vertices[0].tex_coord;
+		Rml::Vector2f uv_maximum = vertices[0].tex_coord;
 		for (const Rml::Vertex& vertex : vertices)
 		{
 			minimum.x = std::min(minimum.x, vertex.position.x);
 			minimum.y = std::min(minimum.y, vertex.position.y);
 			maximum.x = std::max(maximum.x, vertex.position.x);
 			maximum.y = std::max(maximum.y, vertex.position.y);
+			uv_minimum.x = std::min(uv_minimum.x, vertex.tex_coord.x);
+			uv_minimum.y = std::min(uv_minimum.y, vertex.tex_coord.y);
+			uv_maximum.x = std::max(uv_maximum.x, vertex.tex_coord.x);
+			uv_maximum.y = std::max(uv_maximum.y, vertex.tex_coord.y);
 		}
 		shadow.size = maximum - minimum;
+		shadow.uv_size = uv_maximum - uv_minimum;
 
 		// Whether this is a field is not known until it is drawn, and by then the vertices are
 		// gone, so they are kept here. GL buffers are only built if a draw actually needs them.
@@ -285,6 +408,9 @@ void PreviewRenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry
 				(int)std::lround(shadow->second.size.y));
 		}
 	}
+
+	if (const auto source = image_sources.find(texture); source != image_sources.end())
+		NoteImageDrawn(source->second, geometry);
 
 	const auto binding = msdf_bindings.find(texture);
 	const auto shadow = shadow_geometry.find(geometry);
@@ -697,8 +823,14 @@ unsigned int PreviewRenderInterface::ResolveFill(const std::string& path)
 
 	// Through our own override, because the base class reads uncompressed TGA and nothing else
 	// and a pattern is a PNG like every other piece of art here.
+	// Not through the image cache: a pattern is wrapped to repeat, and kept for the life of the process.
 	Rml::Vector2i size;
-	Rml::TextureHandle handle = LoadTexture(size, path);
+	Rml::TextureHandle handle = {};
+	std::vector<unsigned char> pixels;
+	if (HasExtension(path, ".png") && Folio::MsdfSidecarPathFor(path).empty() && LoadPng(path, pixels, size))
+		handle = RenderInterface_GL3::GenerateTexture(Rml::Span<const Rml::byte>(pixels.data(), pixels.size()), size);
+	else
+		handle = LoadTexture(size, path);
 
 	// A field page's handle is an index, not a GL name, so binding it as a texture would sample
 	// whatever shares the number.

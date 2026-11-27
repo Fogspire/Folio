@@ -59,6 +59,7 @@ public:
 	int FramesPerStep() const { return options.frames; }
 
 	Rml::Context* GetContext() const { return context; }
+	PreviewRenderInterface* GetRenderInterface() const { return render_interface; }
 	Rml::ElementDocument* GetDocument() const { return document; }
 
 	/** Reads the resolved framebuffer and writes it as a PNG. */

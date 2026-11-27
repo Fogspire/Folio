@@ -75,6 +75,10 @@ App::~App()
 	if (rml_initialised)
 		Rml::Shutdown();
 
+	// The image cache outlives RmlUi's release of its textures, and has to go while the GL context is still here.
+	if (render_interface)
+		render_interface->ReleaseImages();
+
 	// RmlUi holds raw pointers to the instancers, so they only go once it has shut down.
 	Folio::ReleaseFolioFontEffects();
 	Folio::ReleaseFolioDecorators();
@@ -1092,6 +1096,7 @@ int App::RunOneShot()
 	if (options.reload_textures)
 	{
 		Rml::ReleaseTextures();
+		render_interface->SweepImages();
 		PumpFrames(options.frames);
 	}
 
@@ -1213,12 +1218,14 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 	else if (reload_styles)
 	{
 		ReloadStyleSheets(context);
+		render_interface->SweepImages();
 		std::printf("reloaded stylesheets\n");
 	}
 	else if (reload_textures)
 	{
 		render_interface->ClearPlaceholders();
 		Rml::ReleaseTextures();
+		render_interface->SweepImages();
 		Rml::ReleaseCompiledGeometry();
 		std::printf("reloaded textures\n");
 	}
@@ -1253,6 +1260,7 @@ void App::RebuildDocument()
 	Rml::Factory::ClearTemplateCache();
 	render_interface->ClearPlaceholders();
 	Rml::ReleaseTextures();
+	render_interface->SweepImages();
 	Rml::ReleaseCompiledGeometry();
 
 	file_interface->ClearOpened();

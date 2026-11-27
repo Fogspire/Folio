@@ -378,13 +378,16 @@ const char* SeverityName(uipreview::Severity severity)
 
 json RecordJson(const uipreview::Record& record)
 {
-	return {
+	json out = {
 		{"severity", SeverityName(record.severity)},
 		{"code", record.code},
 		{"file", record.file},
 		{"line", record.line},
 		{"message", record.message},
 	};
+	if (!record.data.empty())
+		out["data"] = record.data;
+	return out;
 }
 
 json RecordsJson(const uipreview::Diagnostics& diagnostics)

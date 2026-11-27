@@ -2,12 +2,17 @@ import { useState } from 'react';
 import { popup } from '../commands';
 import { showPanel } from '../dock';
 import { Diagnostic } from '../engine';
-import { checkFlashing, revealSource, setContrast, store } from '../session';
+import { checkFlashing, resizeImage, revealSource, setContrast, store } from '../session';
 
 /** One problem as a line of text, in the same shape uipreview prints it. */
 function describe(entry: Diagnostic): string {
 	const where = entry.file ? `${entry.file}${entry.line ? ':' + entry.line : ''}: ` : '';
 	return `${where}${entry.severity}: [${entry.code}] ${entry.message}`;
+}
+
+/** An image the renderer found far larger than it is drawn, which Studio can shrink in place. */
+function resizable(entry: Diagnostic): boolean {
+	return entry.code === 'W-PERF-OVERSIZEDIMAGE' && !!entry.data?.suggestedWidth;
 }
 
 function reveal(entry: Diagnostic) {
@@ -79,11 +84,13 @@ export function ProblemsPanel() {
 									{ id: 'all', label: 'Copy All Problems' },
 									{ separator: true },
 									{ id: 'reveal', label: 'Go to Source', enabled: !!entry.file },
+									...(resizable(entry) ? [{ id: 'resize', label: 'Resize Image...' }] : []),
 								]);
 								if (chosen === 'selection') navigator.clipboard.writeText(selected);
 								else if (chosen === 'one') navigator.clipboard.writeText(describe(entry));
 								else if (chosen === 'all') navigator.clipboard.writeText(shown.map(describe).join('\n'));
 								else if (chosen === 'reveal') reveal(entry);
+								else if (chosen === 'resize') resizeImage(entry);
 							}}
 						>
 							<span className="severity">{entry.severity === 'info' ? 'note' : entry.severity}</span>
@@ -92,6 +99,18 @@ export function ProblemsPanel() {
 								{entry.code}
 								{entry.file ? `  ${entry.file}${entry.line ? ':' + entry.line : ''}` : ''}
 							</span>
+							{resizable(entry) && (
+								<button
+									className="button"
+									title={`Shrinks the file on disk to ${entry.data!.suggestedWidth}x${entry.data!.suggestedHeight}`}
+									onClick={(event) => {
+										event.stopPropagation();
+										resizeImage(entry);
+									}}
+								>
+									Resize...
+								</button>
+							)}
 						</div>
 					))}
 				</div>

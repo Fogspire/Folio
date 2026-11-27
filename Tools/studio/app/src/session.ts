@@ -721,23 +721,75 @@ function describeElement(id: string): string {
 	return node.tag + (firstClass ? '.' + firstClass : '');
 }
 
+/** The stylesheets whose @spritesheet takes its image from this file, by file name. */
+async function spritesheetsUsing(image: string): Promise<string[]> {
+	const name = basename(image).toLowerCase();
+	const found: string[] = [];
+	for (const file of store.get().projectFiles) {
+		if (!/\.(rcss|rml)$/i.test(file)) continue;
+		const text = models.get(key(file))?.getValue() ?? new TextDecoder().decode((await host.readFile(file)) ?? new Uint8Array());
+		for (const sheet of text.matchAll(/@spritesheet[^{]*\{([^}]*)\}/g)) {
+			const src = /\bsrc\s*:\s*([^;]+);/.exec(sheet[1])?.[1].trim() ?? '';
+			if (basename(src.replace(/["']/g, '')).toLowerCase() === name) found.push(file);
+		}
+	}
+	return found;
+}
+
+/** Shrinks an image the renderer found far larger than the document draws it, in place, after asking. */
+export async function resizeImage(entry: Diagnostic) {
+	const data = entry.data ?? {};
+	const path = resolveSourcePath(String(data.path ?? ''));
+	const width = Number(data.suggestedWidth);
+	const height = Number(data.suggestedHeight);
+	if (!path || !(width > 0) || !(height > 0)) return;
+
+	const sheets = await spritesheetsUsing(path);
+	if (sheets.length) {
+		await ask(
+			basename(path) + ' is a sprite sheet',
+			`${sheets.map(basename).join(', ')} cut${sheets.length === 1 ? 's' : ''} sprites from it by pixel position, so a smaller image would put them in the wrong place. Rebuild the sheet with smaller sprites instead.`,
+			['OK'],
+		);
+		return;
+	}
+
+	const before = `${data.width}x${data.height}`;
+	const choice = await ask(
+		`Resize ${basename(path)} to ${width}x${height}?`,
+		`It is ${before} and is replaced on disk, which cannot be undone. Keep a copy first if you need the original.`,
+		['Cancel', 'Resize'],
+		'Resize',
+	);
+	if (choice !== 'Resize') return;
+
+	const png = await host.readFile(path);
+	if (!png) {
+		await ask('Nothing was resized', `${path} could not be read.`, ['OK']);
+		return;
+	}
+	const image = await decodePng(png);
+	const result = new OffscreenCanvas(width, height);
+	result.getContext('2d')!.drawImage(halveTo(image, width, height), 0, 0, width, height);
+	const blob = await result.convertToBlob({ type: 'image/png' });
+	await host.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+	setStatus(`Resized ${basename(path)} from ${before} to ${width}x${height}`);
+}
+
 /** Asks how to bake an element, then bakes it. */
 export function askBake(id: string) {
 	if (engine.isOpen) store.set({ dialog: { kind: 'bake', id, name: describeElement(id) } });
 }
 
+function decodePng(png: Uint8Array): Promise<ImageBitmap> {
+	return createImageBitmap(new Blob([png.slice()], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'premultiply' });
+}
+
 /**
- * Brings a bake to its size and puts it over its background.
- *
  * Halves the image until it reaches the size asked for: each halving averages four pixels into one,
- * so every sample drawn counts, which one large step down does not. The background goes under last,
- * so the averaging is of the element's own edge and not of the edge against a colour.
+ * so every sample drawn counts, which one large step down does not.
  */
-async function finishBake(png: Uint8Array, factor: number, background: string | null): Promise<Uint8Array> {
-	if (factor <= 1 && !background) return png;
-	const image = await createImageBitmap(new Blob([png.slice()], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'premultiply' });
-	const width = Math.max(1, Math.round(image.width / factor));
-	const height = Math.max(1, Math.round(image.height / factor));
+function halveTo(image: ImageBitmap, width: number, height: number): CanvasImageSource {
 	let source: CanvasImageSource = image;
 	let current = { width: image.width, height: image.height };
 	while (current.width > width || current.height > height) {
@@ -750,6 +802,19 @@ async function finishBake(png: Uint8Array, factor: number, background: string | 
 		source = canvas;
 		current = next;
 	}
+	return source;
+}
+
+/**
+ * Brings a bake to its size and puts it over its background. The background goes under last, so the
+ * averaging is of the element's own edge and not of the edge against a colour.
+ */
+async function finishBake(png: Uint8Array, factor: number, background: string | null): Promise<Uint8Array> {
+	if (factor <= 1 && !background) return png;
+	const image = await decodePng(png);
+	const width = Math.max(1, Math.round(image.width / factor));
+	const height = Math.max(1, Math.round(image.height / factor));
+	const source = halveTo(image, width, height);
 
 	const result = new OffscreenCanvas(width, height);
 	const context = result.getContext('2d')!;

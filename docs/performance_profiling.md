@@ -100,6 +100,8 @@ Canvas->MarkDirty(TEXT("my own reason"));
 
 **`uipreview --strict` fails with `W-PERF-RESIZINGLAYER`.** A layer effect sits on an element whose box is transitioned. Transition `transform: scaleX()` on a fixed box instead, or bake the effect and animate the texture.
 
+**`uipreview` or Folio Studio reports `W-PERF-OVERSIZEDIMAGE`.** An image is far larger than the document draws it, and every copy costs its full size in memory once decoded: 95 MB for a 5000x5000 PNG. Resize it to the size the warning names; in Folio Studio, **Resize...** on the row in **Problems** does it in place.
+
 **A baked effect is faint and the wrong shape in game.** It was baked with the preview, where the same inset shadow peaks at alpha 16 instead of the engine's 70, with a different falloff. `uipreview --bake` refuses these with `E-BAKE-NEEDSENGINE` and prints the `folio.Bake` line to use; re-bake with that.
 
 **A bake comes out empty, or `folio bake: '<selector>' is animating`.** A running animation drives the property itself and RmlUi does not reliably release it for the bake. Put no state classes on the baker's `body`: present every layer plainly and let each bake raise its own.

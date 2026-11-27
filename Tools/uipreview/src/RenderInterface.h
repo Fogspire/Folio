@@ -79,6 +79,21 @@ public:
 	/** Drops the placeholder cache, so a reload picks up art that has since appeared. */
 	void ClearPlaceholders();
 
+	/** Frees cached images nothing asked for since the last sweep. Call after Rml::ReleaseTextures. */
+	void SweepImages();
+	/** Frees every cached image. Before the GL context goes. */
+	void ReleaseImages();
+
+	struct ImageUse {
+		std::string source;
+		Rml::Vector2i size;
+		/** The most screen pixels one texel covered, at this viewport. */
+		float drawn_scale = 0.0f;
+	};
+
+	/** Every cached PNG drawn since the last sweep. */
+	std::vector<ImageUse> DrawnImages() const;
+
 	int MsdfDrawCount() const { return msdf_draw_count; }
 	void SetMsdfSharpen(float value) { msdf_sharpen = value; }
 
@@ -95,6 +110,8 @@ private:
 	    field. The base class owns its copy and will not share it. */
 	struct ShadowGeometry {
 		Rml::Vector2f size;
+		/** How much of the texture the geometry spans, as a fraction of it on each axis. */
+		Rml::Vector2f uv_size;
 		std::vector<Rml::Vertex> vertices;
 		std::vector<int> indices;
 		MsdfGeometry msdf;
@@ -102,6 +119,25 @@ private:
 
 	Diagnostics& diagnostics;
 	MissingAssets& missing_assets;
+
+	/**
+	 * Decoded PNGs by source, kept while RmlUi releases its textures on every reload. Decoding a large
+	 * image takes long enough to stall Studio on each pause in typing; comparing its bytes does not.
+	 */
+	struct CachedImage {
+		std::vector<unsigned char> encoded;
+		Rml::TextureHandle texture = {};
+		Rml::Vector2i size;
+		bool requested = false;
+		float drawn_scale = 0.0f;
+	};
+
+	std::map<std::string, CachedImage> images;
+	std::map<Rml::TextureHandle, std::string> image_sources;
+
+	/** The cached texture for these bytes, decoding them only when they differ from what is cached. */
+	Rml::TextureHandle LoadCachedImage(const std::string& source, std::vector<unsigned char> encoded, Rml::Vector2i& out_size);
+	void NoteImageDrawn(const std::string& source, Rml::CompiledGeometryHandle geometry);
 
 	/** Placeholder texture handle to the name it stands in for. */
 	std::map<Rml::TextureHandle, std::string> placeholder_names;

@@ -65,9 +65,10 @@ The rest of the layer and invalidation commands are in the [console reference](c
 | `W-PERF-RESIZINGLAYER` | A layer effect on an element whose box is transitioned. The expensive one, and the only one `--strict` fails on |
 | `I-PERF-FULLSCREENLAYER` | A layer effect covering at least 75% of the viewport |
 | `I-PERF-LAYERCOUNT` | How many elements draw one at all |
+| `W-PERF-OVERSIZEDIMAGE` | A PNG of 2048x2048 or more that the document never draws at half its size or larger, even scaled to a 4K screen. Names the size that is enough |
 | `I-PERF-NEVERIDLES` | An animation that runs forever, so the document is drawn every frame. Layers whose content has not changed are reused from the cache; the rest are paid for every frame |
 
-A vignette or a scrim built the obvious way is a legitimate document, and a texture is not automatically cheaper, so only the first is a warning.
+A vignette or a scrim built the obvious way is a legitimate document, and a texture is not automatically cheaper, so of the layer findings only the first is a warning.
 
 ## Font report
 

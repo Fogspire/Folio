@@ -37,6 +37,8 @@ export interface Diagnostic {
 	file: string;
 	line: number;
 	message: string;
+	/** What the renderer reported alongside the message, by name, such as a file's path and size. */
+	data?: Record<string, unknown>;
 }
 
 export interface ActivityElement {

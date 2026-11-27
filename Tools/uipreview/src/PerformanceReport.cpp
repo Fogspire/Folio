@@ -4,6 +4,7 @@
 #include "Diagnostics.h"
 #include "ElementPath.h"
 #include "Options.h"
+#include "RenderInterface.h"
 
 #include <RmlUi/Core/Animation.h>
 #include <RmlUi/Core/ComputedValues.h>
@@ -12,6 +13,7 @@
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/PropertyIdSet.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -157,6 +159,49 @@ std::string Percent(const float coverage)
 	return std::to_string(int(std::lround(coverage * 100.0f))) + "%";
 }
 
+/** Decoded size below which an image is not worth a word: a 2048 square. */
+constexpr double LargeImageBytes = 2048.0 * 2048.0 * 4.0;
+
+/** The screen a resized image still has to be sharp on. */
+constexpr float SharpWidth = 3840.0f;
+constexpr float SharpHeight = 2160.0f;
+
+/**
+ * Images far larger than the document ever draws them. Each costs its full size in memory, decoded,
+ * and the time to decode it, which is what stalls a hot reload. Only once the size a 4K screen needs
+ * is at most half the image: below that, resizing saves too little to be worth the warning.
+ */
+void CheckImageSizes(const Options& options, App& app, Diagnostics& diagnostics, const Rml::Vector2i viewport)
+{
+	const PreviewRenderInterface* render = app.GetRenderInterface();
+	if (!render || viewport.x <= 0 || viewport.y <= 0)
+		return;
+
+	const float to_sharp = std::max(SharpWidth / float(viewport.x), SharpHeight / float(viewport.y));
+	for (const PreviewRenderInterface::ImageUse& image : render->DrawnImages())
+	{
+		const double bytes = double(image.size.x) * double(image.size.y) * 4.0;
+		const float keep = std::min(1.0f, image.drawn_scale * to_sharp);
+		if (bytes < LargeImageBytes || keep > 0.5f)
+			continue;
+
+		const int width = std::max(1, int(std::ceil(float(image.size.x) * keep)));
+		const int height = std::max(1, int(std::ceil(float(image.size.y) * keep)));
+		const int megabytes = int(std::lround(bytes / (1024.0 * 1024.0)));
+		const std::string path = diagnostics.Relative(image.source);
+		const auto dimensions = [](int x, int y) { return std::to_string(x) + "x" + std::to_string(y); };
+
+		diagnostics.Report(Severity::Warning, "W-PERF-OVERSIZEDIMAGE",
+			path + " is " + dimensions(image.size.x, image.size.y) + ", " + std::to_string(megabytes)
+				+ " MB once loaded, but " + dimensions(width, height)
+				+ " is enough for the largest this document draws it, even on a 4K screen. Resizing it saves "
+				"the memory and the load time.",
+			options.document, 0,
+			{{"path", path}, {"width", image.size.x}, {"height", image.size.y}, {"megabytes", megabytes},
+				{"suggestedWidth", width}, {"suggestedHeight", height}});
+	}
+}
+
 } // namespace
 
 void CheckPerformance(const Options& options, App& app, Diagnostics& diagnostics)
@@ -174,6 +219,8 @@ void CheckPerformance(const Options& options, App& app, Diagnostics& diagnostics
 		return;
 
 	const Rml::Vector2i dimensions = context->GetDimensions();
+	CheckImageSizes(options, app, diagnostics, dimensions);
+
 	std::vector<Finding> findings;
 	Walk(document, Rml::Vector2f(float(dimensions.x), float(dimensions.y)), findings);
 

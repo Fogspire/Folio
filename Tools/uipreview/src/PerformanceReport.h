@@ -9,9 +9,10 @@ struct Options;
 /**
  * The costs a document cannot show you, and a screenshot cannot either.
  *
- * One check so far, and it is the one that has actually cost frames: a layer effect on an element
- * the size of the screen. `box-shadow`, `filter`, `backdrop-filter` and `mask-image` are each drawn
- * by rendering the element into an offscreen target and reading it back, so on a full-screen
+ * Two checks. Images far larger than the document draws them, which cost memory and load time. And
+ * the one that has actually cost frames: a layer effect on an element the size of the screen.
+ * `box-shadow`, `filter`, `backdrop-filter` and `mask-image` are each drawn by rendering the
+ * element into an offscreen target and reading it back, so on a full-screen
  * element that is a full-screen target allocated, cleared, drawn and composited - and on a document
  * with a running animation, every frame of it.
  *

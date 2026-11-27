@@ -1403,6 +1403,11 @@ select {
 	flex: 1;
 }
 
+.problem .button {
+	flex: none;
+	align-self: center;
+}
+
 .problem .dim {
 	flex: none;
 	font-family: var(--mono);

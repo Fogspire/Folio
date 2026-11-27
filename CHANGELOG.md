@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.0
+* Fixed Folio Studio freezing each time you stop typing when a document draws large images: an edit no longer decodes every image again
+* `uipreview` and Studio's **Problems** warn with `W-PERF-OVERSIZEDIMAGE` when a PNG is far larger than the document ever draws it, and name the size that is enough. **Resize...** on the row in **Problems** shrinks the file in place. See [docs/performance_profiling.md](docs/performance_profiling.md)
+
 ## 1.18.1
 * Fixed MSVC warning C4996 (`sscanf`) when building FolioCore
 

@@ -536,6 +536,9 @@ private:
 		/** Set for glow, drop-shadow and a game's shader filter, which run as passes of their own after the blur. */
 		TOptional<Folio::FLayerPass> Pass;
 
+		/** Only read on the game thread when compositing a shader filter. */
+		Rml::ObserverPtr<Rml::Element> FilterElement;
+
 		/**
 		 * The layer a mask-image was drawn into, held until the filter is released.
 		 *

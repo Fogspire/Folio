@@ -88,7 +88,7 @@ namespace
 
 	/** Records every pass over Texture, leaving the result in Texture. */
 	void AddLayerPasses(FRDGBuilder& GraphBuilder, FRDGTextureRef Texture, TConstArrayView<Folio::FLayerPass> Passes,
-		const float PixelScale, const float Time, const bool bBackdrop)
+		const float PixelScale, const float Time, const bool bBackdrop, const FVector2f LayerOrigin)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Folio_AddLayerPasses);
 
@@ -117,6 +117,12 @@ namespace
 				Inputs.PixelScale = PixelScale;
 				Inputs.Time = Time;
 				Inputs.bBackdrop = bBackdrop;
+				// A backdrop pass operates on the clipped backdrop region itself.
+				Inputs.ElementMin = bBackdrop ? FVector2f::ZeroVector
+					: (Pass.ElementPosition - LayerOrigin) * PixelScale;
+				Inputs.ElementSize = bBackdrop ? FVector2f(Inputs.Size)
+					: Pass.ElementSize * PixelScale;
+				Inputs.EffectiveOpacity = Pass.EffectiveOpacity;
 				Inputs.Args = Pass.Args;
 				Pass.Filter->AddPasses(GraphBuilder, Inputs);
 			}
@@ -169,7 +175,8 @@ namespace
 			In.Size = FIntVector(Region.Width(), Region.Height(), 1);
 			AddCopyTexturePass(GraphBuilder, Output, Copy, In);
 
-			AddLayerPasses(GraphBuilder, Copy, Passes, PixelScale, Time, /*bBackdrop*/ true);
+			AddLayerPasses(GraphBuilder, Copy, Passes, PixelScale, Time, /*bBackdrop*/ true,
+					FVector2f::ZeroVector);
 
 			FRHICopyTextureInfo Out;
 			Out.DestPosition = FIntVector(Region.Min.X, Region.Min.Y, 0);
@@ -284,6 +291,9 @@ namespace Folio
 
 		Seed = HashCombineFast(Seed, GetTypeHash(Name));
 		Seed = HashCombineFast(Seed, GetTypeHash(Filter.Get()));
+		Seed = HashCombineFast(Seed, GetTypeHash(ElementPosition));
+		Seed = HashCombineFast(Seed, GetTypeHash(ElementSize));
+		Seed = HashCombineFast(Seed, GetTypeHash(EffectiveOpacity));
 		for (const FFolioFilterArg& Arg : Args)
 		{
 			Seed = HashCombineFast(Seed, GetTypeHash(uint8(Arg.Kind)));
@@ -299,7 +309,8 @@ namespace Folio
 		return float(FPlatformTime::Seconds() - GStartTime);
 	}
 
-	void ApplyLayerPasses(UTextureRenderTarget2D* Target, const TConstArrayView<FLayerPass> Passes, const float PixelScale)
+	void ApplyLayerPasses(UTextureRenderTarget2D* Target, const TConstArrayView<FLayerPass> Passes,
+		const float PixelScale, const FIntPoint LayerOrigin)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Folio_ApplyLayerPasses);
 
@@ -315,7 +326,7 @@ namespace Folio
 		}
 
 		ENQUEUE_RENDER_COMMAND(FolioLayerPasses)(
-			[Resource, Copied = TArray<FLayerPass>(Passes), PixelScale, Time = LayerPassTime()](FRHICommandListImmediate& RHICmdList)
+			[Resource, Copied = TArray<FLayerPass>(Passes), PixelScale, LayerOrigin, Time = LayerPassTime()](FRHICommandListImmediate& RHICmdList)
 			{
 				TRACE_CPUPROFILER_EVENT_SCOPE(Folio_LayerPasses);
 				SCOPE_CYCLE_COUNTER(STAT_FolioLayerPasses);
@@ -327,7 +338,8 @@ namespace Folio
 
 					FRDGTextureRef Texture = RegisterExternalTexture(GraphBuilder,
 						Resource->GetRenderTargetTexture(), TEXT("FolioLayer"));
-					AddLayerPasses(GraphBuilder, Texture, Copied, PixelScale, Time, /*bBackdrop*/ false);
+					AddLayerPasses(GraphBuilder, Texture, Copied, PixelScale, Time, /*bBackdrop*/ false,
+							FVector2f(LayerOrigin));
 				}
 
 				GraphBuilder.Execute();

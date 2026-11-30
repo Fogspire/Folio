@@ -678,7 +678,7 @@ float FFolioLayerStack::MarginFor(const float BlurSigma, const TConstArrayView<F
 }
 
 void FFolioLayerStack::RunPasses(UTextureRenderTarget2D* Target, const TConstArrayView<Folio::FLayerPass> Passes,
-	const float PixelScale)
+	const float PixelScale, const FIntPoint LayerOrigin)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_RunLayerPasses);
 
@@ -686,7 +686,7 @@ void FFolioLayerStack::RunPasses(UTextureRenderTarget2D* Target, const TConstArr
 	{
 		bAnimatedPassDrawn = bAnimatedPassDrawn || Pass.IsAnimated();
 	}
-	Folio::ApplyLayerPasses(Target, Passes, PixelScale);
+	Folio::ApplyLayerPasses(Target, Passes, PixelScale, LayerOrigin);
 }
 
 bool FFolioLayerStack::Push(const FIntPoint Size, const FIntPoint Origin)
@@ -925,7 +925,7 @@ UTextureRenderTarget2D* FFolioLayerStack::DetachCurrent(const float BlurSigma,
 		Folio::BlurRenderTarget(Layer.Target.Get(), BlurSigma * LayerScale, LayerScale);
 	}
 
-	RunPasses(Layer.Target.Get(), Passes, ScaleOf(Layer));
+	RunPasses(Layer.Target.Get(), Passes, ScaleOf(Layer), Layer.Origin);
 
 	// Last, because the mask decides what survives: masking before a blur would let the blur bleed
 	// back over what the mask had just cut away.
@@ -1021,7 +1021,8 @@ void FFolioLayerStack::CompositeDown(const bool bBlend, const float BlurSigma,
 		Folio::BlurRenderTarget(Composited, BlurSigma * BlurScale, BlurScale);
 	}
 
-	RunPasses(Composited, Passes, Composited == Source.Target.Get() ? ScaleOf(Source) : 1.0f);
+	RunPasses(Composited, Passes, Composited == Source.Target.Get() ? ScaleOf(Source) : 1.0f,
+		Source.Origin);
 
 	Folio::FMaskOptions MaskOptions;
 	MaskOptions.MaskTransform = MaskTransformFor(DocumentRectOf(Source),

@@ -177,6 +177,7 @@ namespace Folio
 				return Element->GetRenderManager()->CompileFilter("shader", Rml::Dictionary{
 					{ "name", Rml::Variant(Name) },
 					{ "args", Rml::Variant(EncodeShaderFilterArgs(Resolve(Element))) },
+					{ "element", Rml::Variant(static_cast<void*>(Element)) },
 				});
 			}
 

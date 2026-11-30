@@ -1552,7 +1552,15 @@ void FFolioRenderInterface::CompositeLayers(const Rml::LayerHandle Source, const
 		{
 			if (Filter->Pass.IsSet())
 			{
-				Passes.Add(Filter->Pass.GetValue());
+				Folio::FLayerPass& Pass = Passes.Add_GetRef(Filter->Pass.GetValue());
+				// Layout and scroll can change without recompiling a filter. Snapshot the
+				// current values before caching or handing the pass to the render thread.
+				if (Rml::Element* Element = Filter->FilterElement.get())
+				{
+					Pass.ElementPosition = ToVector2f(Element->GetAbsoluteOffset(Rml::BoxArea::Border));
+					Pass.ElementSize = ToVector2f(Element->GetBox().GetSize(Rml::BoxArea::Border));
+					Pass.EffectiveOpacity = Element->GetComputedValues().opacity();
+				}
 			}
 
 			Sigma = FMath::Max(Sigma, Filter->Sigma);
@@ -2009,15 +2017,21 @@ Rml::CompiledFilterHandle FFolioRenderInterface::CompileFilter(const Rml::String
 	{
 		Rml::String ShaderName;
 		Rml::String EncodedArgs;
+		void* Element = nullptr;
 		for (const auto& [Key, Value] : Parameters)
 		{
 			if (Key == "name") { Value.GetInto(ShaderName); }
 			else if (Key == "args") { Value.GetInto(EncodedArgs); }
+			else if (Key == "element") { Value.GetInto(Element); }
 		}
 
 		Folio::FLayerPass Pass;
 		Pass.Kind = Folio::FLayerPass::EKind::Shader;
 		Pass.Name = FName(UTF8_TO_TCHAR(ShaderName.c_str()));
+		if (Element)
+		{
+			Filter.FilterElement = static_cast<Rml::Element*>(Element)->GetObserverPtr();
+		}
 
 		std::vector<Folio::FShaderFilterArg> Args;
 		Folio::DecodeShaderFilterArgs(EncodedArgs, Args);

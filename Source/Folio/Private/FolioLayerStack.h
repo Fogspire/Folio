@@ -268,7 +268,8 @@ private:
 	static float MarginFor(float BlurSigma, TConstArrayView<Folio::FLayerPass> Passes);
 
 	/** Runs the passes over a finished layer, and notes whether one animates. */
-	void RunPasses(UTextureRenderTarget2D* Target, TConstArrayView<Folio::FLayerPass> Passes, float PixelScale);
+	void RunPasses(UTextureRenderTarget2D* Target, TConstArrayView<Folio::FLayerPass> Passes,
+		float PixelScale, FIntPoint LayerOrigin);
 
 	/** What one draw of a traced layer was, broken down so a miss can say which part changed. */
 	struct FTracedDraw

@@ -50,6 +50,14 @@ struct FFolioShaderFilterInputs
 	bool bBackdrop = false;
 
 	TArray<FFolioFilterArg> Args;
+
+	/** Element's border box in texels relative to Input's top-left. For a clipped
+	 * backdrop, the box covers the backdrop input. */
+	FVector2f ElementMin = FVector2f::ZeroVector;
+	FVector2f ElementSize = FVector2f::ZeroVector;
+
+	/** Computed RCSS opacity, including inheritance (for pixels generated independently of Input). */
+	float EffectiveOpacity = 1.0f;
 };
 
 /**

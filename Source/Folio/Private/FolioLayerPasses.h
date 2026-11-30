@@ -72,6 +72,10 @@ namespace Folio
 		FName Name;
 		TArray<FFolioFilterArg> Args;
 		TSharedPtr<IFolioShaderFilter, ESPMode::ThreadSafe> Filter;
+		/** Border box in document pixels, before layer expansion. */
+		FVector2f ElementPosition = FVector2f::ZeroVector;
+		FVector2f ElementSize = FVector2f::ZeroVector;
+		float EffectiveOpacity = 1.0f;
 
 		/** Document pixels the result reaches past what the layer drew. */
 		float Reach() const;
@@ -87,7 +91,8 @@ namespace Folio
 	TArray<FFolioFilterArg> ToFilterArgs(const std::vector<FShaderFilterArg>& Args);
 
 	/** Runs the passes over a render target in place. PixelScale is texels per document pixel. */
-	void ApplyLayerPasses(UTextureRenderTarget2D* Target, TConstArrayView<FLayerPass> Passes, float PixelScale);
+	void ApplyLayerPasses(UTextureRenderTarget2D* Target, TConstArrayView<FLayerPass> Passes, float PixelScale,
+		FIntPoint LayerOrigin);
 
 	/**
 	 * backdrop-filter: shader(...). Runs the passes over what Slate has already drawn inside WindowRect.

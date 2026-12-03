@@ -13,6 +13,8 @@
 #include "FolioRmlUi.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Framework/Application/SlateApplication.h"
+#include "FolioImeBridge.h"
+#include "Widgets/SWindow.h"
 #include "Rendering/SlateRenderer.h"
 #include "Framework/Application/SlateUser.h"
 #include "GameFramework/InputSettings.h"
@@ -97,6 +99,25 @@ void SFolioCanvas::Construct(const FArguments& InArgs)
 	// first geometry. Starting at the requested desired size means a document loaded now is laid out
 	// sensibly rather than into a zero-sized viewport.
 	ContextSize = FIntPoint(FMath::RoundToInt(DesiredSize.X), FMath::RoundToInt(DesiredSize.Y));
+
+	// Before the context exists: RmlUi takes a context's text input handler when the context is made.
+	Ime = MakeUnique<FFolioImeBridge>(
+		[this] { return Host.GetContext(); },
+		[this]() -> TSharedPtr<FGenericWindow>
+		{
+			const TSharedPtr<SWindow> Window = FSlateApplication::IsInitialized() ? FSlateApplication::Get().FindWidgetWindow(AsShared()) : nullptr;
+			return Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		},
+		[this](const FVector2D& ContextTopLeft, const FVector2D& ContextSize, FVector2D& OutPosition, FVector2D& OutSize)
+		{
+			// The same conversion as GetElementAbsoluteRect: context pixels to local, then to Slate absolute space.
+			const FGeometry& Geometry = GetTickSpaceGeometry();
+			const float ToLocal = ContextToLocal(Geometry);
+			OutPosition = Geometry.LocalToAbsolute(ContextTopLeft * ToLocal);
+			OutSize = Geometry.LocalToAbsolute((ContextTopLeft + ContextSize) * ToLocal) - OutPosition;
+			return true;
+		});
+	Host.SetTextInputHandler(Ime.Get());
 
 	if (!Host.Create(TEXT("screen"), ContextSize))
 	{
@@ -495,6 +516,12 @@ void SFolioCanvas::Tick(const FGeometry& AllottedGeometry, const double InCurren
 	}
 
 	UpdateAccessibility(bUpdated, AllottedGeometry);
+
+	// After the update, so an edit made by typing this frame reaches the IME's copy of the field.
+	if (Ime.IsValid())
+	{
+		Ime->Sync();
+	}
 
 	// A supersampled surface reads this to decide whether the target it already has is still this
 	// document, so a frame that changed nothing does not rasterise it again.

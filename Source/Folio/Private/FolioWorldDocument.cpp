@@ -2,6 +2,7 @@
 
 #include "FolioDocumentHost.h"
 #include "FolioDocumentPath.h"
+#include "FolioImeBridge.h"
 #include "FolioInput.h"
 #include "FolioModule.h"
 #include "FolioRenderInterface.h"
@@ -12,7 +13,10 @@
 
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Widgets/SViewport.h"
+#include "Widgets/SWindow.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
@@ -159,12 +163,44 @@ void UFolioWorldDocument::OnRegister()
 	Host = MakeShared<FFolioDocumentHost>();
 	Host->SetReferencer(this);
 
+	// Before the context exists: RmlUi takes a context's text input handler when the context is made. A world
+	// document's fields have no place on screen of their own, so the IME's window goes against the game viewport.
+	const auto ViewportWidget = [this]() -> TSharedPtr<SViewport>
+	{
+		const UWorld* World = GetWorld();
+		const UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+		return Viewport ? Viewport->GetGameViewportWidget() : nullptr;
+	};
+	Ime = MakeShared<FFolioImeBridge>(
+		[this] { return Host.IsValid() ? Host->GetContext() : nullptr; },
+		[ViewportWidget]() -> TSharedPtr<FGenericWindow>
+		{
+			const TSharedPtr<SViewport> Widget = ViewportWidget();
+			const TSharedPtr<SWindow> Window = Widget.IsValid() && FSlateApplication::IsInitialized()
+				? FSlateApplication::Get().FindWidgetWindow(Widget.ToSharedRef()) : nullptr;
+			return Window.IsValid() ? Window->GetNativeWindow() : nullptr;
+		},
+		[ViewportWidget](const FVector2D&, const FVector2D&, FVector2D& OutPosition, FVector2D& OutSize)
+		{
+			const TSharedPtr<SViewport> Widget = ViewportWidget();
+			if (!Widget.IsValid())
+			{
+				return false;
+			}
+			const FGeometry& Geometry = Widget->GetTickSpaceGeometry();
+			OutPosition = Geometry.GetAbsolutePosition();
+			OutSize = Geometry.GetAbsoluteSize();
+			return true;
+		});
+	Host->SetTextInputHandler(Ime.Get());
+
 	// The cursor belongs to the document, so a reload or a hot reload takes it with it.
 	Host->OnDocumentClosing = [this] { Cursor = nullptr; CursorAt.Reset(); };
 
 	if (!Host->Create(TEXT("world"), GetDocumentSize()))
 	{
 		Host.Reset();
+		Ime.Reset();
 		return;
 	}
 
@@ -192,6 +228,7 @@ void UFolioWorldDocument::OnUnregister()
 	}
 
 	Host.Reset();
+	Ime.Reset();
 	ReleaseRecordings();
 	SurfaceTarget.Reset();
 	SurfaceSize = FIntPoint::ZeroValue;
@@ -207,6 +244,11 @@ void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick 
 	if (!Host.IsValid())
 	{
 		return;
+	}
+
+	if (Ime.IsValid())
+	{
+		Ime->Sync();
 	}
 
 	// Anything no frame is reading any more goes here, on the game thread. See Retired.

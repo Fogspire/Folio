@@ -54,7 +54,7 @@ bool FFolioDocumentHost::Create(const TCHAR* Label, const FIntPoint InSize)
 	const Rml::String Name = Folio::ToRmlString(
 		FString::Printf(TEXT("folio_%s_%d"), Label, ContextCounter++));
 
-	Context = Rml::CreateContext(Name, Rml::Vector2i(Size.X, Size.Y));
+	Context = Rml::CreateContext(Name, Rml::Vector2i(Size.X, Size.Y), nullptr, TextInputHandler);
 	if (!Context)
 	{
 		UE_LOG(LogFolio, Error, TEXT("could not create an RmlUi context"));

@@ -160,8 +160,9 @@ bool SFolioWorldFocus::ClaimsKey(const FKey& Key) const
 
 	// A focused text field owns the keyboard outright: a letter is a letter, not a movement key. RmlUi
 	// delivers characters through ProcessTextInput rather than ProcessKeyDown, so the press itself reads
-	// as unconsumed and would otherwise walk the player while a name is typed.
-	if (IsTakingText())
+	// as unconsumed and would otherwise walk the player while a name is typed. Only the keyboard: a pad
+	// button is never a character, and is claimed below exactly as it is outside a field.
+	if (IsTakingText() && !Key.IsGamepadKey())
 	{
 		return true;
 	}
@@ -229,7 +230,8 @@ FReply SFolioWorldFocus::OnKeyDown(const FGeometry&, const FKeyEvent& KeyEvent)
 		return FReply::Unhandled();
 	}
 
-	if (IsTakingText() || !bNavigates)
+	// Only a keyboard key belongs to a field being typed into; a pad button keeps its navigation meaning.
+	if ((IsTakingText() && !KeyEvent.GetKey().IsGamepadKey()) || !bNavigates)
 	{
 		return FReply::Unhandled();
 	}

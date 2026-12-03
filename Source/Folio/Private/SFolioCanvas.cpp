@@ -1133,7 +1133,9 @@ FReply SFolioCanvas::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& Key
 		return bConsumed || bClaimed || bTookBack ? FReply::Handled() : FReply::Unhandled();
 	}
 
-	if (IsTakingText())
+	// Only a keyboard key belongs to a field being typed into. A pad button is never a character, so it
+	// keeps its navigation meaning and the d-pad can leave the field.
+	if (bTyping)
 	{
 		return FReply::Unhandled();
 	}
@@ -1178,8 +1180,10 @@ bool SFolioCanvas::ClaimsKey(const FKey& Key) const
 
 	// A focused text field owns the keyboard outright: a letter is a letter, not a movement key.
 	// RmlUi delivers characters through ProcessTextInput rather than ProcessKeyDown, so the press
-	// itself reads as unconsumed and would otherwise walk the character while a name is typed.
-	if (IsTakingText())
+	// itself reads as unconsumed and would otherwise walk the character while a name is typed. Only
+	// the keyboard: a pad button is never a character, and is claimed below exactly as it is outside a
+	// field, so its press and its release get the same answer.
+	if (IsTakingText() && !Key.IsGamepadKey())
 	{
 		return true;
 	}

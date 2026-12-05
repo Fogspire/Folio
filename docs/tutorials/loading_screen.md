@@ -10,9 +10,9 @@ Opening a level blocks the game thread until the map is loaded, which can take t
 
 ---
 
-## 1. Animate the document with RCSS only
+## 1. Animate the document in RCSS
 
-While the mirror is drawing, the game thread is blocked and cannot change the document. RCSS animations and transitions run as normal. Bound data models keep the last values they read, and input and focus do nothing. Put the motion in the stylesheet:
+While the mirror is drawing, the game thread is blocked and cannot change the document. RCSS animations and transitions run as normal, and input and focus do nothing. Put the motion in the stylesheet:
 
 ```css
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -71,6 +71,19 @@ The mirror fills the window. If the `UFolioWidget` sits inside a scale box or a 
 
 When the map has loaded, the movie player drops the mirror and the original widget carries on drawing on the viewport.
 
+## 4. Feed it data during the load (optional)
+
+Bound data models are read on the game thread, so by default they show the values they had when the load started. To change one during the load, for example with levels from the music that is still playing, fill it from the mirror's own thread:
+
+```cpp
+SNew(SFolioMirror)
+	.Source(LoadingWidget->GetCanvas())
+	.TickDataModels(true)
+	.OnTick(FSimpleDelegate::CreateWeakLambda(this, [this]() { LoadingModel->Level = ReadLevelAnyThread(); }))
+```
+
+`OnTick` runs before each frame the mirror draws, with garbage collection held off. `TickDataModels` makes the document read its bound models on that thread too. Write only to models that nothing on the game thread writes while the load runs, and read only data that is safe off the game thread: values copied when the load started, or a clock.
+
 ---
 
 ## Troubleshooting
@@ -81,6 +94,6 @@ When the map has loaded, the movie player drops the mirror and the original widg
 
 **Text is missing during the load.** The material that draws text is loaded the first time any document draws text on the game thread. If the loading screen is the first text the game shows, it has none until the load ends. Showing any text before the load, such as a menu, fixes it.
 
-**Values from the game stop changing.** Data models are read on the game thread and hold their last value until the load ends. Move that motion into RCSS keyframes.
+**Values from the game stop changing.** Data models are read on the game thread and hold their last value until the load ends. Fill the model from `OnTick` (step 4), or move that motion into RCSS keyframes.
 
 **Edges look harder during the load.** The mirror draws without supersampling, which needs the game thread. The canvas goes back to its supersampled look when the load ends.

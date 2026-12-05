@@ -1,5 +1,6 @@
 #include "SFolioMirror.h"
 
+#include "FolioDocumentHost.h"
 #include "FolioThreading.h"
 #include "SFolioCanvas.h"
 
@@ -30,6 +31,8 @@ namespace
 void SFolioMirror::Construct(const FArguments& InArgs)
 {
 	Source = InArgs._Source;
+	OnTick = InArgs._OnTick;
+	bTickDataModels = InArgs._TickDataModels;
 }
 
 void SFolioMirror::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
@@ -43,6 +46,14 @@ void SFolioMirror::Tick(const FGeometry& AllottedGeometry, const double InCurren
 
 	FMirrorScope Scope;
 	FOLIO_RML_SCOPE();
+	OnTick.ExecuteIfBound();
+
+	// The canvas polls its models itself on the game thread.
+	if (bTickDataModels && !IsInGameThread())
+	{
+		Source->GetHost().TickDataModels();
+	}
+
 	Source->Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 }
 

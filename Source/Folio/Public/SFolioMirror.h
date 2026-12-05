@@ -20,9 +20,23 @@ class SFolioCanvas;
 class FOLIO_API SFolioMirror : public SLeafWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SFolioMirror) {}
+	SLATE_BEGIN_ARGS(SFolioMirror)
+		: _TickDataModels(false)
+	{}
 		/** The canvas whose document this draws. Held for as long as the mirror is alive. */
 		SLATE_ARGUMENT(TSharedPtr<SFolioCanvas>, Source)
+
+		/**
+		 * Polls the document's bound models off the game thread as well. Only for models nothing on the game
+		 * thread writes while the mirror is up, such as one OnTick fills.
+		 */
+		SLATE_ARGUMENT(bool, TickDataModels)
+
+		/**
+		 * Called before each tick, on the thread the mirror is drawn on, with garbage collection held off and
+		 * Folio::RmlLock taken. Where a model is filled from something the game thread is not needed for.
+		 */
+		SLATE_EVENT(FSimpleDelegate, OnTick)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -35,4 +49,6 @@ public:
 
 private:
 	TSharedPtr<SFolioCanvas> Source;
+	FSimpleDelegate OnTick;
+	bool bTickDataModels = false;
 };

@@ -30,6 +30,8 @@ namespace Rml
  * listening the canvas grows a hit-test invisible, unfocusable child per thing in the document worth
  * announcing. They draw nothing and are gone the moment nothing is listening. See FolioAccessibility.h.
  */
+class FFolioImeBridge;
+
 class FOLIO_API SFolioCanvas : public SPanel
 {
 public:
@@ -388,6 +390,9 @@ public:
 	void ReleaseKey(const FKey& Key) { GameKeys.Remove(Key); }
 
 private:
+
+	/** Connects this document's text fields to the IME. Outlives the host's context, which calls it as fields go. */
+	TUniquePtr<FFolioImeBridge> Ime;
 
 	FFolioDocumentHost Host;
 	Folio::FAnalogNavigator Analog;

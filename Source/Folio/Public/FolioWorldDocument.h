@@ -541,6 +541,9 @@ private:
 	// is a property of the unity-build grouping rather than of any file.
 	TSharedPtr<FFolioDocumentHost> Host;
 
+	/** Connects the document's text fields to the IME. Shared for the same reason as Host; reset after it. */
+	TSharedPtr<class FFolioImeBridge> Ime;
+
 	/**
 	 * Where the pointer is, in document pixels, or unset when it is off the surface.
 	 *

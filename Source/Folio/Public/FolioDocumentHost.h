@@ -8,6 +8,7 @@
 namespace Rml
 {
 	class Context;
+	class TextInputHandler;
 	class ElementDocument;
 }
 
@@ -39,6 +40,12 @@ public:
 	 * for the first frame.
 	 */
 	bool Create(const TCHAR* Label, FIntPoint Size);
+
+	/**
+	 * The handler RmlUi tells when a text field gains or loses focus, which is how the IME is reached. Set before
+	 * Create, since a context takes its handler when it is made; it must outlive the context.
+	 */
+	void SetTextInputHandler(Rml::TextInputHandler* InHandler) { TextInputHandler = InHandler; }
 	void Destroy();
 
 	bool IsValid() const { return Context != nullptr; }
@@ -160,6 +167,7 @@ private:
 	void ApplyTextScale(float DpRatio);
 
 	Rml::Context* Context = nullptr;
+	Rml::TextInputHandler* TextInputHandler = nullptr;
 	Rml::ElementDocument* Document = nullptr;
 	FString DocumentPath;
 	TWeakObjectPtr<const UObject> Referencer;

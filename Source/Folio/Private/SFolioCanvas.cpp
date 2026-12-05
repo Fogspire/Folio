@@ -1204,6 +1204,12 @@ FReply SFolioCanvas::OnAnalogValueChanged(const FGeometry& MyGeometry, const FAn
 		return FReply::Unhandled();
 	}
 
+	// An axis the game claimed is the game's alone: it moves nothing here and goes on to the widgets above.
+	if (GameKeys.Contains(AnalogEvent.GetKey()))
+	{
+		return FReply::Unhandled();
+	}
+
 	// Only recorded here. A stick reports a position every frame, so turning it into presses is
 	// Tick's job, where there is a clock to measure the repeat against.
 	Analog.SetAxis(AnalogEvent.GetKey(), AnalogEvent.GetAnalogValue());

@@ -69,6 +69,8 @@ public:
 		Rml::String StringValue;
 	};
 
+	struct FLeaf;
+
 	/** One bound property, and the copy of it RmlUi holds the address of. */
 	struct FField
 	{
@@ -86,6 +88,9 @@ public:
 		/** False for a property the author marked read-only, so markup cannot write it. */
 		bool bWritable = false;
 		bool bWarnedReadOnly = false;
+
+		/** The members of a struct property, so `{{ Slider.Value }}` reaches inside it. Empty for anything else. */
+		TArray<TUniquePtr<FLeaf>> Members;
 	};
 
 	/** One value inside one element of a bound array. Read only: markup cannot write into a TArray. */

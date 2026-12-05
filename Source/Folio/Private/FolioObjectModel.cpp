@@ -442,7 +442,29 @@ struct FFolioObjectModel::FDefinitions
 		FDefinitions& Owner;
 	};
 
+	/** A bound struct property: its exported text as a value, and its members by name. */
+	class FStructFieldDefinition final : public Rml::VariableDefinition
+	{
+	public:
+		explicit FStructFieldDefinition(FDefinitions& InOwner)
+			: VariableDefinition(Rml::DataVariableType::Struct), Owner(InOwner) {}
+
+		bool Get(void* Ptr, Rml::Variant& Variant) override
+		{
+			return FFieldDefinition::Read(static_cast<FField*>(Ptr)->Value, Variant);
+		}
+
+		Rml::DataVariable Child(void* Ptr, const Rml::DataAddressEntry& Address) override
+		{
+			return Owner.FindMember(static_cast<FField*>(Ptr)->Members, Address);
+		}
+
+	private:
+		FDefinitions& Owner;
+	};
+
 	FFieldDefinition Bound;
+	FStructFieldDefinition BoundStruct{ *this };
 	FValueDefinition Mirror;
 	FCountDefinition Count;
 	FRowDefinition Element{ *this };
@@ -521,12 +543,23 @@ bool FFolioObjectModel::Mount(Rml::Context* Context, const FString& InModelName,
 		// markup write to one is refused rather than half-applied.
 		Field->bWritable = !Property->HasAnyPropertyFlags(CPF_BlueprintReadOnly | CPF_EditConst);
 
+		if (const FStructProperty* Struct = CastField<FStructProperty>(Property))
+		{
+			TArray<FProperty*> Members;
+			CollectMembers(*Struct->Struct, Members);
+			for (FProperty* Member : Members)
+			{
+				Field->Members.Add(MakeLeaf(Member, 1));
+			}
+		}
+
 		Refresh(*Field);
 
 		// Through the field rather than the mirrored value, so a write can reach the property. See
 		// FFieldDefinition.
-		Constructor.BindCustomDataVariable(Field->Name,
-			Rml::DataVariable(&Definitions->Bound, Field.Get()));
+		Constructor.BindCustomDataVariable(Field->Name, Field->Members.IsEmpty()
+			? Rml::DataVariable(&Definitions->Bound, Field.Get())
+			: Rml::DataVariable(&Definitions->BoundStruct, Field.Get()));
 
 		Fields.Add(MoveTemp(Field));
 	}
@@ -836,8 +869,13 @@ bool FFolioObjectModel::Refresh(FField& Field)
 		return false;
 	}
 
-	return ReadInto(Field.Value, *Field.Property,
-		Field.Property->ContainerPtrToValuePtr<void>(Object), Object);
+	const void* ValuePtr = Field.Property->ContainerPtrToValuePtr<void>(Object);
+	bool bMoved = ReadInto(Field.Value, *Field.Property, ValuePtr, Object);
+	for (TUniquePtr<FLeaf>& Member : Field.Members)
+	{
+		bMoved |= ReadLeaf(*Member, ValuePtr, Object);
+	}
+	return bMoved;
 }
 
 bool FFolioObjectModel::Refresh(FArrayField& Field)

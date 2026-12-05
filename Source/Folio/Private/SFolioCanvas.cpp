@@ -11,6 +11,7 @@
 #include "FolioInput.h"
 #include "FolioUiSounds.h"
 #include "FolioRmlUi.h"
+#include "FolioThreading.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
@@ -139,6 +140,8 @@ void SFolioCanvas::Construct(const FArguments& InArgs)
 
 SFolioCanvas::~SFolioCanvas()
 {
+	FOLIO_RML_SCOPE();
+
 	LiveCanvases.RemoveSingleSwap(this);
 	FFolioModule::Get().OnInputDeviceChanged().Remove(DeviceChanged);
 	Sounds.Detach();
@@ -437,17 +440,29 @@ void SFolioCanvas::Tick(const FGeometry& AllottedGeometry, const double InCurren
 {
 	SPanel::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 
+	FOLIO_RML_SCOPE();
+
 	if (!Host.IsValid())
 	{
 		return;
 	}
 
-	KeepFocus();
+	// Ticked from SFolioMirror on the movie player's thread, everything that reaches into Slate's focus
+	// or a bound UObject waits for the game thread. The document's own motion carries on.
+	const bool bGameThread = IsInGameThread();
+
+	if (bGameThread)
+	{
+		KeepFocus();
+	}
 
 	UpdateContextSize(AllottedGeometry);
 
 	// Before the context update, so a value read this frame lays out this frame.
-	Host.TickDataModels();
+	if (bGameThread)
+	{
+		Host.TickDataModels();
+	}
 
 	if (bFilterAnimating)
 	{
@@ -456,7 +471,7 @@ void SFolioCanvas::Tick(const FGeometry& AllottedGeometry, const double InCurren
 
 	// A held stick becomes repeated presses here, where there is a clock. Suppressed while a text field
 	// has focus, for the same reason letters are not directions there.
-	if (!IsTakingText())
+	if (bGameThread && !IsTakingText())
 	{
 		if (const Rml::Input::KeyIdentifier Nav = Analog.Advance(InDeltaTime);
 			Nav != Rml::Input::KI_UNKNOWN)
@@ -489,12 +504,15 @@ void SFolioCanvas::Tick(const FGeometry& AllottedGeometry, const double InCurren
 	// Not conditional on holding Slate focus. A screen that has only just come up has often not been
 	// handed it yet, and every one of those was a screen the player had to press a direction at before
 	// anything on it lit up.
-	if (bInteractive)
+	if (bInteractive && bGameThread)
 	{
 		FocusFirstElement();
 	}
 
-	UpdateAccessibility(bUpdated, AllottedGeometry);
+	if (bGameThread)
+	{
+		UpdateAccessibility(bUpdated, AllottedGeometry);
+	}
 
 	// A supersampled surface reads this to decide whether the target it already has is still this
 	// document, so a frame that changed nothing does not rasterise it again.
@@ -640,6 +658,8 @@ int32 SFolioCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_Render);
 	SCOPE_CYCLE_COUNTER(STAT_FolioRender);
 
+	FOLIO_RML_SCOPE();
+
 	Rml::Context* Context = Host.GetContext();
 	if (!Context)
 	{
@@ -692,7 +712,10 @@ int32 SFolioCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	 * only the target it lands in is denser. Text goes further and skips the target altogether: see
 	 * DrawDeferredFields.
 	 */
-	if (SupersamplingNow())
+	// Off the game thread the document draws straight to the screen: the supersampling target is a
+	// UObject made and resolved on the game thread.
+	const bool bGameThread = IsInGameThread();
+	if (SupersamplingNow() && bGameThread)
 	{
 		const FIntPoint TargetSize(ContextSize.X * Supersample, ContextSize.Y * Supersample);
 
@@ -839,8 +862,11 @@ int32 SFolioCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	bFilterAnimating = Renderer->TakeAnimatedFilterDrawn();
 	Renderer->EndFrame();
 
-	PaintAccessibility(Args, AllottedGeometry, CullingRect, OutDrawElements, LayerId, InWidgetStyle,
-		bParentEnabled);
+	if (bGameThread)
+	{
+		PaintAccessibility(Args, AllottedGeometry, CullingRect, OutDrawElements, LayerId, InWidgetStyle,
+			bParentEnabled);
+	}
 
 	return FMath::Max(LayerId, Renderer->GetMaxLayerId());
 }

@@ -11,6 +11,7 @@
 #include "FolioReload.h"
 #include "FolioRenderInterface.h"
 #include "FolioRmlUi.h"
+#include "FolioThreading.h"
 
 #include "Misc/FileHelper.h"
 
@@ -43,6 +44,8 @@ FFolioDocumentHost::~FFolioDocumentHost()
 
 bool FFolioDocumentHost::Create(const TCHAR* Label, const FIntPoint InSize)
 {
+	FOLIO_RML_SCOPE();
+
 	if (Context || !FFolioModule::Get().IsRmlInitialised())
 	{
 		return false;
@@ -79,6 +82,8 @@ bool FFolioDocumentHost::Create(const TCHAR* Label, const FIntPoint InSize)
 
 void FFolioDocumentHost::SetTheme(const FName Theme, const bool bActive)
 {
+	FOLIO_RML_SCOPE();
+
 	if (bActive)
 	{
 		ActiveThemes.Add(Theme);
@@ -168,6 +173,8 @@ void FFolioDocumentHost::ApplyTextScale(const float DpRatio)
 
 void FFolioDocumentHost::Destroy()
 {
+	FOLIO_RML_SCOPE();
+
 	if (!Context)
 	{
 		return;
@@ -211,6 +218,8 @@ void FFolioDocumentHost::Destroy()
 
 void FFolioDocumentHost::SetSize(const FIntPoint InSize)
 {
+	FOLIO_RML_SCOPE();
+
 	const FIntPoint Clamped(FMath::Max(1, InSize.X), FMath::Max(1, InSize.Y));
 	if (Clamped == Size || !Context)
 	{
@@ -232,6 +241,8 @@ void FFolioDocumentHost::SetReferencer(const UObject* InReferencer)
 
 void FFolioDocumentHost::LoadDocument(const FString& RelativePath)
 {
+	FOLIO_RML_SCOPE();
+
 	// Until the new one has been through an update it has no computed styles, and drawing it would
 	// be a frame of RmlUi's defaults rather than the author's.
 	bLaidOut = false;
@@ -321,6 +332,8 @@ void FFolioDocumentHost::LoadDocument(const FString& RelativePath)
 
 void FFolioDocumentHost::ReloadDocument()
 {
+	FOLIO_RML_SCOPE();
+
 	if (!Context || DocumentPath.IsEmpty())
 	{
 		return;
@@ -350,6 +363,8 @@ void FFolioDocumentHost::ReloadDocument()
 
 void FFolioDocumentHost::ReloadStyleSheets()
 {
+	FOLIO_RML_SCOPE();
+
 	Folio::Reload::ReloadStyleSheets(Context);
 	MarkDirty(TEXT("stylesheets reloaded"));
 }
@@ -366,6 +381,8 @@ bool FFolioDocumentHost::HasObjectModel(const FString& ModelName) const
 bool FFolioDocumentHost::BindObjectModel(const FString& ModelName, UObject* Source,
 	const bool bPollEveryFrame)
 {
+	FOLIO_RML_SCOPE();
+
 	if (!Context)
 	{
 		return false;
@@ -457,6 +474,8 @@ void FFolioDocumentHost::MountDataModel(const FString& RelativePath)
 
 bool FFolioDocumentHost::IsTakingText() const
 {
+	FOLIO_RML_SCOPE();
+
 	if (!Context)
 	{
 		return false;
@@ -504,6 +523,8 @@ void FFolioDocumentHost::MarkDirty(const TCHAR* Reason)
 
 void FFolioDocumentHost::TickDataModels()
 {
+	FOLIO_RML_SCOPE();
+
 	// Always, even when the rest of the frame is skipped: polling is how a source without change
 	// notification is noticed at all, so skipping it would freeze exactly the bindings that have no
 	// other way to report themselves.
@@ -518,6 +539,8 @@ void FFolioDocumentHost::TickDataModels()
 
 void FFolioDocumentHost::SetSizeToContent(const bool bInSizeToContent)
 {
+	FOLIO_RML_SCOPE();
+
 	if (bInSizeToContent == bSizeToContent)
 	{
 		return;
@@ -559,6 +582,8 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_Update);
 	SCOPE_CYCLE_COUNTER(STAT_FolioUpdate);
+
+	FOLIO_RML_SCOPE();
 
 	if (!Context)
 	{

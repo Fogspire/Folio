@@ -78,6 +78,8 @@ FFolioRenderInterface::~FFolioRenderInterface()
 void FFolioRenderInterface::BeginFrame(FSlateWindowElementList& InElementList, const FGeometry& InGeometry,
 	const int32 InLayerId, const FIntPoint InContextSize, const float InAlpha)
 {
+	ReleaseBrushesOnGameThread();
+
 	FrameAlpha = FMath::Clamp(InAlpha, 0.0f, 1.0f);
 	ElementList = &InElementList;
 	Geometry = InGeometry;
@@ -106,6 +108,8 @@ void FFolioRenderInterface::BeginFrame(FSlateWindowElementList& InElementList, c
 
 void FFolioRenderInterface::BeginRecording(FFolioDrawList& InDrawList, const FIntPoint InContextSize)
 {
+	ReleaseBrushesOnGameThread();
+
 	DrawList = &InDrawList;
 	DrawList->Reset();
 	DeferredFields.Reset();
@@ -141,6 +145,8 @@ void FFolioRenderInterface::BeginRecording(FFolioDrawList& InDrawList, const FIn
 bool FFolioRenderInterface::BeginSurface(const FIntPoint InContextSize, UTextureRenderTarget2D* Target,
 	const int32 InSupersample, const bool bInDeferFields)
 {
+	ReleaseBrushesOnGameThread();
+
 	ElementList = nullptr;
 	DrawList = nullptr;
 	DeferredFields.Reset();
@@ -935,7 +941,8 @@ TSharedPtr<FSlateDynamicImageBrush> FFolioRenderInterface::MakeDynamicBrush(cons
 	// thread while batches are built, which ensures every frame a document is drawn. A dynamic
 	// resource is native and takes a different branch entirely. It also costs no UObject, which
 	// these never needed: they are render resources, not assets.
-	if (!FSlateApplication::IsInitialized() || Bgra == nullptr || Size.X <= 0 || Size.Y <= 0)
+	// Slate makes dynamic image resources on the game thread only. See RegisterPixels for the other way.
+	if (!FSlateApplication::IsInitialized() || !IsInGameThread() || Bgra == nullptr || Size.X <= 0 || Size.Y <= 0)
 	{
 		return nullptr;
 	}
@@ -955,18 +962,22 @@ Rml::TextureHandle FFolioRenderInterface::RegisterPixels(const void* Bgra, const
 	FSpareBake* Spare)
 {
 	const Rml::TextureHandle Handle = NextHandle++;
-
-	TSharedPtr<FSlateDynamicImageBrush> Brush = MakeDynamicBrush(Spare
-		? Spare->Name.ToString()
-		: FString::Printf(TEXT("Folio.Tex.%llu"), static_cast<uint64>(Handle)), Bgra, Size);
-	if (!Brush.IsValid())
-	{
-		return 0;
-	}
+	const bool bGameThread = IsInGameThread();
 
 	TUniquePtr<FTexture> Entry = MakeUnique<FTexture>();
-	Entry->DynamicBrush = Brush;
-	Entry->Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
+	if (bGameThread)
+	{
+		TSharedPtr<FSlateDynamicImageBrush> Brush = MakeDynamicBrush(Spare
+			? Spare->Name.ToString()
+			: FString::Printf(TEXT("Folio.Tex.%llu"), static_cast<uint64>(Handle)), Bgra, Size);
+		if (!Brush.IsValid())
+		{
+			return 0;
+		}
+
+		Entry->DynamicBrush = Brush;
+		Entry->Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
+	}
 
 	// A second copy as a UTexture, because a Slate resource handle is only good on Slate's path. The
 	// recording and layer replays bind an FRHITexture straight off a UTexture, so without this every
@@ -998,8 +1009,44 @@ Rml::TextureHandle FFolioRenderInterface::RegisterPixels(const void* Bgra, const
 		Entry->Texture.Reset(Generated);
 	}
 
+	// Off the game thread, through SFolioMirror, the UTexture copy is Slate's brush as well.
+	if (!bGameThread)
+	{
+		if (!Entry->Texture.IsValid() || !FSlateApplication::IsInitialized())
+		{
+			return 0;
+		}
+
+		Entry->Brush.SetResourceObject(Entry->Texture.Get());
+		Entry->Brush.ImageSize = FVector2f(Size.X, Size.Y);
+		Entry->Brush.DrawAs = ESlateBrushDrawType::Image;
+		Entry->Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(Entry->Brush);
+	}
+
 	Textures.Add(Handle, MoveTemp(Entry));
 	return Handle;
+}
+
+void FFolioRenderInterface::KeepBrushForGameThread(const Rml::TextureHandle Handle)
+{
+	if (IsInGameThread())
+	{
+		return;
+	}
+
+	const TUniquePtr<FTexture>* Found = Textures.Find(Handle);
+	if (Found && Found->IsValid() && (*Found)->DynamicBrush.IsValid())
+	{
+		BrushesForGameThread.Add(MoveTemp((*Found)->DynamicBrush));
+	}
+}
+
+void FFolioRenderInterface::ReleaseBrushesOnGameThread()
+{
+	if (IsInGameThread() && !BrushesForGameThread.IsEmpty())
+	{
+		BrushesForGameThread.Reset();
+	}
 }
 
 void FFolioRenderInterface::RewritePixels(UTexture2D* Texture, const void* Bgra, const FIntPoint Size)
@@ -1245,6 +1292,7 @@ UTexture* FFolioRenderInterface::ResolveFillTexture(const std::string& Path)
 void FFolioRenderInterface::ReleaseTexture(const Rml::TextureHandle Handle)
 {
 	// A dynamic brush releases its own Slate resource once the last reference to it goes.
+	KeepBrushForGameThread(Handle);
 	Textures.Remove(Handle);
 
 	// A glyph atlas is not in either map: the font engine owns it and releases it through
@@ -2250,6 +2298,7 @@ void FFolioRenderInterface::RetireBake(const Rml::TextureHandle Handle)
 		Spare.Frame = GFrameCounter;
 	}
 
+	KeepBrushForGameThread(Handle);
 	Textures.Remove(Handle);
 }
 
@@ -2698,6 +2747,12 @@ FFolioRenderInterface::FMsdfBinding* FFolioRenderInterface::ResolveMsdfBinding(c
 	if (Binding.Handle.IsValid())
 	{
 		return &Binding;
+	}
+
+	// Loading an asset is the game thread's. Text first seen on the movie player's thread waits for it.
+	if (!bMsdfMaterialChecked && !IsInGameThread())
+	{
+		return nullptr;
 	}
 
 	if (!bMsdfMaterialChecked)

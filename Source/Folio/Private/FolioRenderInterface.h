@@ -625,6 +625,14 @@ private:
 	const FSlateResourceHandle& GetWhiteHandle();
 
 	TSharedPtr<struct FSlateDynamicImageBrush> WhiteBrush;
+
+	/**
+	 * Dynamic brushes released off the game thread, held until it next draws. Slate frees their resource
+	 * on the game thread only.
+	 */
+	TArray<TSharedPtr<struct FSlateDynamicImageBrush>> BrushesForGameThread;
+	void KeepBrushForGameThread(Rml::TextureHandle Handle);
+	void ReleaseBrushesOnGameThread();
 	/** The layer path draws with RHI and needs a real texture, not a Slate resource. */
 	TStrongObjectPtr<UTexture2D> WhiteTexture;
 	FSlateResourceHandle WhiteHandle;

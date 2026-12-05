@@ -23,11 +23,11 @@ namespace Folio
 
 	bool InvalidationEnabled()
 	{
-		return CVarInvalidation.GetValueOnGameThread();
+		return CVarInvalidation.GetValueOnAnyThread();
 	}
 
 	bool InvalidationTracing()
 	{
-		return CVarTrace.GetValueOnGameThread();
+		return CVarTrace.GetValueOnAnyThread();
 	}
 }

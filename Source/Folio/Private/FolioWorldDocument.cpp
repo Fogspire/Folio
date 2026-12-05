@@ -7,6 +7,7 @@
 #include "FolioRenderInterface.h"
 #include "FolioRmlUi.h"
 #include "FolioSettings.h"
+#include "FolioThreading.h"
 #include "FolioWorldPass.h"
 #include "SFolioWorldFocus.h"
 
@@ -202,6 +203,8 @@ void UFolioWorldDocument::OnUnregister()
 void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick TickType,
 	FActorComponentTickFunction* ThisTickFunction)
 {
+	FOLIO_RML_SCOPE();
+
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
 	if (!Host.IsValid())
@@ -910,6 +913,8 @@ FIntPoint UFolioWorldDocument::DesiredSurfaceSize() const
 
 void UFolioWorldDocument::RenderToSurface(const FIntPoint Size)
 {
+	FOLIO_RML_SCOPE();
+
 	Rml::Context* Context = Host->GetContext();
 	FFolioRenderInterface* Renderer = FFolioModule::Get().GetRenderInterface();
 	if (!Context || !Renderer || Size.X <= 0 || Size.Y <= 0)

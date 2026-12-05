@@ -5,6 +5,7 @@
 #include "FolioModule.h"
 #include "FolioRenderInterface.h"
 #include "FolioSettings.h"
+#include "FolioThreading.h"
 
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -26,6 +27,8 @@ int32 SFolioMarkerLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	const FSlateRect& CullingRect, FSlateWindowElementList& OutDrawElements, const int32 LayerId,
 	const FWidgetStyle& InWidgetStyle, const bool bParentEnabled) const
 {
+	FOLIO_RML_SCOPE();
+
 	const UWorld* Painting = World.Get();
 	if (!Painting)
 	{

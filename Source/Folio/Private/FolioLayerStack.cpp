@@ -123,7 +123,7 @@ bool FFolioLayerStack::PrintOf(const FLayer& Layer, const float BlurSigma,
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_PrintLayer);
 
-	if (!CVarLayerCache.GetValueOnGameThread())
+	if (!CVarLayerCache.GetValueOnAnyThread())
 	{
 		return false;
 	}
@@ -467,7 +467,7 @@ void FFolioLayerStack::Prepare(FLayer& Layer, const float Margin, const bool bMa
 	const FIntPoint Document = DocumentSizeOf(Layer);
 	const int32 LayerScale = FMath::Max(1, FMath::RoundToInt(ScaleOf(Layer)));
 
-	if (bMayShrink && CVarLayerTighten.GetValueOnGameThread() && Document.X > 0 && Document.Y > 0)
+	if (bMayShrink && CVarLayerTighten.GetValueOnAnyThread() && Document.X > 0 && Document.Y > 0)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Folio_TightenLayer);
 
@@ -587,7 +587,7 @@ void FFolioLayerStack::TrimPool()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_TrimLayerPool);
 
-	const int32 BudgetMB = CVarLayerPoolBudget.GetValueOnGameThread();
+	const int32 BudgetMB = CVarLayerPoolBudget.GetValueOnAnyThread();
 	if (BudgetMB < 0)
 	{
 		return;
@@ -615,7 +615,7 @@ void FFolioLayerStack::TrimPool()
 
 UTextureRenderTarget2D* FFolioLayerStack::Obtain(const FIntPoint Size, const bool bWide)
 {
-	const int32 HalfFloat = CVarLayerHalfFloat.GetValueOnGameThread();
+	const int32 HalfFloat = CVarLayerHalfFloat.GetValueOnAnyThread();
 	const ETextureRenderTargetFormat Format = HalfFloat == 1 || (HalfFloat == 2 && bWide) ? RTF_RGBA16f : RTF_RGBA8;
 
 	for (int32 Index = 0; Index < Pool.Num(); ++Index)

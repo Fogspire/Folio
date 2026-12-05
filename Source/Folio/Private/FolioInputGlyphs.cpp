@@ -5,7 +5,9 @@
 
 #include "CommonInputBaseTypes.h"
 #include "CommonInputSubsystem.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/Texture.h"
+#include "Engine/World.h"
 
 namespace
 {
@@ -218,6 +220,14 @@ FFolioGlyph Folio::ResolveGlyph(const FKey& Key, const ULocalPlayer* LocalPlayer
 	Glyph.Kind = TEXT("drawn");
 	Glyph.Cap = LabelFor(Key).ToString();
 	Glyph.Shape = ShapeFor(Key);
+
+	// Escape stops Play In Editor, so there the game's Escape is pressed as Shift+Escape.
+	const UWorld* World = LocalPlayer ? LocalPlayer->GetWorld() : nullptr;
+	if (Key == EKeys::Escape && GIsEditor && (World ? World->IsPlayInEditor() : GIsPlayInEditorWorld))
+	{
+		Glyph.Cap = TEXT("Shift+Esc");
+		return Glyph;
+	}
 
 	const TArray<EFolioGlyphSource>& Order = Key.IsGamepadKey() ? GGamepadOrder : GKeyboardOrder;
 

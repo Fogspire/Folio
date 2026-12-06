@@ -24,6 +24,9 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
+
+STARTUP_SECONDS = 300
 
 TRACE = re.compile(r"folio invalidation: updated because '([^']*)', next update in (.+)$")
 
@@ -72,13 +75,24 @@ def run_case(editor: pathlib.Path, uproject: pathlib.Path, case: Case,
         f"-log={log_name}",
     ]
 
+    process = subprocess.Popen(arguments, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        subprocess.run(arguments, timeout=case.seconds, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        # Expected: nothing tells the game to quit, so the window is closed by the timeout and the log
-        # holds however many frames fitted in the window.
-        pass
+        # The window opens at the document's first traced update, so a slow start (shader compiles, a
+        # busy machine) does not eat into it.
+        started = time.monotonic()
+        while time.monotonic() - started < STARTUP_SECONDS and process.poll() is None:
+            if log_path.is_file() and TRACE.search(log_path.read_text(encoding="utf-8", errors="replace")):
+                break
+            time.sleep(0.5)
+        if process.poll() is None:
+            try:
+                process.wait(timeout=case.seconds)
+            except subprocess.TimeoutExpired:
+                pass
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
 
     if not log_path.is_file():
         return False, f"no log at {log_path}"

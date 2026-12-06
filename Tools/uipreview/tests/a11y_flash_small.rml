@@ -1,0 +1,37 @@
+<rml>
+<head>
+	<title>Strobe too small to count</title>
+	<style>
+		/*
+		 * The same ten cycles a second over a block well under a quarter of any ten-degree field, so it
+		 * is under the threshold whatever its rate.
+		 */
+		@keyframes strobe
+		{
+			from { background-color: #000000; }
+			49%  { background-color: #000000; }
+			50%  { background-color: #ffffff; }
+			to   { background-color: #ffffff; }
+		}
+
+		body
+		{
+			width: 100%;
+			height: 100%;
+			background-color: #000000;
+		}
+
+		div
+		{
+			display: block;
+			position: absolute;
+			left: 20%;
+			top: 20%;
+			width: 4%;
+			height: 4%;
+			animation: strobe 0.1s infinite;
+		}
+	</style>
+</head>
+<body><div/></body>
+</rml>

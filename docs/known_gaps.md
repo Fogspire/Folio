@@ -72,7 +72,7 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **The accessibility walk covers the whole document, ten times a second.** A changed document is walked in full, at a cost proportional to its size, and nothing is walked while nobody is listening. Measure a large screen under a reader with `stat Folio` (*Accessibility walk*); `folio.Accessibility.WalkInterval` sets the rate.
 
-**The flash check measures the whole frame.** `--flash-check` averages luminance over the entire capture, so a strobe over part of the screen is diluted, and it sees nothing the preview does not render (the scene, video, shaders on their own clock). Judge anything near the threshold by eye as well; see **[accessibility](accessibility.md)**.
+**The flash check sees only what the preview renders.** `--flash-check` measures by area as WCAG defines it, but not the scene, a video or a shader on its own clock, and its ten-degree field is scaled to the capture size rather than to a real screen and viewing distance. Judge anything near the threshold by eye as well; see **[accessibility](accessibility.md#flashing)**.
 
 ## Engine integration
 

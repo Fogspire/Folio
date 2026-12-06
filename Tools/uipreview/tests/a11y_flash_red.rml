@@ -1,0 +1,28 @@
+<rml>
+<head>
+	<title>Red strobe</title>
+	<style>
+		/*
+		 * Saturated red against a darker saturated red, ten cycles a second. The luminance change is
+		 * under 10%, so it is not a general flash; (R - G - B) x 320 changes by over 100, so it is a red
+		 * flash.
+		 */
+		@keyframes strobe
+		{
+			from { background-color: #ff0000; }
+			49%  { background-color: #ff0000; }
+			50%  { background-color: #cc0000; }
+			to   { background-color: #cc0000; }
+		}
+
+		body
+		{
+			width: 100%;
+			height: 100%;
+			background-color: #ff0000;
+			animation: strobe 0.1s infinite;
+		}
+	</style>
+</head>
+<body></body>
+</rml>

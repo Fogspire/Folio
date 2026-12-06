@@ -12,6 +12,7 @@ add_library(uipreview_core STATIC
 	src/FileInterface.cpp
 	src/FileWatcher.cpp
 	src/FilterProgram.cpp
+	src/FlashCheck.cpp
 	src/FontCache.cpp
 	src/InputScript.cpp
 	src/JsonReport.cpp

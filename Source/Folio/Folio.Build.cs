@@ -83,5 +83,11 @@ public class Folio : ModuleRules
 			// while there is still someone at a keyboard to fix it.
 			PrivateDependencyModuleNames.Add("DeveloperToolSettings");
 		}
+
+		// The Mac speech back end. Linux's opens speech-dispatcher at runtime and links nothing.
+		if (Target.Platform == UnrealTargetPlatform.Mac)
+		{
+			PublicFrameworks.Add("AVFoundation");
+		}
 	}
 }

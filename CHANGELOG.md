@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.23.0
 * `reveal-scramble` makes each character of a `<text>` show a few random characters before the real one, like a line being decoded. See [docs/rich_text.md](docs/rich_text.md#scramble)
 * A `<text>` line can be bound to a data model with `data-attr-folio-markup`. In a `data-for` list, `folio-reveal-key` stops rows that move up when an entry is removed from typing their lines again. See [docs/rich_text.md](docs/rich_text.md#binding-it-to-a-data-model)
 * A tutorial puts a web page on a computer in the level, with bookmarks and a title bar. See [docs/tutorials/web_terminal.md](docs/tutorials/web_terminal.md)

@@ -139,7 +139,7 @@ void UDamageNumbersSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Live.SetNum(PoolSize);
 
 	Document = NewObject<UFolioWidget>(this);
-	Document->DocumentPath = TEXT("UI/hud/damage_numbers.rml");
+	Document->DocumentPath = FString(TEXT("UI/hud/damage_numbers.rml"));
 	Document->bInteractive = false;
 	Document->BindViewModel(TEXT("damage_numbers"), Model);
 

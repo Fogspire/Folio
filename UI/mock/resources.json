@@ -1,0 +1,9 @@
+{
+	"Resources": [
+		{ "Name": "Gold", "Icon": "gold", "Amount": 1240, "Cap": 0, "Income": 420, "Delta": "+50", "bGain": true, "bFlip": false, "bShort": false },
+		{ "Name": "Wood", "Icon": "wood", "Amount": 85, "Cap": 0, "Income": 180, "Delta": "-150", "bGain": false, "bFlip": false, "bShort": true },
+		{ "Name": "Stone", "Icon": "stone", "Amount": 360, "Cap": 0, "Income": 60, "Delta": "", "bGain": true, "bFlip": false, "bShort": false },
+		{ "Name": "Food", "Icon": "food", "Amount": 920, "Cap": 0, "Income": -30, "Delta": "", "bGain": true, "bFlip": false, "bShort": false },
+		{ "Name": "Supply", "Icon": "supply", "Amount": 38, "Cap": 40, "Income": 0, "Delta": "", "bGain": true, "bFlip": false, "bShort": false }
+	]
+}

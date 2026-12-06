@@ -1,0 +1,24 @@
+{
+	"Recipes": [
+		{ "Name": "Campfire Kit", "Count": 2 },
+		{ "Name": "Bandage", "Count": 4 },
+		{ "Name": "Arrows", "Count": 12 },
+		{ "Name": "Stone Axe", "Count": 0 },
+		{ "Name": "Waterskin", "Count": 1 },
+		{ "Name": "Leather Armour", "Count": 0 },
+		{ "Name": "Torch", "Count": 6 }
+	],
+	"Selected": 0,
+	"SelectedName": "Campfire Kit",
+	"SelectedText": "Kindling and flint, bundled. Place it anywhere dry to make camp.",
+	"Ingredients": [
+		{ "Name": "Wood", "Have": 14, "Need": 8, "bEnough": true },
+		{ "Name": "Fibre", "Have": 6, "Need": 4, "bEnough": true },
+		{ "Name": "Flint", "Have": 2, "Need": 2, "bEnough": true }
+	],
+	"Quantity": 2,
+	"MaxQuantity": 2,
+	"bCanCraft": true,
+	"bCrafting": true,
+	"CraftProgress": 0.62
+}

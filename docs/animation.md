@@ -41,7 +41,9 @@ The everyday ones: **`cubic-out`** for something arriving, **`cubic-in`** for so
 
 **To animate a tilt, put the perspective on the parent.** A `perspective()` inside a transform that a `transition` or `@keyframes` interpolates makes RmlUi interpolate the whole matrix decomposed, which flings the element across the screen mid-animation or leaves it invisible. Give the parent `perspective: 1800dp` (and `perspective-origin` if the vanishing point should not be its centre) and animate only `rotateY(...)` and friends on the child. A static `perspective()` that never animates is fine. The parent's perspective reaches its direct children only.
 
-**`opacity` on an element with overlapping children fades wrong, and the middle of the fade is the only place it shows.** RCSS inherits `opacity`, unlike CSS, and multiplies it into premultiplied vertex colours rather than compositing the subtree as one image. Every descendant is drawn on its own, overlapping quads accumulate instead of blending, and a light panel over a dark shadow blows out to white halfway through. Both ends look right: the symptom is a flash partway through an entry animation.
+**`opacity` on an element with overlapping children fades wrong, and the middle of the fade is the only place it shows.** RCSS inherits `opacity`, unlike CSS, and every descendant draws with it on its own rather than the subtree being composited as one image. Overlapping quads accumulate instead of blending, and a light panel over a dark shadow blows out to white halfway through. Both ends look right: the symptom is a flash partway through an entry animation.
+
+**A child's own `opacity` replaces its parent's.** The two are not multiplied. A parent at `opacity: 0` hides only the children that set no opacity of their own, and one that animates its own keeps drawing after the parent has faded out. Hide a group with `visibility` or `display`.
 
 ```css
 /* A card that is a plate over a shadow. This flashes white as it arrives. */

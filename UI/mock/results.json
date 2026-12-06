@@ -1,0 +1,15 @@
+{
+	"Title": "Foundry Rooftops",
+	"Stats": [
+		{ "Label": "Time", "Value": "04:12.33", "bTotal": false },
+		{ "Label": "Enemies", "Value": "48 / 52", "bTotal": false },
+		{ "Label": "Max combo", "Value": "87", "bTotal": false },
+		{ "Label": "Secrets", "Value": "2 / 3", "bTotal": false },
+		{ "Label": "Score", "Value": "128,400", "bTotal": true }
+	],
+	"Stars": 2,
+	"bNewBest": true,
+	"Step": 9,
+	"bDone": true,
+	"bSkipped": false
+}

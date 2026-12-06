@@ -16,6 +16,9 @@ const SITE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SITE, '..');
 const OUT = path.join(SITE, '_site');
 const REPO = 'https://github.com/Fogspire/Folio';
+/** The gallery has no markdown of its own: it is built from the Tutorials table in docs/README.md. */
+const GALLERY_SRC = 'docs/gallery';
+const GALLERY_OUT = 'docs/gallery.html';
 const BRANCH = 'main';
 
 const VIDEO_URL = /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+$/i;
@@ -269,12 +272,18 @@ function buildNav()
 	const groups = [];
 	const seen = new Set();
 	let group = null;
+	let sub = null;
 	for (const tok of lexer)
 	{
 		if (tok.type === 'heading' && tok.depth === 2)
 		{
 			group = { title: tok.text, items: [] };
 			groups.push(group);
+			sub = null;
+		}
+		else if (tok.type === 'heading' && tok.depth === 3 && group)
+		{
+			sub = tok.text;
 		}
 		else if (tok.type === 'table' && group)
 		{
@@ -291,7 +300,7 @@ function buildNav()
 					continue;
 				}
 				seen.add(src);
-				group.items.push({ src, title: link.text, desc: row[1]?.text ?? '' });
+				group.items.push({ src, title: link.text, desc: row[1]?.text ?? '', sub });
 			}
 		}
 	}
@@ -423,18 +432,41 @@ ${repoTools()}
 function railHtml(nav, outRel, currentSrc)
 {
 	const r = (p) => relativeUrl(outRel, p);
-	const groups = nav.map((g) => `<section><h2>${escapeHtml(g.title)}</h2><ul>${g.items.map((it) =>
+	const link = (it) =>
 	{
 		const cur = it.src === currentSrc ? ' aria-current="page"' : '';
 		return `<li><a href="${r(PAGES.get(it.src))}"${cur}>${escapeHtml(it.title)}</a></li>`;
-	}).join('')}</ul></section>`).join('');
-	const overview = currentSrc === 'docs/README.md' ? ' aria-current="page"' : '';
+	};
+	const groups = nav.map((g) => `<section><h2>${escapeHtml(g.title)}</h2>${subgroups(g.items).map(({ sub, items }) => sub
+		// Collapsed unless it holds the page being read, so a long tutorial list stays one line per genre.
+		? `<details class="rail-sub"${items.some((it) => it.src === currentSrc) ? ' open' : ''}><summary>${escapeHtml(sub)}<span>${items.length}</span></summary><ul>${items.map(link).join('')}</ul></details>`
+		: `<ul>${items.map(link).join('')}</ul>`).join('')}</section>`).join('');
+	const current = (src) => (currentSrc === src ? ' aria-current="page"' : '');
 	return `<nav class="rail" id="rail" aria-label="Documentation">
 <div class="rail-inner">
-<ul class="rail-top"><li><a href="${r('docs/index.html')}"${overview}>Overview</a></li><li><a href="${r('changelog.html')}"${currentSrc === 'CHANGELOG.md' ? ' aria-current="page"' : ''}>Changelog</a></li></ul>
+<ul class="rail-top"><li><a href="${r('docs/index.html')}"${current('docs/README.md')}>Overview</a></li><li><a href="${r(GALLERY_OUT)}"${current(GALLERY_SRC)}>Gallery</a></li><li><a href="${r('changelog.html')}"${current('CHANGELOG.md')}>Changelog</a></li></ul>
 ${groups}
 </div>
 </nav>`;
+}
+
+/** A group's items split into runs by their H3 subheading, in order. Items before any H3 form a run with no name. */
+function subgroups(items)
+{
+	const runs = [];
+	for (const it of items)
+	{
+		const last = runs[runs.length - 1];
+		if (last && last.sub === it.sub)
+		{
+			last.items.push(it);
+		}
+		else
+		{
+			runs.push({ sub: it.sub ?? null, items: [it] });
+		}
+	}
+	return runs;
 }
 
 function tocHtml(toc)
@@ -629,11 +661,6 @@ ${buttons}
 </div>
 </section>
 
-<section class="attract" aria-labelledby="why">
-<h2 id="why" class="band-head">Why Folio</h2>
-${stages}
-</section>
-
 <section class="showcase" aria-labelledby="showcase">
 <h2 id="showcase" class="band-head">Showcase</h2>
 <div class="showcase-body">${render(showcase.body)}</div>
@@ -641,10 +668,16 @@ ${stages}
 
 <section class="game-select" aria-labelledby="in-the-box">
 <h2 id="in-the-box" class="band-head">In the box</h2>
+<div class="gs-intro">${render(inBox.body).replace(/href="[^"]*docs\/index\.html#tutorials"/, `href="${r(GALLERY_OUT)}"`)}</div>
 <div class="gs">
 <ul class="gs-list" role="tablist" aria-label="In the box" aria-orientation="vertical">${gameList}</ul>
 <div class="gs-screen">${gamePanels}</div>
 </div>
+</section>
+
+<section class="attract" aria-labelledby="why">
+<h2 id="why" class="band-head">Why Folio</h2>
+${stages}
 </section>
 
 <div class="manual">
@@ -676,6 +709,63 @@ ${footerHtml(outRel, 'docs/overview.md')}
 `;
 	indexPage(md, outRel, 'Folio');
 	return html;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gallery: every tutorial as a screenshot, grouped by the H3 genres under Tutorials.
+
+/** The first image or video a page shows: { video, url } with the url relative to the gallery, or null. */
+function firstMedia(src)
+{
+	const md = read(src);
+	const image = md.match(/!\[[^\]]*\]\(([^)\s]+)/);
+	// A bare attachment URL on its own line is a video; the same URL inside ![]() is an image.
+	const video = md.match(/^(https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+)\s*$/im);
+	if (video && (!image || video.index < image.index))
+	{
+		return { video: true, url: video[1] };
+	}
+	return image ? { video: false, url: resolveHref(image[1], src, GALLERY_OUT) } : null;
+}
+
+function galleryPage(nav)
+{
+	const outRel = GALLERY_OUT;
+	const r = (p) => relativeUrl(outRel, p);
+	const tutorials = nav.find((g) => g.title === 'Tutorials');
+	const sections = tutorials ? subgroups(tutorials.items) : [];
+	const slug = new GithubSlugger();
+	const body = sections.map(({ sub, items }) => `<section class="gallery-group">
+<h2 id="${slug.slug(sub ?? 'Tutorials')}">${escapeHtml(sub ?? 'Tutorials')}</h2>
+<ul class="gallery">${items.map((it) =>
+	{
+		const media = firstMedia(it.src);
+		// The #t fragment makes the browser decode and show a frame rather than a black box.
+		const shot = !media
+			? `<span class="gallery-blank">${escapeHtml(it.title)}</span>`
+			: media.video
+				? `<video src="${escapeHtml(media.url)}#t=1" muted playsinline loop preload="metadata" aria-hidden="true"></video>`
+				: `<img src="${escapeHtml(media.url)}" alt="" loading="lazy" decoding="async">`;
+		return `<li><a href="${r(PAGES.get(it.src))}"><span class="gallery-shot">${shot}</span><strong>${escapeHtml(it.title)}</strong><span class="gallery-desc">${escapeHtml(it.desc)}</span></a></li>`;
+	}).join('')}</ul>
+</section>`).join('\n');
+	return head({ title: 'Gallery · Folio', description: 'Every Folio tutorial by genre, with a screenshot of what it builds.', outRel, bodyClass: 'docs gallery-page' })
+		+ docsHeader(outRel)
+		+ `<div class="shell">
+${railHtml(nav, outRel, GALLERY_SRC)}
+<main id="main" class="page">
+<article class="prose wide">
+<h1>Gallery</h1>
+<p>What each tutorial builds, by genre. Every one starts from a recipe in <code>rcss/recipes/</code> that you can copy into your own <code>UI/</code>.</p>
+${body}
+</article>
+</main>
+</div>
+${footerHtml(outRel, null)}
+<div class="scrim" hidden></div>
+</body>
+</html>
+`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -716,6 +806,7 @@ function build()
 		write(outRel, docPage({ src, outRel, md, nav, flat, extraClass: src === 'docs/README.md' ? 'docs-home' : '' }));
 		indexPage(md, outRel, pageTitle(src));
 	}
+	write(GALLERY_OUT, galleryPage(nav));
 
 
 	for (const rel of copiedAssets)

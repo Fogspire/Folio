@@ -164,7 +164,7 @@ Create the widget from your HUD actor, with input off:
 
 ```cpp
 Widget = NewObject<UFolioWidget>(this);
-Widget->DocumentPath = TEXT("UI/screens/visor.rml");
+Widget->DocumentPath = FString(TEXT("UI/screens/visor.rml"));
 Widget->bInteractive = false;
 
 SlateWidget = Widget->TakeWidget();

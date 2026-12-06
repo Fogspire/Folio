@@ -1,0 +1,30 @@
+{
+	"Categories": [
+		{ "Name": "Economy" },
+		{ "Name": "Military" },
+		{ "Name": "Defence" },
+		{ "Name": "Research" }
+	],
+	"Category": 1,
+	"Items": [
+		{ "Name": "Spearman", "Icon": "spear", "Hotkey": "Q", "Gold": 50, "Wood": 20, "bGoldShort": false, "bWoodShort": false, "bAvailable": true, "Reason": "" },
+		{ "Name": "Archer", "Icon": "bow", "Hotkey": "W", "Gold": 40, "Wood": 60, "bGoldShort": false, "bWoodShort": false, "bAvailable": true, "Reason": "" },
+		{ "Name": "Swordsman", "Icon": "sword", "Hotkey": "E", "Gold": 80, "Wood": 0, "bGoldShort": false, "bWoodShort": false, "bAvailable": true, "Reason": "" },
+		{ "Name": "Shieldbearer", "Icon": "shield", "Hotkey": "R", "Gold": 90, "Wood": 40, "bGoldShort": false, "bWoodShort": false, "bAvailable": true, "Reason": "" },
+		{ "Name": "Standard Bearer", "Icon": "banner", "Hotkey": "A", "Gold": 120, "Wood": 100, "bGoldShort": false, "bWoodShort": true, "bAvailable": false, "Reason": "Needs 15 more wood" },
+		{ "Name": "Siege Tower", "Icon": "tower", "Hotkey": "S", "Gold": 200, "Wood": 250, "bGoldShort": false, "bWoodShort": true, "bAvailable": false, "Reason": "Requires a Workshop" },
+		{ "Name": "Field Medic", "Icon": "cross", "Hotkey": "D", "Gold": 60, "Wood": 0, "bGoldShort": false, "bWoodShort": false, "bAvailable": true, "Reason": "" }
+	],
+	"SelectedName": "Spearman",
+	"SelectedText": "Cheap infantry that holds a line against cavalry.",
+	"SelectedGold": 50,
+	"SelectedWood": 20,
+	"SelectedTime": "18 s",
+	"SelectedReason": "",
+	"Queue": [
+		{ "Name": "Swordsman", "Icon": "sword", "Progress": 0.62, "Remaining": "9 s" },
+		{ "Name": "Archer", "Icon": "bow", "Progress": 0, "Remaining": "" },
+		{ "Name": "Archer", "Icon": "bow", "Progress": 0, "Remaining": "" }
+	],
+	"QueueMax": 5
+}

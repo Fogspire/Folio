@@ -1,0 +1,246 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A race HUD: position top-left, the lap counter and lap times top-right, a split against the
+		 * best lap that flashes green when ahead and red when behind, and a wrong-way warning.
+		 *
+		 * The "race" model this expects:
+		 *
+		 *   Position      int     place in the race, 1 is leading
+		 *   Racers        int     cars in the race
+		 *   Lap, Laps     int     the lap being driven, and how many there are
+		 *   LapTime       string  this lap so far: "1:02.481"
+		 *   BestLap       string  empty until a lap is finished
+		 *   Delta         string  the last split against the best lap, signed: "-0.412", "+0.238"
+		 *   bAhead        bool    the split is faster than the best: green, otherwise red
+		 *   bDeltaShown   bool    a split is up
+		 *   bDeltaFlip    bool    toggled at each split, which replays the flash
+		 *   bWrongWay     bool    driving against the course
+		 *
+		 * The game formats the times and decides when a split is shown and for how long.
+		 * docs/tutorials/race_hud.md fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		.plate {
+			position: absolute;
+			border-radius: 10dp;
+			background-color: #0b0d12d0;
+			padding: 10dp 16dp;
+			color: #ffffff;
+		}
+
+		.label {
+			font-size: 0.65rem;
+			font-weight: bold;
+			letter-spacing: 1.5dp;
+			line-height: 1.3;
+			color: #b4bac6;
+		}
+
+		.place {
+			left: 5%;
+			top: 5%;
+		}
+		.place-row { display: flex; flex-direction: row; align-items: baseline; }
+		.place-value {
+			font-size: 3.2rem;
+			font-weight: 800;
+			line-height: 1;
+		}
+		.of {
+			margin-left: 4dp;
+			font-size: 1.2rem;
+			font-weight: bold;
+			color: #b4bac6;
+		}
+
+		.laps {
+			right: 5%;
+			top: 5%;
+			min-width: 220dp;
+		}
+		.lap-row { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; }
+		.lap-value { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+		.lap-of    { font-size: 1.1rem; font-weight: bold; color: #b4bac6; }
+		.final {
+			margin-left: 10dp;
+			padding: 2dp 8dp;
+			border-radius: 4dp;
+			background-color: #f2c94c;
+			color: #14141a;
+			font-size: 0.65rem;
+			font-weight: bold;
+		}
+
+		.times { margin-top: 8dp; }
+		.time-row {
+			display: flex;
+			flex-direction: row;
+			justify-content: space-between;
+			align-items: baseline;
+			line-height: 1.5;
+		}
+		.time {
+			font-family: Roboto Mono;
+			font-size: 1rem;
+			font-weight: bold;
+			margin-left: 16dp;
+		}
+		.time.best { color: #c9b8ff; }
+
+		/* Hangs under the lap plate. The sign carries ahead and behind as well as the colour. */
+		.delta {
+			position: absolute;
+			right: 0;
+			top: 100%;
+			margin-top: 8dp;
+			padding: 4dp 12dp;
+			border-radius: 8dp;
+			font-family: Roboto Mono;
+			font-size: 1.25rem;
+			font-weight: bold;
+			color: #ffffff;
+			transform-origin: 100% 0%;
+		}
+		.delta.ahead  { background-color: #17683a; animation: 0.9s cubic-out delta-ahead; }
+		.delta.behind { background-color: #9c1f18; animation: 0.9s cubic-out delta-behind; }
+		/* An identical animation value does not restart, so the flipped half runs a millisecond longer. */
+		.delta.ahead.flip  { animation: 0.901s cubic-out delta-ahead; }
+		.delta.behind.flip { animation: 0.901s cubic-out delta-behind; }
+
+		/* Two flashes, then it settles on the last keyframe's colour, which is the base style. */
+		@keyframes delta-ahead {
+			0%   { background-color: #2e9a5a; transform: scale(1.3); }
+			25%  { background-color: #17683a; transform: scale(1); }
+			50%  { background-color: #2e9a5a; }
+			100% { background-color: #17683a; transform: scale(1); }
+		}
+		@keyframes delta-behind {
+			0%   { background-color: #d0392e; transform: scale(1.3); }
+			25%  { background-color: #9c1f18; transform: scale(1); }
+			50%  { background-color: #d0392e; }
+			100% { background-color: #9c1f18; transform: scale(1); }
+		}
+
+		.wrong-way {
+			position: absolute;
+			left: 50%;
+			top: 22%;
+			width: 360dp;
+			margin-left: -180dp;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: center;
+			padding: 12dp 20dp;
+			border-radius: 12dp;
+			background-color: #b3261e;
+			animation: 0.5s sine-in-out infinite alternate wrong-way;
+		}
+		@keyframes wrong-way {
+			from { background-color: #b3261e; }
+			to   { background-color: #e8483c; }
+		}
+		@keyframes wrong-way-hc {
+			from { background-color: #8c1a13; }
+			to   { background-color: #a8241b; }
+		}
+		.u-turn {
+			position: relative;
+			width: 40dp;
+			height: 40dp;
+			margin-right: 14dp;
+			flex: 0 0 auto;
+		}
+		.u-turn path {
+			position: absolute;
+			display: block;
+			left: 0;
+			top: 0;
+			width: 40dp;
+			height: 40dp;
+			color: #ffffff;
+			path-width: 4dp;
+			path-cap: round;
+			path-join: round;
+		}
+		.u-turn .head { path-width: 0dp; path-fill: #ffffff; }
+		.wrong-way-text {
+			font-size: 1.6rem;
+			font-weight: 800;
+			letter-spacing: 2dp;
+			color: #ffffff;
+		}
+
+		@media (theme: reduced-motion)
+		{
+			.delta.ahead, .delta.ahead.flip   { animation: none; }
+			.delta.behind, .delta.behind.flip { animation: none; }
+			.wrong-way                        { animation: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.plate                 { background-color: #000000f4; }
+			.label, .of, .lap-of   { color: #e0e4ec; }
+			.time.best             { color: #e2d9ff; }
+			.delta.ahead           { background-color: #0d4d29; }
+			.delta.behind          { background-color: #7a1510; }
+			.wrong-way             { background-color: #8c1a13; animation: 0.5s sine-in-out infinite alternate wrong-way-hc; }
+		}
+	</style>
+</head>
+
+<body data-model="race">
+	<div class="plate place">
+		<div class="label" data-loc="race_position">POSITION</div>
+		<div class="place-row">
+			<span class="place-value" data-noloc>{{ Position }}</span>
+			<span class="of" data-noloc>/{{ Racers }}</span>
+		</div>
+	</div>
+
+	<div class="plate laps">
+		<div class="lap-row">
+			<span class="label" data-loc="race_lap">LAP</span>
+			<span class="final" data-if="Lap == Laps" data-loc="race_final_lap">FINAL LAP</span>
+		</div>
+		<div><span class="lap-value" data-noloc>{{ Lap }}</span><span class="lap-of" data-noloc>/{{ Laps }}</span></div>
+		<div class="times">
+			<div class="time-row">
+				<span class="label" data-loc="race_time">TIME</span>
+				<span class="time" data-noloc>{{ LapTime }}</span>
+			</div>
+			<div class="time-row" data-if="BestLap != ''">
+				<span class="label" data-loc="race_best">BEST</span>
+				<span class="time best" data-noloc>{{ BestLap }}</span>
+			</div>
+		</div>
+		<div class="delta" data-noloc folio-announce
+			data-visible="bDeltaShown"
+			data-class-ahead="bAhead"
+			data-class-behind="!bAhead"
+			data-class-flip="bDeltaFlip">{{ Delta }}</div>
+	</div>
+
+	<div class="wrong-way" data-if="bWrongWay" folio-announce="assertive">
+		<div class="u-turn" folio-hidden>
+			<path viewbox="0 0 40 40" d="M 28 34 L 28 16 A 8 8 0 0 0 12 16 L 12 24"/>
+			<path class="head" viewbox="0 0 40 40" d="M 4.5 23 L 19.5 23 L 12 34 Z"/>
+		</div>
+		<span class="wrong-way-text" data-loc="race_wrong_way">WRONG WAY</span>
+	</div>
+</body>
+</rml>

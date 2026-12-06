@@ -1,0 +1,348 @@
+<rml>
+<head>
+	<title>Settings</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A settings screen: video, audio, controls and accessibility on tabs, with sliders, toggles, a
+		 * dropdown and a segmented choice. Changes preview as they are made; Apply keeps them and Revert
+		 * puts back what was last applied. Leaving with changes pending asks first.
+		 *
+		 * The "settings" model this expects. The values are written by the controls themselves, so they
+		 * are BlueprintReadWrite:
+		 *
+		 *   DisplayMode      string  "fullscreen", "borderless" or "windowed"
+		 *   Resolution       string  one of Resolutions, below
+		 *   bVSync           bool
+		 *   Brightness       float   0 to 100
+		 *   MasterVolume     float   0 to 100, and MusicVolume, EffectsVolume, SpeechVolume
+		 *   LookSensitivity  float   10 to 200, a percentage
+		 *   bInvertY         bool    and bInvertX
+		 *   bVibration       bool
+		 *   TextScale        float   80 to 200, a percentage of the authored size
+		 *   TextSpeed        string  "slow", "normal", "fast" or "instant"
+		 *   bReducedMotion   bool    and bHighContrast
+		 *   bScreenEffects   bool    full-screen flashes and tints drawn
+		 *
+		 * And what the game provides:
+		 *
+		 *   Resolutions      array   of string, "1920 x 1080", for the dropdown
+		 *   bDirty           bool    something differs from what was last applied
+		 *   bVideoDirty      bool    and bAudioDirty, bControlsDirty, bAccessDirty: a dot on that tab
+		 *   bLeaving         bool    the player pressed back with changes pending
+		 *
+		 * Each toggle carries value="1" for the preview, whose mock hands bools back as the text "1" and
+		 * data-checked then compares that text with the value. The game's own bools are unaffected.
+		 *
+		 * Commands: Apply, Revert, OpenBindings, LeaveApply, LeaveDiscard, Back, and
+		 * TabChanged(index). docs/tutorials/settings.md fills the model.
+		 */
+		body { justify-content: center; align-items: center; }
+
+		.settings
+		{
+			width: 780dp;
+			max-width: 94%;
+			border-radius: 12dp;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.settings-head
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			padding: 24dp 32dp 0dp 32dp;
+		}
+
+		.settings-head .t-title { flex: 1 1 0; }
+
+		.settings .tabs { padding: 12dp 32dp 0dp 32dp; }
+
+		/* First of type: a tabset grows a second, empty pair of these, and a bare tag selector would
+		   style that one too. */
+		.settings .tabs panels:first-of-type { min-height: 340dp; }
+
+		.settings .tab-panel { padding: 20dp 0dp 12dp 0dp; }
+
+		/* The bumper hints only mean something with a pad in hand. */
+		.tab-shoulder { display: none; }
+		body.folio-input-gamepad .tab-shoulder { display: flex; }
+
+		.setting { padding: 8dp 0dp; }
+		.setting .slider { width: 300dp; }
+
+		/* RmlUi builds the dropdown's parts itself; the library leaves them unstyled. */
+		select
+		{
+			tab-index: auto;
+			nav: vertical;
+			box-sizing: border-box;
+			width: 300dp;
+			height: 40dp;
+			border-width: 2dp;
+			border-color: #3a3a48;
+			border-radius: 8dp;
+			background-color: #0e0e13;
+			color: #e8e8f0;
+			font-size: 0.9rem;
+		}
+
+		select:hover          { border-color: #5c5c6b; }
+		select:focus-visible  { border-color: #f0c674; }
+
+		select selectvalue
+		{
+			display: block;
+			height: 36dp;
+			margin-right: 32dp;
+			padding: 0dp 12dp;
+			line-height: 36dp;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		/* A chevron: two borders of a small square, turned. */
+		select selectarrow
+		{
+			width: 9dp;
+			height: 9dp;
+			margin: 10dp 14dp 0dp 0dp;
+			border-right-width: 2dp;
+			border-bottom-width: 2dp;
+			border-color: #a8a8b8;
+			transform: rotate(45deg);
+		}
+
+		select selectbox
+		{
+			margin-top: 4dp;
+			padding: 4dp;
+			border-width: 1dp;
+			border-color: #3a3a48;
+			border-radius: 8dp;
+			background-color: #2b2b36;
+		}
+
+		select selectbox option
+		{
+			padding: 6dp 10dp;
+			border-radius: 6dp;
+			color: #e8e8f0;
+		}
+
+		select selectbox option:hover  { background-color: #3a3a48; }
+		select selectbox option:checked { color: #f0c674; }
+
+		.setting .btn { width: 300dp; min-width: 0dp; nav: vertical; }
+
+		/* Up from the top of a page goes to that page's tab, not to whichever tab is above it. */
+		.up-video    { nav-up: #tab-video; }
+		.up-audio    { nav-up: #tab-audio; }
+		.up-controls { nav-up: #tab-controls; }
+		.up-access   { nav-up: #tab-access; }
+
+		/* The toggles below are narrower than the segments, so a plain down would pass them by. */
+		.speed .segment-hit { nav-up: #text-size; nav-down: #reduced-motion; }
+
+		.settings-foot
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			padding: 16dp 32dp;
+			border-top-width: 1dp;
+			border-bottom-left-radius: 12dp;
+			border-bottom-right-radius: 12dp;
+		}
+
+		/* Clickable, so a mouse can leave, but not a focus stop: back is a button press on a pad. */
+		.back { flex: 1 1 0; }
+		.back .prompt { cursor: pointer; }
+
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-esc { display: none; }
+
+		/* The theme's high-contrast block leaves unselected tabs at their resting grey. */
+		@media (theme: high-contrast)
+		{
+			.tab                         { color: #c6c6d2; }
+			select                       { border-color: #c6c6d2; color: #ffffff; background-color: #000000; }
+			select:focus-visible         { border-color: #ffffff; border-width: 3dp; }
+			select selectbox             { background-color: #101018; border-color: #c6c6d2; }
+			select selectbox option      { color: #ffffff; }
+			select selectbox option:checked { color: #ffd98a; }
+		}
+	</style>
+</head>
+
+<body class="screen c-scrim" data-model="settings">
+	<div class="settings c-surface" data-class-is-inert="bLeaving">
+		<div class="settings-head">
+			<h1 class="t-title c-text" data-loc="settings_title">Settings</h1>
+			<div class="tab-shoulder">
+				<span class="pg pg-bumper" data-noloc>LB</span>
+				<span class="pg pg-bumper" data-noloc>RB</span>
+			</div>
+		</div>
+
+		<tabset class="tabs" id="settings-tabs" data-event-tabchange="TabChanged(ev.tab_index)">
+			<tabs>
+				<tab class="tab focusable" id="tab-video" autofocus><span data-loc="settings_video">Video</span><span class="tab-badge" data-if="bVideoDirty" folio-hidden></span></tab>
+				<tab class="tab focusable" id="tab-audio"><span data-loc="settings_audio">Audio</span><span class="tab-badge" data-if="bAudioDirty" folio-hidden></span></tab>
+				<tab class="tab focusable" id="tab-controls"><span data-loc="settings_controls">Controls</span><span class="tab-badge" data-if="bControlsDirty" folio-hidden></span></tab>
+				<tab class="tab focusable" id="tab-access"><span data-loc="settings_access">Accessibility</span><span class="tab-badge" data-if="bAccessDirty" folio-hidden></span></tab>
+			</tabs>
+			<panels>
+				<panel class="tab-panel">
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_display_mode">Display mode</span>
+						<select class="up-video" data-value="DisplayMode" folio-label="Display mode">
+							<option value="fullscreen" data-loc="settings_fullscreen">Fullscreen</option>
+							<option value="borderless" data-loc="settings_borderless">Borderless</option>
+							<option value="windowed" data-loc="settings_windowed">Windowed</option>
+						</select>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_resolution">Resolution</span>
+						<select data-value="Resolution" folio-label="Resolution">
+							<option data-for="r : Resolutions" data-attr-value="r" data-noloc>{{ r }}</option>
+						</select>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_vsync">V-Sync</span>
+						<input type="checkbox" class="toggle focusable" value="1" data-checked="bVSync" folio-label="V-Sync"/>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_brightness">Brightness</span>
+						<input type="range" class="slider slider-filled focusable" min="0" max="100" step="5"
+							data-value="Brightness" folio-label="Brightness"/>
+						<span class="setting-value" data-noloc>{{ Brightness | format(0) }}</span>
+					</div>
+				</panel>
+
+				<panel class="tab-panel">
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_master">Master volume</span>
+						<input type="range" class="slider slider-filled focusable up-audio" min="0" max="100" step="5"
+							data-value="MasterVolume" folio-label="Master volume"/>
+						<span class="setting-value" data-noloc>{{ MasterVolume | format(0) }}</span>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_music">Music</span>
+						<input type="range" class="slider slider-filled focusable" min="0" max="100" step="5"
+							data-value="MusicVolume" folio-label="Music volume"/>
+						<span class="setting-value" data-noloc>{{ MusicVolume | format(0) }}</span>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_effects">Effects</span>
+						<input type="range" class="slider slider-filled focusable" min="0" max="100" step="5"
+							data-value="EffectsVolume" folio-label="Effects volume"/>
+						<span class="setting-value" data-noloc>{{ EffectsVolume | format(0) }}</span>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_speech">Speech</span>
+						<input type="range" class="slider slider-filled focusable" min="0" max="100" step="5"
+							data-value="SpeechVolume" folio-label="Speech volume"/>
+						<span class="setting-value" data-noloc>{{ SpeechVolume | format(0) }}</span>
+					</div>
+				</panel>
+
+				<panel class="tab-panel">
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_sensitivity">Look sensitivity</span>
+						<input type="range" class="slider slider-filled focusable up-controls" min="10" max="200" step="5"
+							data-value="LookSensitivity" folio-label="Look sensitivity"/>
+						<span class="setting-value" data-noloc>{{ LookSensitivity | format(0) }}%</span>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_invert_y">Invert vertical look</span>
+						<input type="checkbox" class="toggle focusable" value="1" data-checked="bInvertY" folio-label="Invert vertical look"/>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_invert_x">Invert horizontal look</span>
+						<input type="checkbox" class="toggle focusable" value="1" data-checked="bInvertX" folio-label="Invert horizontal look"/>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_vibration">Vibration</span>
+						<input type="checkbox" class="toggle focusable" value="1" data-checked="bVibration" folio-label="Vibration"/>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_bindings">Key bindings</span>
+						<button class="btn focusable" data-event-click="OpenBindings" data-loc="settings_bindings_open">Change bindings</button>
+					</div>
+				</panel>
+
+				<panel class="tab-panel">
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_text_size">Text size</span>
+						<input type="range" id="text-size" class="slider slider-filled focusable up-access" min="80" max="200" step="10"
+							data-value="TextScale" folio-label="Text size"/>
+						<span class="setting-value" data-noloc>{{ TextScale | format(0) }}%</span>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_text_speed">Text speed</span>
+						<div class="segmented speed">
+							<div class="segment">
+								<input type="radio" class="segment-hit focusable" name="text_speed" value="slow" data-checked="TextSpeed" folio-label="Slow"/>
+								<span class="segment-text" data-loc="settings_speed_slow">Slow</span>
+							</div>
+							<div class="segment">
+								<input type="radio" class="segment-hit focusable" name="text_speed" value="normal" data-checked="TextSpeed" folio-label="Normal"/>
+								<span class="segment-text" data-loc="settings_speed_normal">Normal</span>
+							</div>
+							<div class="segment">
+								<input type="radio" class="segment-hit focusable" name="text_speed" value="fast" data-checked="TextSpeed" folio-label="Fast"/>
+								<span class="segment-text" data-loc="settings_speed_fast">Fast</span>
+							</div>
+							<div class="segment">
+								<input type="radio" class="segment-hit focusable" name="text_speed" value="instant" data-checked="TextSpeed" folio-label="Instant"/>
+								<span class="segment-text" data-loc="settings_speed_instant">Instant</span>
+							</div>
+						</div>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_reduced_motion">Reduced motion</span>
+						<input type="checkbox" class="toggle focusable" value="1" id="reduced-motion" data-checked="bReducedMotion" folio-label="Reduced motion"/>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_high_contrast">High contrast</span>
+						<input type="checkbox" class="toggle focusable" value="1" data-checked="bHighContrast" folio-label="High contrast"/>
+					</div>
+					<div class="setting">
+						<span class="setting-label" data-loc="settings_screen_effects">Flashes and tints</span>
+						<input type="checkbox" class="toggle focusable" value="1" data-checked="bScreenEffects" folio-label="Flashes and tints"/>
+					</div>
+				</panel>
+			</panels>
+		</tabset>
+
+		<div class="settings-foot c-sunken c-line">
+			<div class="back">
+				<span class="prompt" data-event-click="Back">
+					<span class="pg pg-key pg-esc" data-noloc>Esc</span>
+					<span class="pg pg-face pg-pad" data-noloc>B</span>
+					<span class="pg-label" data-loc="settings_back">Back</span>
+				</span>
+			</div>
+			<button class="btn focusable" data-attrif-disabled="!bDirty" data-event-click="Revert" data-loc="settings_revert">Revert</button>
+			<button class="btn btn-primary focusable" data-attrif-disabled="!bDirty" data-event-click="Apply" data-loc="settings_apply">Apply</button>
+		</div>
+	</div>
+
+	<div class="modal-scrim" data-if="bLeaving">
+		<div class="modal modal-narrow">
+			<div class="modal-title t-heading c-text" data-loc="settings_leave_title">Apply changes?</div>
+			<div class="modal-body t-body c-muted" data-loc="settings_leave_body">Some settings have changed since you last applied them.</div>
+			<div class="modal-actions">
+				<button class="btn focusable" id="leave-discard" data-event-click="LeaveDiscard" data-loc="settings_leave_discard">Discard</button>
+				<button class="btn btn-primary focusable" id="leave-apply" data-event-click="LeaveApply" data-loc="settings_leave_apply">Apply</button>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

@@ -1,0 +1,8 @@
+{
+	"Vitals": [
+		{ "Name": "Hunger", "Kind": "hunger", "Value": 0.62, "Tone": "ok", "bShown": true },
+		{ "Name": "Thirst", "Kind": "thirst", "Value": 0.18, "Tone": "low", "bShown": true },
+		{ "Name": "Temperature", "Kind": "temperature", "Value": 0.3, "Tone": "cold", "bShown": true },
+		{ "Name": "Rest", "Kind": "rest", "Value": 0.85, "Tone": "ok", "bShown": false }
+	]
+}

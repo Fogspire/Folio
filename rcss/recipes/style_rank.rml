@@ -1,0 +1,212 @@
+<rml>
+<head>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A style meter from character action games: a letter grade from D to SSS that climbs as the
+		 * player varies their attacks and falls when they repeat themselves or get hit. A bar under the
+		 * letter fills toward the next rank and drains between hits. A new rank slams in over a burst of
+		 * the old one; a lost rank knocks the old letter off and shakes the new one. Each rank has its
+		 * own colour, size and glow.
+		 *
+		 * The "style_rank" model this expects:
+		 *
+		 *   Rank        int     0 to 7: none, D, C, B, A, S, SS, SSS. 0 hides the meter
+		 *   Letter      string  the current rank's letter: "D" to "SSS"
+		 *   PrevLetter  string  the rank it just left, which bursts or falls away
+		 *   Meter       float   0 to 1, how far toward the next rank
+		 *   Change      string  "up" or "down": the last rank change, which picks the animation
+		 *   bFlip       bool    toggled on every rank change, which restarts the animation
+		 *
+		 * The scoring (variety, decay and the hit penalty) is the game's. docs/tutorials/style_rank.md
+		 * writes it and fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* Right of centre, below the top safe area, where a character action game keeps it. */
+		.rank {
+			position: absolute;
+			right: 6%;
+			top: 22%;
+			width: 300dp;
+			opacity: 0;
+			transform: translateX(32dp);
+			transition: opacity 0.25s cubic-out, transform 0.25s cubic-out;
+		}
+		.rank.shown { opacity: 1; transform: translateX(0dp); }
+
+		/* A fixed box, so a wider letter does not push the meter around. */
+		.letters {
+			position: relative;
+			height: 7rem;
+		}
+
+		.letter, .ghost {
+			position: absolute;
+			left: 0;
+			bottom: 0;
+			font-family: Inter;
+			font-style: italic;
+			font-weight: 900;
+			font-size: 4rem;
+			line-height: 1;
+			letter-spacing: -2dp;
+			white-space: nowrap;
+			transform-origin: 20% 80%;
+		}
+
+		.letter {
+			color: #b4bac4;
+			font-effect: outline(2dp #000000);
+		}
+
+		/* The rank just left, drawn over the new one. Invisible at rest; the up and down animations each end at opacity 0. */
+		.ghost {
+			color: #ffffff;
+			font-effect: outline(2dp #000000);
+			opacity: 0;
+		}
+
+		.meter {
+			position: relative;
+			width: 200dp;
+			height: 8dp;
+			margin-top: 6dp;
+			background-color: #000000b0;
+			border-radius: 4dp;
+		}
+
+		/* Drains with transform rather than width, so it never relays out. */
+		.fill {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 100%;
+			height: 100%;
+			border-radius: 4dp;
+			background-color: #b4bac4;
+			transform-origin: 0% 50%;
+		}
+
+		/* --- Each rank's look. The ghost is drawn at the new rank's size. ---------------------------- */
+
+		.r1 .letter { color: #b4bac4; font-size: 4.4rem; }
+		.r1 .ghost  { font-size: 4.4rem; }
+		.r1 .fill   { background-color: #b4bac4; }
+
+		.r2 .letter { color: #74c0ff; font-size: 4.8rem; }
+		.r2 .ghost  { font-size: 4.8rem; }
+		.r2 .fill   { background-color: #74c0ff; }
+
+		.r3 .letter { color: #6fe3a2; font-size: 5.2rem; }
+		.r3 .ghost  { font-size: 5.2rem; }
+		.r3 .fill   { background-color: #6fe3a2; }
+
+		.r4 .letter { color: #ffd84a; font-size: 5.6rem; }
+		.r4 .ghost  { font-size: 5.6rem; }
+		.r4 .fill   { background-color: #ffd84a; }
+
+		.r5 .letter { color: #ffa040; font-size: 6rem; font-effect: outline(2dp #000000), glow(5dp #ff6a00); }
+		.r5 .ghost  { font-size: 6rem; }
+		.r5 .fill   { background-color: #ffa040; }
+
+		.r6 .letter { color: #ff5f5f; font-size: 6rem; font-effect: outline(2dp #000000), glow(6dp #ff1f3a); }
+		.r6 .ghost  { font-size: 6rem; }
+		.r6 .fill   { background-color: #ff5f5f; }
+
+		/* Three letters at the top rank, so each is a little narrower and the glow is hotter. */
+		.r7 .letter { color: #ffe9fb; font-size: 6rem; letter-spacing: -6dp; font-effect: outline(2dp #4a0040), glow(8dp #ff3fd2); }
+		.r7 .ghost  { font-size: 6rem; }
+		.r7 .fill   { background-color: #ff7ae0; }
+
+		/* --- Rank changes ------------------------------------------------------------------------ */
+
+		/* A change to `animation` is what restarts it, and an identical value is no change, so the
+		   flipped half runs a millisecond longer. */
+		.up .letter        { animation: 0.45s linear rank-slam; }
+		.up.flip .letter   { animation: 0.451s linear rank-slam; }
+		.up .ghost         { animation: 0.4s cubic-out ghost-burst; }
+		.up.flip .ghost    { animation: 0.401s cubic-out ghost-burst; }
+		.up .meter         { animation: 0.4s cubic-out meter-flash; }
+		.up.flip .meter    { animation: 0.401s cubic-out meter-flash; }
+
+		.down .letter      { animation: 0.5s linear rank-shake; }
+		.down.flip .letter { animation: 0.501s linear rank-shake; }
+		.down .ghost       { animation: 0.55s linear ghost-fall; }
+		.down.flip .ghost  { animation: 0.551s linear ghost-fall; }
+
+		@keyframes rank-slam {
+			0%   { transform: scale(2.2); opacity: 0; }
+			30%  { transform: scale(0.9); opacity: 1; }
+			55%  { transform: scale(1.08); }
+			100% { transform: scale(1); opacity: 1; }
+		}
+
+		@keyframes ghost-burst {
+			0%   { transform: scale(1); opacity: 0.55; }
+			100% { transform: scale(1.9); opacity: 0; }
+		}
+
+		@keyframes meter-flash {
+			0%   { background-color: #ffffffd0; }
+			100% { background-color: #000000b0; }
+		}
+
+		@keyframes rank-shake {
+			0%   { transform: translate(0dp, -14dp); }
+			15%  { transform: translate(-7dp, 0dp); }
+			30%  { transform: translate(6dp, 0dp); }
+			45%  { transform: translate(-4dp, 0dp); }
+			60%  { transform: translate(3dp, 0dp); }
+			80%  { transform: translate(-1dp, 0dp); }
+			100% { transform: translate(0dp, 0dp); }
+		}
+
+		/* The old letter, tinted red, is knocked up and off to the right, then drops. */
+		@keyframes ghost-fall {
+			0%   { transform: translate(0dp, 0dp) rotate(0deg); opacity: 0.9; color: #ff5f5f; }
+			20%  { transform: translate(16dp, -10dp) rotate(10deg); opacity: 0.8; color: #ff5f5f; }
+			100% { transform: translate(34dp, 90dp) rotate(28deg); opacity: 0; color: #ff5f5f; }
+		}
+
+		/* The theme's `animation: none` loses to the rules above, so the meter answers the setting
+		   itself: rank changes swap the letter in place, with no burst, shake or slide. */
+		@media (theme: reduced-motion)
+		{
+			.rank, .rank.shown { transform: none; }
+			.up .letter, .up.flip .letter, .down .letter, .down.flip .letter,
+			.up .ghost, .up.flip .ghost, .down .ghost, .down.flip .ghost { animation: none; }
+		}
+	</style>
+</head>
+
+<body data-model="style_rank">
+	<div class="rank"
+		data-class-shown="Rank > 0"
+		data-class-up="Change == 'up'"
+		data-class-down="Change == 'down'"
+		data-class-flip="bFlip"
+		data-class-r1="Rank == 1"
+		data-class-r2="Rank == 2"
+		data-class-r3="Rank == 3"
+		data-class-r4="Rank == 4"
+		data-class-r5="Rank == 5"
+		data-class-r6="Rank == 6"
+		data-class-r7="Rank == 7">
+		<div class="letters">
+			<div class="letter" data-noloc folio-label="Style rank">{{ Letter }}</div>
+			<div class="ghost" folio-hidden data-noloc>{{ PrevLetter }}</div>
+		</div>
+		<div class="meter" folio-hidden>
+			<div class="fill" data-style-transform="'scaleX(' + Meter + ')'"></div>
+		</div>
+	</div>
+</body>
+</rml>

@@ -117,12 +117,12 @@ Style `:focus-visible`, never `:focus`.
 	data-event-click="Adjust(it_index, 1)"
 	data-event-mousedown="HoldStart(it_index, 1)"
 	data-event-mouseup="HoldStop"
-	data-event-mouseout="HoldStop">&gt;</span>
+	data-event-mouseout="HoldCancel">&gt;</span>
 ```
 
 Rules for the C++ side; the third is the one everybody misses:
 
-- `mouseout` as well as `mouseup`. A cursor dragged off the button never releases on it, and without this the repeat runs forever.
+- `mouseout` as well as `mouseup`. A cursor dragged off the button never releases on it, and without this the repeat runs forever. Give `mouseout` a command of its own that stops the repeat without setting the swallow flag below: no click follows a drag-off, so a flag set there throws away the next press from a pad.
 - `HoldStart` performs the first step itself, then waits **half a second** before the first repeat, so a slow deliberate click is still one step. Later repeats are much faster (0.07 s, then 0.04 s, then 0.02 s); only the *first* repeat has to clear a human click. Too short here and single clicks intermittently move the value twice, which reads as the swallow below being broken when it is not.
 - **`mouseup` raises `click` too.** `HoldStart` has already acted on the press, so the click that follows adds a second step and every mouse press moves the value twice. Set a `bSwallowClick` flag in `HoldStop` and throw the next click away. A pad or a keyboard sends `click` with no `mousedown` in front of it and passes straight through.
 - **Check the flag in whatever command the markup's `data-event-click` names**, not in one command you picked. A stepper binds `Adjust` and a button binds `Activate`, and a mouse press is followed by a click on both; guarding only one leaves the other double-stepping. Keep the raw "move the value" routine separate and have the hold and the drag call *that*, so the repeat cannot swallow itself.
@@ -211,7 +211,9 @@ See [docs/performance_profiling.md](docs/performance_profiling.md).
 
 Put that choice behind a console command when you wire Folio into a project: take a value of 1 to 4, hold it on whatever owns the widget, and rebuild the document when it changes. Whether 1 or 2 is right cannot be judged from the source; a command makes it an A/B in the game. Untouched it costs nothing at runtime, and changing it costs one document rebuild.
 
-**Never animate `opacity` on an element with overlapping children.** It is inherited in RCSS, unlike CSS, and it is multiplied into premultiplied vertex colours rather than compositing the subtree as one image. Each descendant is drawn separately and overlapping quads accumulate, so a light panel over a dark shadow blows out to white halfway through the fade and is correct at both ends. Animate `transform` for an entry, or put the opacity on a single leaf element. Fading a group as one image needs a `filter`, which costs a render target.
+**Never animate `opacity` on an element with overlapping children.** It is inherited in RCSS, unlike CSS, and each descendant draws with it on its own rather than the subtree being composited as one image. Overlapping quads accumulate, so a light panel over a dark shadow blows out to white halfway through the fade and is correct at both ends. Animate `transform` for an entry, or put the opacity on a single leaf element. Fading a group as one image needs a `filter`, which costs a render target.
+
+**A child's own `opacity` replaces its parent's.** The value is inherited, not multiplied: a parent at `opacity: 0` hides a child only while the child sets none. A child that animates or sets its own opacity keeps drawing when its parent fades out. Hide a group with `visibility` or `display`, and don't set opacity on both a group and its children.
 
 The same property carrying both a transition and an animation loses one of them, silently apart from a warning that names neither rule. One or the other, never both.
 

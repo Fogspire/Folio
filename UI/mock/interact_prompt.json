@@ -1,0 +1,9 @@
+{
+	"bShown": true,
+	"bHold": true,
+	"Progress": 0.4,
+	"Verb": "Open",
+	"Target": "Supply crate",
+	"bBound": true,
+	"Glyph": { "Kind": "drawn", "Cap": "E", "Shape": "key", "Sprite": "", "Image": "" }
+}

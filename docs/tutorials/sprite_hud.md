@@ -157,7 +157,7 @@ An actor owns the document and the view model. In `BeginPlay`:
 ViewModel = NewObject<USpriteHudViewModel>(this);
 
 Document = NewObject<UFolioWidget>(this);
-Document->DocumentPath = TEXT("UI/screens/mario_hud.rml");
+Document->DocumentPath = FString(TEXT("UI/screens/mario_hud.rml"));
 Document->bInteractive = false;
 Document->BindViewModel(TEXT("mario"), ViewModel);
 

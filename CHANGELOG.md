@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+* 27 recipes with a tutorial each, by genre. Shooters: a crosshair with a settings screen and share codes, a weapon wheel, a kill feed. RPG and MMO: an action bar, buffs, a quest tracker, an item card, party frames, a character creator. Action and arcade: a style rank, a score and combo counter, a boss health bar, a results screen. Strategy and racing: a minimap, a resource bar, a build menu, unit selection, a speedometer, a race HUD. Survival: vitals and crafting. Menus: settings, save slots, a shop, toasts, an interaction prompt. See [docs/README.md](docs/README.md#tutorials)
+* The docs site groups tutorials by genre, and a Gallery page shows what each one builds
+* `.panel` draws a 1dp border and a dark shadow. It drew a 20dp border and a red shadow
+* Tutorial code that set `DocumentPath` from a `TEXT()` literal did not compile. It now wraps it in `FString`
 * Folio's gamepad input pre-processor registers in a standalone or packaged game too. There the module loads before Slate starts, and the pre-processor was skipped.
 * A text outline, glow or shadow now fades with the element's `opacity`. Before, it stayed at full strength after the text had faded out
 * A Folio widget can update on a worker thread while the world ticks, so what it shows is one frame behind the game. Set **Update Thread** per widget, or **Update Off Game Thread** in the project settings for the rest. Off by default. See [docs/performance_profiling.md](docs/performance_profiling.md#update-screens-off-the-game-thread)

@@ -1,0 +1,218 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A strategy resource bar: each resource with its icon, the amount, and the income per minute.
+		 * A change floats its delta off the amount, and a resource running short turns red and pulses.
+		 * A capped resource such as supply reads "38 / 40" instead of an income.
+		 *
+		 * The "resources" model this expects:
+		 *
+		 *   Resources  array   one row per resource, in the order shown:
+		 *     Name     string  read aloud: "Gold"
+		 *     Icon     string  "gold", "wood", "stone", "food" or "supply"
+		 *     Amount   int
+		 *     Cap      int     0 for none; above 0 shows "Amount / Cap" and no income
+		 *     Income   int     per minute, negative for upkeep
+		 *     Delta    string  the last change, signed: "+50", "-150"
+		 *     bGain    bool    the delta is a gain: green, otherwise red
+		 *     bFlip    bool    toggled on each change, which restarts the delta's animation
+		 *     bShort   bool    not enough for what the player wants, or at the cap
+		 *
+		 * One row per resource and the array never changes length, so each delta has its own slot.
+		 * docs/tutorials/resource_bar.md fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		.res-bar {
+			position: absolute;
+			left: 5%;
+			top: 5%;
+			display: flex;
+			flex-direction: row;
+			padding: 6dp 8dp;
+			border-radius: 8dp;
+			background-color: #0d0f14d8;
+		}
+
+		.res {
+			position: relative;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			min-width: 124dp;
+			padding: 4dp 10dp 4dp 6dp;
+			border-radius: 6dp;
+		}
+
+		/* Behind the content, so the pulse can colour it without fading the text. */
+		.plate {
+			position: absolute;
+			left: 0;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			border-radius: 6dp;
+			background-color: #e0303000;
+		}
+		.res.short .plate { animation: 0.6s sine-in-out infinite alternate res-short; }
+		@keyframes res-short {
+			from { background-color: #e0303018; }
+			to   { background-color: #e0303066; }
+		}
+
+		.icon-box {
+			position: relative;
+			width: 30dp;
+			height: 30dp;
+			margin-right: 8dp;
+			flex: 0 0 auto;
+		}
+		.icon-box path {
+			position: absolute;
+			display: block;
+			left: 0;
+			top: 0;
+			width: 30dp;
+			height: 30dp;
+			color: #07080b;
+			path-width: 1.5dp;
+			path-join: round;
+		}
+		.i-gold    { path-fill: #f2c14e; }
+		.i-gold-in { path-fill: #00000000; color: #b5832a; }
+		.i-wood    { path-fill: #b9824c; }
+		.i-wood-end { path-fill: #e6bd85; }
+		.i-stone   { path-fill: #a3acb7; }
+		.i-food    { path-fill: #e8784e; }
+		.i-leaf    { path-fill: #7fcf5c; }
+		.i-supply  { path-fill: #d8dde6; }
+
+		.text { position: relative; }
+
+		.amount {
+			font-size: 1.05rem;
+			font-weight: bold;
+			line-height: 1.15;
+			color: #f2f2f6;
+			white-space: nowrap;
+		}
+		.cap { color: #b4bac6; font-weight: normal; }
+
+		.income {
+			font-size: 0.7rem;
+			line-height: 1.2;
+			color: #b4bac6;
+			white-space: nowrap;
+		}
+		.income.upkeep { color: #ff8a80; }
+
+		.res.short .amount { color: #ff6b5e; }
+
+		/* A triangle beside the amount, so short is not told by colour alone. */
+		.warn {
+			display: inline-block;
+			vertical-align: middle;
+			width: 0.85em;
+			height: 0.85em;
+			margin-left: 5dp;
+			color: #07080b;
+			path-width: 1dp;
+			path-fill: #ff6b5e;
+			path-join: round;
+		}
+
+		/* The delta drops away from the bar, down from the amount, and fades. The base style is the
+		   end of the animation, since nothing holds the last keyframe. */
+		.delta {
+			position: absolute;
+			left: 44dp;
+			top: 100%;
+			font-size: 0.85rem;
+			font-weight: bold;
+			white-space: nowrap;
+			color: #8be37f;
+			font-effect: outline(1.5dp #000000);
+			transform: translateY(20dp);
+			opacity: 0;
+			animation: 1.4s linear res-delta;
+		}
+		/* An identical animation value does not restart, so the other half runs a millisecond longer. */
+		.delta.flip { animation: 1.401s linear res-delta; }
+		.delta.spend { color: #ff8a80; }
+
+		@keyframes res-delta {
+			0%   { transform: translateY(-4dp) scale(1.15); opacity: 1; }
+			15%  { transform: translateY(2dp) scale(1); opacity: 1; }
+			65%  { transform: translateY(12dp) scale(1); opacity: 1; }
+			100% { transform: translateY(20dp) scale(1); opacity: 0; }
+		}
+		@keyframes res-delta-fade {
+			0%   { opacity: 1; }
+			65%  { opacity: 1; }
+			100% { opacity: 0; }
+		}
+
+		@media (theme: reduced-motion)
+		{
+			.res.short .plate { animation: none; background-color: #e0303050; }
+			.delta            { transform: translateY(6dp); animation: 1.4s linear res-delta-fade; }
+			.delta.flip       { animation: 1.401s linear res-delta-fade; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.res-bar             { background-color: #000000f0; }
+			.amount              { color: #ffffff; }
+			.income, .cap        { color: #d8dce4; }
+			.income.upkeep       { color: #ffb4ae; }
+			.res.short .amount   { color: #ffb4ae; }
+			.delta               { color: #b4f5aa; }
+			.delta.spend         { color: #ffb4ae; }
+		}
+	</style>
+</head>
+
+<body data-model="resources">
+	<div class="res-bar">
+		<div class="res" data-for="r : Resources"
+			data-class-short="r.bShort"
+			data-attr-folio-label="r.Name">
+			<div class="plate"></div>
+
+			<div class="icon-box" folio-hidden>
+				<path class="i-gold" data-if="r.Icon == 'gold'" viewbox="0 0 24 24" d="M 12 2.5 A 9.5 9.5 0 1 1 12 21.5 A 9.5 9.5 0 1 1 12 2.5 Z"/>
+				<path class="i-gold-in" data-if="r.Icon == 'gold'" viewbox="0 0 24 24" d="M 12 6.5 A 5.5 5.5 0 1 1 12 17.5 A 5.5 5.5 0 1 1 12 6.5 Z"/>
+				<path class="i-wood" data-if="r.Icon == 'wood'" viewbox="0 0 24 24" d="M 5 7 L 18 7 A 3 5 0 0 1 18 17 L 5 17 A 3 5 0 0 1 5 7 Z"/>
+				<path class="i-wood-end" data-if="r.Icon == 'wood'" viewbox="0 0 24 24" d="M 18 7 A 3 5 0 0 1 18 17 A 3 5 0 0 1 18 7 Z"/>
+				<path class="i-stone" data-if="r.Icon == 'stone'" viewbox="0 0 24 24" d="M 5 18 L 3 11 L 8 5 L 15 4 L 21 9 L 20 17 L 13 20 Z"/>
+				<path class="i-food" data-if="r.Icon == 'food'" viewbox="0 0 24 24" d="M 12 8 C 8 5 3 7 3 13 C 3 19 8 22 12 20 C 16 22 21 19 21 13 C 21 7 16 5 12 8 Z"/>
+				<path class="i-leaf" data-if="r.Icon == 'food'" viewbox="0 0 24 24" d="M 12 8 C 12 5 14 2.5 18 2.5 C 18 5.5 15.5 8 12 8 Z"/>
+				<path class="i-supply" data-if="r.Icon == 'supply'" viewbox="0 0 24 24" d="M 2.5 12 L 12 3 L 21.5 12 L 19 12 L 19 21 L 5 21 L 5 12 Z"/>
+			</div>
+
+			<div class="text">
+				<div class="amount" data-noloc>{{ r.Amount }}<span class="cap" data-if="r.Cap &gt; 0"> / {{ r.Cap }}</span><path class="warn" data-if="r.bShort" folio-hidden fill-rule="evenodd" viewbox="0 0 14 14" d="M 7 0.8 L 13.4 12.8 L 0.6 12.8 Z M 6.1 4.6 L 7.9 4.6 L 7.6 9 L 6.4 9 Z M 6.2 10 L 7.8 10 L 7.8 11.6 L 6.2 11.6 Z"/></div>
+				<div class="income" data-if="r.Cap == 0" data-class-upkeep="r.Income &lt; 0">
+					<span data-noloc>{{ r.Income &gt; 0 ? '+' : '' }}{{ r.Income }}</span><span data-loc="resources_per_minute">/min</span>
+				</div>
+			</div>
+
+
+			<span class="delta" data-noloc
+				data-class-flip="r.bFlip"
+				data-class-spend="!r.bGain">{{ r.Delta }}</span>
+		</div>
+	</div>
+</body>
+</rml>

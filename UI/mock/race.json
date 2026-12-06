@@ -1,0 +1,13 @@
+{
+	"Position": 3,
+	"Racers": 8,
+	"Lap": 3,
+	"Laps": 3,
+	"LapTime": "0:41.207",
+	"BestLap": "1:02.481",
+	"Delta": "-0.412",
+	"bAhead": true,
+	"bDeltaShown": true,
+	"bDeltaFlip": false,
+	"bWrongWay": true
+}

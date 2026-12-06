@@ -1,0 +1,15 @@
+/* White icons for action_bar.rml: tint them with image-color. Drawn at 128px, so 64dp natural. */
+@spritesheet action_bar_icons
+{
+	src: action_bar_icons.png;
+	resolution: 2x;
+
+	ab_sword: 0px 0px 128px 128px;
+	ab_flame: 128px 0px 128px 128px;
+	ab_snowflake: 256px 0px 128px 128px;
+	ab_cross: 384px 0px 128px 128px;
+	ab_shield: 0px 128px 128px 128px;
+	ab_bolt: 128px 128px 128px 128px;
+	ab_dash: 256px 128px 128px 128px;
+	ab_potion: 384px 128px 128px 128px;
+}

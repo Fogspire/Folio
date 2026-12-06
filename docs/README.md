@@ -85,25 +85,89 @@ Two habits cover it:
 
 ## Tutorials
 
+### Shooters
+
+| | |
+|---|---|
+| **[A shooter crosshair](tutorials/crosshair.md)** | A customisable crosshair whose lines open with movement and firing error, with weapon reticles, state cues and hit markers. |
+| **[Crosshair settings and share codes](tutorials/crosshair_settings.md)** | A customisation screen with a live preview, presets, per-weapon choices and a share code that is also the save format. |
+| **[A weapon wheel](tutorials/weapon_wheel.md)** | Hold to open a ring of weapons, pick one with the stick or mouse, release to equip. |
+| **[A kill feed](tutorials/kill_feed.md)** | Eliminations stacked newest on top, each on its own clock, sliding in and out. |
+| **[A weapon falloff graph](tutorials/weapon_falloff.md)** | A `<line-graph>` fed from a mock JSON file, then from game code. |
+| **[A helmet HUD that responds to the player](tutorials/visor_hud.md)** | A first-person visor with no art at all: a helmet made of one border, curvature without 3D transforms, two components trailing the camera and the stride, and baking the aperture glow so it stops costing a render target a frame. |
+| **[The coloured screen edge](tutorials/screen_edge.md)** | Standing in fire, taking a hit, running on low health: an inset box-shadow is the whole effect, states cross-fade while events animate, then bake the lot to textures, because a full-screen layer costs a render target every frame. |
+
+### RPG and MMO
+
 | | |
 |---|---|
 | **[A dialogue system](tutorials/dialogue.md)** | A speaker, a line that types itself out, and replies: markup a writer types, names the whole game shares, and where each half enters the document. |
-| **[A CRT terminal in the world](tutorials/crt_terminal.md)** | The whole vocabulary in one build: an oval screen, a text field, a draggable window with a bin and an animated close, onto a curved surface with scan lines. |
+| **[Floating damage numbers](tutorials/damage_numbers.md)** | Numbers that pop out of a hit, rise and fade, with larger crits: a fixed pool of slots, restarting an animation when a slot is reused, and following the camera. |
+| **[An action bar](tutorials/action_bar.md)** | Ability slots with their bound keys and a cooldown sweep that flashes when the ability is ready. |
+| **[Buffs and debuffs](tutorials/buffs.md)** | Round buffs over square debuffs, each with a duration sweep, the time left and a stack count, pulsing as they run out. |
+| **[A quest tracker](tutorials/quest_tracker.md)** | Tracked quests whose counts pop, objectives that tick off, new objectives that slide in, and finished quests that slide away. |
+| **[An item card](tutorials/item_tooltip.md)** | An inventory grid whose focused item opens a card comparing stats with the equipped item, placed beside the slot so it stays on screen. |
+| **[Party and raid frames](tutorials/party_frames.md)** | Health bars for the whole group that show incoming heals, and target a member by click or by focus. |
+| **[A character creator](tutorials/character_creator.md)** | Categories, sliders, colour swatches and presets beside a scene-captured preview that turns when dragged. |
 | **[An inventory screen](tutorials/inventory.md)** | A grid, drag and drop between slots, gamepad navigation, and a data model behind it. |
 | **[A grid inventory](tutorials/grid_inventory.md)** | Items that span several cells: grid lines from gradients, a ghost that shows whether a drop fits, locked cells, and one set of commands for mouse, keyboard and pad. |
-| **[A list of ten thousand items](tutorials/long_lists.md)** | Binding a fixed-size window instead of the array, so scrolling allocates nothing. |
-| **[A controls screen](tutorials/keybinding.md)** | Rebinding against Enhanced Input's own profile: a press-any-key panel that catches keys the game has bound, and what to do when one is already taken. |
-| **[A helmet HUD that responds to the player](tutorials/visor_hud.md)** | A first-person visor with no art at all: a helmet made of one border, curvature without 3D transforms, two components trailing the camera and the stride, and baking the aperture glow so it stops costing a render target a frame. |
 | **[A paper doll, and 3D items in a grid](tutorials/paper_doll.md)** | A character in a profile frame and meshes in inventory cells: isolating a capture without a staging area, the premultiply trap, and one rig feeding a page of targets. |
-| **[A frosted glass window](tutorials/glass_window.md)** | A window frame that blurs what is behind it with `backdrop-filter`, with gloss, a streak and sharp contents. |
-| **[The coloured screen edge](tutorials/screen_edge.md)** | Standing in fire, taking a hit, running on low health: an inset box-shadow is the whole effect, states cross-fade while events animate, then bake the lot to textures, because a full-screen layer costs a render target every frame. |
-| **[A weapon falloff graph](tutorials/weapon_falloff.md)** | A `<line-graph>` fed from a mock JSON file, then from game code. |
-| **[A stamina wheel](tutorials/stamina_wheel.md)** | Stamina represented on a wheel, with partial, extra and temporary wheels. |
-| **[A loading screen that keeps moving](tutorials/loading_screen.md)** | Handing a Folio document to the movie player through `SFolioMirror`, so it animates while a map load blocks the game thread. Not in Play In Editor, where the movie player is off. |
 | **[A skill tree](tutorials/skill_tree.md)** | Skills joined by lines that light as they are learned, a pane for the focused skill, and the rules that unlock the next tier. |
+
+### Action and arcade
+
+| | |
+|---|---|
+| **[A style rank meter](tutorials/style_rank.md)** | A letter grade from D to SSS that climbs with varied attacks, drains over time and drops when the player repeats a move or gets hit. |
+| **[An arcade score and combo counter](tutorials/score_combo.md)** | A score that counts up, and a combo counter with a punching multiplier, a timer bar and a break. |
+| **[A boss health bar](tutorials/boss_health.md)** | A boss bar with phase notches, a damage chunk that drains, and a flourish on each phase change. |
+| **[A results screen](tutorials/results_screen.md)** | End-of-level stats revealed one at a time, stars that stamp in, a new-best badge, and a reveal the player can skip. |
+| **[A stamina wheel](tutorials/stamina_wheel.md)** | Stamina represented on a wheel, with partial, extra and temporary wheels. |
 | **[A sprite that copies the player](tutorials/sprite_hud.md)** | A pixel-art character on an angled HUD panel that walks, runs, jumps, ducks and skids with the player: packing frames, a bound `<flipbook>`, and picking the clip from character movement. |
-| **[Floating damage numbers](tutorials/damage_numbers.md)** | Numbers that pop out of a hit, rise and fade, with larger crits: a fixed pool of slots, restarting an animation when a slot is reused, and following the camera. |
+
+### Strategy and racing
+
+| | |
+|---|---|
+| **[A round minimap](tutorials/minimap.md)** | A masked map that turns with the camera or stays north-up, with ally, enemy and objective icons, and objectives clamped to the rim. |
+| **[A strategy resource bar](tutorials/resource_bar.md)** | Resources with icons, income per minute, a delta that floats off each change, and a warning when one runs short. |
+| **[A build menu](tutorials/build_menu.md)** | Categories, a grid of buildable items with cost, hotkey and the reason one is locked, and a production queue. |
+| **[A unit selection panel](tutorials/unit_selection.md)** | One unit's portrait, health and stats, or a grid of portraits with health bars grouped by type. |
+| **[A racing speedometer and tachometer](tutorials/speedometer.md)** | Two dials built from `<scale>` and `<path>`, with a redline band, a revs arc and a flashing gear. |
+| **[A race HUD](tutorials/race_hud.md)** | Position, laps and lap times, with a split against your best that flashes green or red. |
+
+### Survival and crafting
+
+| | |
+|---|---|
+| **[Survival vitals](tutorials/survival_vitals.md)** | Small ring meters for hunger, thirst, temperature and rest that appear when they change or run low. |
+| **[A crafting screen](tutorials/crafting.md)** | Recipes, the ingredients you have and lack, a quantity, and a craft button whose ring fills while held. |
+
+### Menus and screens
+
+| | |
+|---|---|
+| **[A settings screen](tutorials/settings.md)** | Tabs of options that preview live, with Apply and Revert, and a prompt before leaving unsaved changes. |
+| **[Save and load slots](tutorials/save_slots.md)** | Slots with a thumbnail and play time, and overwrite and delete confirmations that start on Keep. |
+| **[A shop](tutorials/shop.md)** | Buy and sell tabs with prices, the player's coin, a quantity picker, a can't-afford state and a confirmation. |
+| **[Notification toasts](tutorials/toasts.md)** | Achievements, pickups and messages that slide into a stack, each with its own lifetime and a cap on how many show. |
+| **[An interaction prompt](tutorials/interact_prompt.md)** | The bound key and what it does, pinned to a world point, with a ring that fills while the key is held. |
+| **[A controls screen](tutorials/keybinding.md)** | Rebinding against Enhanced Input's own profile: a press-any-key panel that catches keys the game has bound, and what to do when one is already taken. |
+| **[A loading screen that keeps moving](tutorials/loading_screen.md)** | Handing a Folio document to the movie player through `SFolioMirror`, so it animates while a map load blocks the game thread. Not in Play In Editor, where the movie player is off. |
+
+### Screens in the world
+
+| | |
+|---|---|
+| **[A CRT terminal in the world](tutorials/crt_terminal.md)** | The whole vocabulary in one build: an oval screen, a text field, a draggable window with a bin and an animated close, onto a curved surface with scan lines. |
 | **[A web browser on an in-game computer](tutorials/web_terminal.md)** | A `<web>` page on a world surface, with bookmarks, a title and address bar the page fills in, and a message when a page fails to load. |
+
+### Techniques
+
+| | |
+|---|---|
+| **[A frosted glass window](tutorials/glass_window.md)** | A window frame that blurs what is behind it with `backdrop-filter`, with gloss, a streak and sharp contents. |
+| **[A list of ten thousand items](tutorials/long_lists.md)** | Binding a fixed-size window instead of the array, so scrolling allocates nothing. |
 
 ## Reference
 

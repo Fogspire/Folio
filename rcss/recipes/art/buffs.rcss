@@ -1,0 +1,15 @@
+/* White icons for buffs.rml: tint them with image-color. Drawn at 128px, so 64dp natural. */
+@spritesheet buffs_icons
+{
+	src: buffs_icons.png;
+	resolution: 2x;
+
+	buff_shield: 0px 0px 128px 128px;
+	buff_heart: 128px 0px 128px 128px;
+	buff_bolt: 256px 0px 128px 128px;
+	buff_sword: 384px 0px 128px 128px;
+	buff_flame: 0px 128px 128px 128px;
+	buff_drop: 128px 128px 128px 128px;
+	buff_snowflake: 256px 128px 128px 128px;
+	buff_skull: 384px 128px 128px 128px;
+}

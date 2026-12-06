@@ -1,0 +1,20 @@
+{
+	"MapX": 612.0,
+	"MapY": 556.0,
+	"Zoom": 0.9,
+	"Rotation": 30.0,
+	"PlayerAngle": 20.0,
+	"Icons": [
+		{"Kind": "ally", "X": 37.1, "Y": 13.9, "bShown": true, "bEdge": false, "Angle": 110.5},
+		{"Kind": "ally", "X": 2.7, "Y": 44.2, "bShown": true, "bEdge": false, "Angle": 176.6},
+		{"Kind": "ally", "X": 26.3, "Y": -31.8, "bShown": true, "bEdge": false, "Angle": 39.6},
+		{"Kind": "ally", "X": -56.7, "Y": -4.7, "bShown": true, "bEdge": false, "Angle": -85.3},
+		{"Kind": "enemy", "X": -84.1, "Y": -30.4, "bShown": true, "bEdge": false, "Angle": -70.1},
+		{"Kind": "enemy", "X": -89.1, "Y": -6.7, "bShown": true, "bEdge": false, "Angle": -85.7},
+		{"Kind": "enemy", "X": 85.4, "Y": 25.5, "bShown": true, "bEdge": false, "Angle": 106.6},
+		{"Kind": "enemy", "X": 109.3, "Y": -329.1, "bShown": false, "bEdge": false, "Angle": 18.4},
+		{"Kind": "objective", "X": -71.6, "Y": 55.9, "bShown": true, "bEdge": false, "Angle": -128.0},
+		{"Kind": "objective", "X": -5.7, "Y": -103.8, "bShown": true, "bEdge": true, "Angle": -3.1},
+		{"Kind": "objective", "X": -17.4, "Y": 102.5, "bShown": true, "bEdge": true, "Angle": -170.3}
+	]
+}

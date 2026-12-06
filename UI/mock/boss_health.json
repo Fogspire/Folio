@@ -1,0 +1,12 @@
+{
+	"bShown": true,
+	"Name": "The Hollow Regent",
+	"PhaseText": "Second form",
+	"Health": 0.52,
+	"Chunk": 0.61,
+	"bFlip": false,
+	"Phases": [
+		{ "At": 0.66, "bPassed": true },
+		{ "At": 0.33, "bPassed": false }
+	]
+}

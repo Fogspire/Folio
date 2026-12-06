@@ -1,0 +1,10 @@
+{
+	"Toasts": [
+		{ "Kind": "pickup", "Title": "Iron ore", "Count": "×3", "Icon": "/folio/recipes/art/toasts_ore.png", "State": "in", "Row": 1 },
+		{ "Kind": "message", "Title": "Checkpoint reached", "Count": "", "Icon": "", "State": "in", "Row": 2 },
+		{ "Kind": "achievement", "Title": "Into the Deep", "Count": "", "Icon": "/folio/recipes/art/toasts_trophy.png", "State": "in", "Row": 0 },
+		{ "Kind": "pickup", "Title": "Healing draught", "Count": "", "Icon": "/folio/recipes/art/toasts_potion.png", "State": "out", "Row": 3 },
+		{ "Kind": "message", "Title": "", "Count": "", "Icon": "", "State": "", "Row": 0 },
+		{ "Kind": "message", "Title": "", "Count": "", "Icon": "", "State": "", "Row": 0 }
+	]
+}

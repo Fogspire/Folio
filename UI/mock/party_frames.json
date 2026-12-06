@@ -1,0 +1,14 @@
+{
+	"Members": [
+		{ "Name": "Brannoc", "Role": "tank", "Health": 0.46, "Incoming": 0.22, "Resource": 0.7, "ResourceKind": "rage", "State": "alive", "bInRange": true, "bTarget": false, "HealthText": "46%" },
+		{ "Name": "Ysolde", "Role": "healer", "Health": 0.92, "Incoming": 0.0, "Resource": 0.58, "ResourceKind": "mana", "State": "alive", "bInRange": true, "bTarget": false, "HealthText": "92%" },
+		{ "Name": "Kettle", "Role": "damage", "Health": 0.71, "Incoming": 0.12, "Resource": 0.35, "ResourceKind": "energy", "State": "alive", "bInRange": true, "bTarget": true, "HealthText": "71%" },
+		{ "Name": "Morwen", "Role": "damage", "Health": 0.0, "Incoming": 0.0, "Resource": 0.0, "ResourceKind": "mana", "State": "dead", "bInRange": true, "bTarget": false, "HealthText": "" },
+		{ "Name": "Thessaly", "Role": "damage", "Health": 1.0, "Incoming": 0.0, "Resource": 0.9, "ResourceKind": "mana", "State": "alive", "bInRange": true, "bTarget": false, "HealthText": "100%" },
+		{ "Name": "Garrow", "Role": "tank", "Health": 0.83, "Incoming": 0.0, "Resource": 0.25, "ResourceKind": "rage", "State": "alive", "bInRange": false, "bTarget": false, "HealthText": "83%" },
+		{ "Name": "Pell", "Role": "healer", "Health": 0.24, "Incoming": 0.3, "Resource": 0.12, "ResourceKind": "mana", "State": "alive", "bInRange": true, "bTarget": false, "HealthText": "24%" },
+		{ "Name": "Auden", "Role": "damage", "Health": 0.0, "Incoming": 0.0, "Resource": 0.0, "ResourceKind": "energy", "State": "offline", "bInRange": false, "bTarget": false, "HealthText": "" },
+		{ "Name": "Ivra", "Role": "damage", "Health": 0.58, "Incoming": 0.0, "Resource": 0.64, "ResourceKind": "energy", "State": "alive", "bInRange": false, "bTarget": false, "HealthText": "58%" },
+		{ "Name": "Corvin", "Role": "damage", "Health": 0.67, "Incoming": 0.0, "Resource": 0.81, "ResourceKind": "mana", "State": "alive", "bInRange": true, "bTarget": false, "HealthText": "67%" }
+	]
+}

@@ -292,7 +292,7 @@ scrollbarhorizontal sliderbar:hover
 	background-color: #1f1f28;
 	border-color: #3a3a48;
 	border-radius: 12dp;
-	box-shadow: #ff000059 0dp 6dp 18dp;
+	box-shadow: #0000007f 0dp 6dp 18dp;
 }
 
 /* A top-lit surface. One gradient reads as a bevel without any art. */

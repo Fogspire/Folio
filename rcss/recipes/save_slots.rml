@@ -1,0 +1,143 @@
+<rml>
+<head>
+	<title>Save and load</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * Save and load slots: a picture of where each save was made, the place, the play time and when
+		 * it was saved, with empty slots below. Confirm saves or loads the focused slot. Saving over a
+		 * slot and deleting one both ask first, with Keep focused.
+		 *
+		 * The "save_slots" model this expects:
+		 *
+		 *   Mode         string  "save" or "load". Loading skips empty slots
+		 *   Slots        array   newest first, so the first row is the likeliest choice:
+		 *     bEmpty       bool    nothing saved here
+		 *     Thumbnail    string  an image source: "folio://save_2" for a texture the game registered
+		 *     Location     string  where it was saved
+		 *     PlayTime     string  "12h 40m"
+		 *     Timestamp    string  "Today, 21:14"
+		 *   bCanDelete   bool    the focused slot holds a save
+		 *   Confirm      string  "", "overwrite" or "delete": which question is up
+		 *   ConfirmName  string  the location of the slot the question is about
+		 *
+		 * Commands: Choose(index), Select(index) as focus moves, Delete, ConfirmYes, ConfirmNo, Back.
+		 * docs/tutorials/save_slots.md fills the model.
+		 */
+		body { justify-content: center; align-items: center; }
+
+		.saves { width: 720dp; max-width: 94%; }
+
+		.saves-head { margin-bottom: 16dp; }
+
+		.slot
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 20dp;
+			padding: 12dp;
+			margin-bottom: 8dp;
+			border-radius: 10dp;
+			nav: vertical;
+		}
+
+		/* 16:9, the shape of the screen the picture was taken from. */
+		.thumb
+		{
+			flex: 0 0 auto;
+			width: 144dp;
+			height: 81dp;
+			border-radius: 6dp;
+		}
+
+		.thumb img { display: block; width: 144dp; height: 81dp; border-radius: 6dp; }
+
+		.slot.empty .thumb { decorator: dashed-border(#5c5c6b 2dp 8dp 6dp); }
+
+		.info { flex: 1 1 0; }
+
+		.where
+		{
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.when { margin-top: 4dp; }
+
+		/* Clickable for a mouse; a pad and a keyboard press the buttons they show. */
+		.prompt-row { margin-top: 20dp; }
+		.prompt { cursor: pointer; }
+
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+	</style>
+</head>
+
+<body class="screen c-scrim" data-model="save_slots">
+	<div class="saves" data-class-is-inert="Confirm != ''">
+		<div class="saves-head">
+			<h1 class="t-title c-text" data-if="Mode == 'save'" data-loc="saves_title_save">Save game</h1>
+			<h1 class="t-title c-text" data-if="Mode == 'load'" data-loc="saves_title_load">Load game</h1>
+		</div>
+
+		<div class="slot c-surface focusable" autofocus
+			data-for="s : Slots"
+			data-attr-id="'slot-' + it_index"
+			data-class-empty="s.bEmpty"
+			data-attrif-disabled="Mode == 'load' &amp;&amp; s.bEmpty"
+			data-event-focus="Select(it_index)"
+			data-event-mouseover="Select(it_index)"
+			data-event-click="Choose(it_index)">
+			<div class="thumb c-sunken">
+				<img data-if="!s.bEmpty" data-attr-src="s.Thumbnail" folio-hidden/>
+			</div>
+			<div class="info">
+				<div class="where t-heading c-text" data-if="!s.bEmpty" data-noloc>{{ s.Location }}</div>
+				<div class="when t-small c-muted" data-if="!s.bEmpty" data-noloc>{{ s.Timestamp }}  ·  {{ s.PlayTime }}</div>
+				<div class="where t-heading c-muted" data-if="s.bEmpty" data-loc="saves_empty">Empty slot</div>
+				<div class="when t-small c-muted" data-if="s.bEmpty &amp;&amp; Mode == 'save'" data-loc="saves_new">Start a new save here</div>
+			</div>
+		</div>
+
+		<div class="prompt-row">
+			<span class="prompt" data-event-click="Choose(-1)">
+				<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+				<span class="pg pg-face pg-pad" data-noloc>A</span>
+				<span class="pg-label" data-if="Mode == 'save'" data-loc="saves_save">Save</span>
+				<span class="pg-label" data-if="Mode == 'load'" data-loc="saves_load">Load</span>
+			</span>
+			<span class="prompt" data-if="bCanDelete" data-event-click="Delete">
+				<span class="pg pg-key pg-kbm" data-noloc>Del</span>
+				<span class="pg pg-face pg-pad" data-noloc>X</span>
+				<span class="pg-label" data-loc="saves_delete">Delete</span>
+			</span>
+			<span class="prompt" data-event-click="Back">
+				<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
+				<span class="pg pg-face pg-pad" data-noloc>B</span>
+				<span class="pg-label" data-loc="saves_back">Back</span>
+			</span>
+		</div>
+	</div>
+
+	<div class="modal-scrim" data-if="Confirm != ''">
+		<div class="modal modal-narrow">
+			<div class="modal-title t-heading c-text" data-if="Confirm == 'overwrite'" data-loc="saves_overwrite_title">Save over this slot?</div>
+			<div class="modal-title t-heading c-text" data-if="Confirm == 'delete'" data-loc="saves_delete_title">Delete this save?</div>
+
+			<div class="modal-body t-body c-muted">
+				<p class="c-text" data-noloc>{{ ConfirmName }}</p>
+				<p data-loc="saves_confirm_body">The save in this slot is lost for good.</p>
+			</div>
+
+			<div class="modal-actions">
+				<button class="btn focusable" id="confirm-keep" data-event-click="ConfirmNo" data-loc="saves_keep">Keep</button>
+				<button class="btn btn-danger focusable" data-if="Confirm == 'overwrite'" data-event-click="ConfirmYes" data-loc="saves_overwrite">Overwrite</button>
+				<button class="btn btn-danger focusable" data-if="Confirm == 'delete'" data-event-click="ConfirmYes" data-loc="saves_delete_yes">Delete</button>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

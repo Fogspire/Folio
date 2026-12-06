@@ -1,0 +1,15 @@
+/* White icons for item_tooltip.rml: tint them with image-color. Drawn at 128px, so 64dp natural. */
+@spritesheet item_tooltip_icons
+{
+	src: item_tooltip_icons.png;
+	resolution: 2x;
+
+	item_sword: 0px 0px 128px 128px;
+	item_axe: 128px 0px 128px 128px;
+	item_helmet: 256px 0px 128px 128px;
+	item_ring: 384px 0px 128px 128px;
+	item_potion: 0px 128px 128px 128px;
+	item_shield: 128px 128px 128px 128px;
+	item_chest: 256px 128px 128px 128px;
+	item_bolt: 384px 128px 128px 128px;
+}

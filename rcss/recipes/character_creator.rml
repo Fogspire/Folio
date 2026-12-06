@@ -1,0 +1,234 @@
+<rml>
+<head>
+	<title>Create Character</title>
+	<meta name="folio-size" content="1280x720"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A character creator: the character on the left, and on the right the options for one category
+		 * at a time: presets, sliders and colour swatches. Dragging the character turns it.
+		 *
+		 * The "character_creator" model this expects:
+		 *
+		 *   Categories     array   the tabs along the top:
+		 *     Name           string
+		 *   Category       int     the tab showing
+		 *   Presets        array   empty hides the presets:
+		 *     Name           string
+		 *     bPicked        bool
+		 *   Sliders        array   empty hides the sliders:
+		 *     Name           string
+		 *     Value          int     0 to 100
+		 *   SwatchTitle    string  what the swatches colour: "Eyes", "Skin"
+		 *   Swatches       array   empty hides the swatches:
+		 *     Name           string  read aloud: "Amber"
+		 *     Colour         string  "#c48a3a"
+		 *     bPicked        bool
+		 *   SelectCategory(i)  command  a tab was clicked or confirmed
+		 *   PickPreset(i)      command
+		 *   SetSlider(i, v)    command  a slider moved to v
+		 *   PickSwatch(i)      command
+		 *   Turn(dx)           command  the character was dragged by dx pixels
+		 *   Randomise          command
+		 *   Done               command
+		 *
+		 * The game fills Presets, Sliders and Swatches for whichever category is showing, and re-poses the
+		 * character as they change. A slider in a list cannot write its value back through data-value,
+		 * so each one raises SetSlider with its row instead.
+		 *
+		 * The picture is a placeholder. In the game it is a scene capture the game registers, drawn with
+		 * src="folio://creator/preview": see docs/tutorials/paper_doll.md and
+		 * docs/tutorials/character_creator.md.
+		 */
+		body { justify-content: center; align-items: center; }
+
+		.creator {
+			display: flex;
+			flex-direction: row;
+			align-items: stretch;
+			gap: 24dp;
+		}
+
+		.stage {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+
+		/* A 2:3 picture: the height is set, the width comes from the image. */
+		.preview {
+			height: 600dp;
+			drag: drag;
+		}
+
+		.turn-hint { margin-top: 8dp; }
+
+		.options {
+			display: flex;
+			flex-direction: column;
+			width: 28rem;
+		}
+
+		.categories {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 4dp;
+			padding: 0dp 12dp;
+			border-bottom-width: 2dp;
+		}
+
+		.category {
+			padding: 10dp 14dp;
+			border-radius: 8dp;
+			font-size: 0.9rem;
+			nav: auto;
+		}
+
+		.category.is-selected { font-weight: bold; }
+
+		/* LB and RB beside the tabs, only while a pad is in use. */
+		.shoulder { display: none; }
+		body.folio-input-gamepad .shoulder { display: inline-block; }
+
+		.body {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+			padding: 20dp 24dp;
+		}
+
+		.group-title { margin-top: 12dp; margin-bottom: 8dp; }
+
+		.presets {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 8dp;
+		}
+
+		.preset {
+			width: 160dp;
+			padding: 12dp 14dp;
+			border-radius: 8dp;
+			nav: auto;
+		}
+		.preset.is-picked { border-color: #e8e8f0; }
+
+		.setting { padding: 6dp 0dp; }
+		.setting-label { flex: 0 0 7.5rem; }
+		.slider { width: 240dp; }
+
+		/* The swatches start where the sliders do, so up and down find the control in line with them. */
+		.swatch-row { align-items: flex-start; margin-top: 8dp; }
+		.swatch-row .setting-label { padding-top: 6dp; }
+
+		.swatches {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			flex: 1 1 0;
+			gap: 6dp;
+		}
+
+		.swatch {
+			position: relative;
+			width: 36dp;
+			height: 36dp;
+			border-radius: 50%;
+			nav: auto;
+		}
+
+		/* A dot with a light rim, so the picked mark reads on dark and light swatches alike. */
+		.picked {
+			position: absolute;
+			left: 11dp;
+			top: 11dp;
+			width: 10dp;
+			height: 10dp;
+			border-width: 2dp;
+			border-radius: 50%;
+			border-color: #e8e8f0;
+			background-color: #14141a;
+		}
+
+		.spacer { flex: 1 1 auto; }
+
+		.actions {
+			display: flex;
+			flex-direction: row;
+			justify-content: flex-end;
+			gap: 12dp;
+			padding: 16dp 24dp;
+			border-top-width: 1dp;
+		}
+		.actions .btn { nav: auto; }
+		.actions .btn:first-child { nav-left: none; }
+		.actions .btn:last-child  { nav-right: none; }
+	</style>
+</head>
+
+<body class="screen s-pad-xl" data-model="character_creator">
+	<div class="creator">
+		<div class="stage">
+			<img class="preview" src="art/character_creator_preview.png" folio-label="Character preview"
+				data-event-drag="Turn(ev.mouse_delta_x)"/>
+			<span class="turn-hint t-small c-dim" data-loc="creator_turn">Drag to turn</span>
+		</div>
+
+		<div class="options panel panel-flat">
+			<div class="categories c-line">
+				<span class="shoulder prompt"><span class="pg pg-bumper">LB</span></span>
+				<div class="category focusable" data-for="c : Categories"
+					data-class-is-selected="it_index == Category"
+					data-class-c-accent="it_index == Category"
+					data-class-c-muted="it_index != Category"
+					data-attr-id="'creator-tab-' + it_index"
+					data-event-click="SelectCategory(it_index)">{{ c.Name }}</div>
+				<span class="shoulder prompt"><span class="pg pg-bumper">RB</span></span>
+			</div>
+
+			<div class="body">
+				<div data-if="Presets.size &gt; 0">
+					<div class="group-title t-caption c-dim" data-loc="creator_presets">Presets</div>
+					<div class="presets">
+						<div class="preset focusable c-raised c-text" data-for="p : Presets" autofocus
+							data-class-is-picked="p.bPicked"
+							data-event-click="PickPreset(it_index)">{{ p.Name }}</div>
+					</div>
+				</div>
+
+				<div data-if="Sliders.size &gt; 0">
+					<div class="setting" data-for="s : Sliders">
+						<span class="setting-label">{{ s.Name }}</span>
+						<input type="range" class="slider slider-filled focusable" min="0" max="100" step="1" autofocus
+							data-attr-folio-label="s.Name"
+							data-attr-value="s.Value"
+							data-event-change="SetSlider(it_index, ev.value)"/>
+						<span class="setting-value t-numeric">{{ s.Value }}</span>
+					</div>
+				</div>
+
+				<div class="setting swatch-row" data-if="Swatches.size &gt; 0">
+					<span class="setting-label">{{ SwatchTitle }}</span>
+					<div class="swatches">
+						<div class="swatch focusable" data-for="w : Swatches"
+							data-attr-folio-label="w.Name"
+							data-style-background-color="w.Colour"
+							data-event-click="PickSwatch(it_index)">
+							<div class="picked" data-if="w.bPicked"></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="spacer"></div>
+			</div>
+
+			<div class="actions c-line">
+				<button class="btn focusable" data-event-click="Randomise" data-loc="creator_randomise">Randomise</button>
+				<button class="btn btn-primary focusable" data-event-click="Done" data-loc="creator_done">Done</button>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

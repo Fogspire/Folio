@@ -1,0 +1,189 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A boss health bar across the foot of the screen: the boss's name, notches where its phases
+		 * change, and a pale chunk showing the damage just dealt, which waits a moment and then drains
+		 * down to the fill. Crossing a notch flashes the bar, runs a light along it and shows the new
+		 * phase's line.
+		 *
+		 * The "boss_health" model this expects:
+		 *
+		 *   bShown     bool    the fight is on. The bar rises into place each time this turns on
+		 *   Name       string  the boss's name
+		 *   PhaseText  string  the line beside the name for the current phase: "Enraged", or empty
+		 *   Health     float   0 to 1, the fill
+		 *   Chunk      float   Health to 1, the end of the damage chunk. The game holds it, then drains it
+		 *   bFlip      bool    toggled on each phase change, which replays the flourish
+		 *   Phases     array   one row per notch:
+		 *     At       float   0 to 1, where along the bar the phase changes
+		 *     bPassed  bool    the fill is below it: drawn dim
+		 *
+		 * Health and Chunk are scales on fixed boxes, never widths, so a hit costs no layout.
+		 * docs/tutorials/boss_health.md fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		.boss {
+			position: absolute;
+			left: 50%;
+			bottom: 72dp;
+			width: 760dp;
+			margin-left: -380dp;
+			visibility: hidden;
+		}
+
+		/* The base transform is the end of the rise: an animation has no fill mode. */
+		.boss.shown {
+			visibility: visible;
+			transform: translateY(0dp);
+			animation: 0.35s cubic-out boss-rise;
+		}
+
+		@keyframes boss-rise {
+			from { transform: translateY(24dp); }
+			to   { transform: translateY(0dp); }
+		}
+
+		.head {
+			display: flex;
+			flex-direction: row;
+			align-items: flex-end;
+			justify-content: space-between;
+			margin: 0 2dp 6dp 2dp;
+		}
+
+		.name {
+			font-size: 1.1rem;
+			font-weight: 700;
+			letter-spacing: 1dp;
+			text-transform: uppercase;
+			color: #f2ece0;
+			font-effect: outline(1dp #000000c0);
+		}
+
+		.phase {
+			font-size: 0.85rem;
+			font-weight: 600;
+			font-style: italic;
+			color: #ff9a7a;
+			font-effect: outline(1dp #000000c0);
+			transform: translateX(0dp);
+			animation: 0.5s cubic-out phase-text;
+		}
+		.flip .phase { animation: 0.501s cubic-out phase-text; }
+
+		@keyframes phase-text {
+			from { transform: translateX(-16dp); color: #ffffff; }
+			to   { transform: translateX(0dp); color: #ff9a7a; }
+		}
+
+		/* The track. Everything inside is the same box, stacked. */
+		.bar {
+			position: relative;
+			height: 14dp;
+			background-color: #0a0a0cd8;
+			border: 1dp #f2ece055;
+		}
+
+		.chunk, .fill, .flash {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 100%;
+			height: 100%;
+			transform-origin: 0% 50%;
+		}
+
+		.chunk { background-color: #f0dca0; }
+		.fill  { decorator: vertical-gradient(#d8484a #8e1f26); }
+
+		/* A notch reaches past the bar's edges, so it reads over both the fill and the track. */
+		.notch {
+			position: absolute;
+			top: -4dp;
+			width: 3dp;
+			height: 22dp;
+			margin-left: -1dp;
+			background-color: #f2ece0;
+		}
+		.notch.passed { background-color: #f2ece050; }
+
+		/* The flourish: the whole bar flashes and a light runs along it. Both are single leaves, since
+		   opacity over overlapping children fades unevenly. */
+		.flash {
+			background-color: #ffffff;
+			opacity: 0;
+			animation: 0.45s quadratic-out boss-flash;
+		}
+		.flip .flash { animation: 0.451s quadratic-out boss-flash; }
+
+		@keyframes boss-flash {
+			from { opacity: 0.85; }
+			to   { opacity: 0; }
+		}
+
+		.sweep {
+			position: absolute;
+			left: 0;
+			top: -6dp;
+			width: 120dp;
+			height: 26dp;
+			decorator: horizontal-gradient(#ffffff00 #ffffffd0);
+			opacity: 0;
+			transform: translateX(640dp);
+			animation: 0.6s cubic-in-out boss-sweep;
+		}
+		.flip .sweep { animation: 0.601s cubic-in-out boss-sweep; }
+
+		@keyframes boss-sweep {
+			0%   { transform: translateX(-120dp); opacity: 1; }
+			80%  { opacity: 1; }
+			100% { transform: translateX(640dp); opacity: 0; }
+		}
+
+		@media (theme: reduced-motion)
+		{
+			.boss.shown                  { animation: none; }
+			.phase, .flip .phase         { animation: none; }
+			.flash, .flip .flash         { animation: none; }
+			.sweep, .flip .sweep         { animation: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.bar          { background-color: #000000; border-color: #ffffff; }
+			.name         { color: #ffffff; }
+			.phase        { color: #ffc0a8; }
+			.notch        { background-color: #ffffff; }
+			.notch.passed { background-color: #ffffff70; }
+		}
+	</style>
+</head>
+
+<body data-model="boss_health">
+	<div class="boss" data-class-shown="bShown" data-class-flip="bFlip">
+		<div class="head">
+			<span class="name">{{ Name }}</span>
+			<span class="phase" folio-announce data-if="PhaseText != ''">{{ PhaseText }}</span>
+		</div>
+		<div class="bar" folio-hidden>
+			<div class="chunk" data-style-transform="'scaleX(' + Chunk + ')'"/>
+			<div class="fill" data-style-transform="'scaleX(' + Health + ')'"/>
+			<div class="notch" data-for="p : Phases" data-class-passed="p.bPassed" data-style-left="p.At * 100 + '%'"></div>
+			<div class="flash"/>
+			<div class="sweep"/>
+		</div>
+	</div>
+</body>
+</rml>

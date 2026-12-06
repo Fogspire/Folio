@@ -1,0 +1,153 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * Survival vitals: hunger, thirst, temperature and rest as small icon meters in the corner. A meter
+		 * pops in when its value changes or runs low and fades out again once it has been steady for a
+		 * while. A low meter turns red and pulses; temperature turns blue when cold and orange when hot.
+		 *
+		 * The "survival_vitals" model this expects:
+		 *
+		 *   Vitals  array  one row per meter, always the same length and order:
+		 *     Name    string  read aloud: "Hunger", "Thirst"
+		 *     Kind    string  which icon: "hunger", "thirst", "temperature" or "rest"
+		 *     Value   float   0 to 1, how full the ring is
+		 *     Tone    string  "ok", "low", "cold" or "hot"
+		 *     bShown  bool    on screen: changed recently, or not "ok"
+		 *
+		 * The game decides when a meter shows and for how long; the markup only fades it. A hidden meter
+		 * keeps its slot, so each vital is always in the same place. docs/tutorials/survival_vitals.md
+		 * fills the model.
+		 *
+		 * The ring is two arcs that meet rather than a fill drawn over a track, and every colour fades
+		 * on its own element, because opacity on a group draws overlapping children through each other.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* Inside the 5% safe area, bottom left. */
+		.vitals {
+			position: absolute;
+			left: 5%;
+			bottom: 5%;
+			display: flex;
+			flex-direction: row;
+			gap: 10dp;
+		}
+
+		.vital {
+			position: relative;
+			width: 56dp;
+			height: 56dp;
+			transform: scale(0.8);
+			transition: transform 0.2s back-out;
+		}
+		.vital.shown { transform: scale(1); }
+
+		.disc, .halo, .ring, .icon { position: absolute; }
+
+		.disc {
+			left: 6dp;
+			top: 6dp;
+			width: 44dp;
+			height: 44dp;
+			border-radius: 50%;
+			background-color: #0b0b1000;
+			transition: background-color 0.3s cubic-out;
+		}
+		.shown .disc { background-color: #0b0b10c0; }
+
+		.ring {
+			left: 0;
+			top: 0;
+			width: 56dp;
+			height: 56dp;
+			path-width: 4dp;
+			color: #e8e8f000;
+			transition: color 0.3s cubic-out;
+		}
+
+		.icon {
+			left: 16dp;
+			top: 16dp;
+			width: 24dp;
+			height: 24dp;
+			path-width: 2dp;
+			path-cap: round;
+			path-join: round;
+			color: #e8e8f000;
+			transition: color 0.3s cubic-out;
+		}
+
+		.shown .track      { color: #ffffff38; }
+		.shown .fill       { color: #e8e8f0; }
+		.shown .icon       { color: #e8e8f0; }
+		.shown.low .fill,
+		.shown.low .icon   { color: #ff5c52; }
+		.shown.cold .fill,
+		.shown.cold .icon  { color: #6cb8ff; }
+		.shown.hot .fill,
+		.shown.hot .icon   { color: #ffa04a; }
+
+		/* Behind a low meter. Its own element, so its opacity can throb without fading the ring. */
+		.halo {
+			left: 0;
+			top: 0;
+			width: 56dp;
+			height: 56dp;
+			border-radius: 50%;
+			background-color: #ff5c5250;
+			opacity: 1;
+			animation: 0.6s sine-in-out infinite alternate vital-throb;
+		}
+		@keyframes vital-throb { from { opacity: 0.2; } to { opacity: 1; } }
+
+		@media (theme: reduced-motion)
+		{
+			.vital, .vital.shown { transform: none; transition: none; }
+			.halo { animation: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.shown .disc  { background-color: #000000e0; }
+			.shown .track { color: #ffffff70; }
+			.shown .fill, .shown .icon { color: #ffffff; }
+		}
+	</style>
+</head>
+
+<body data-model="survival_vitals">
+	<div class="vitals">
+		<div class="vital" data-for="v : Vitals"
+			data-attr-folio-label="v.Name"
+			data-class-shown="v.bShown"
+			data-class-low="v.Tone == 'low'"
+			data-class-cold="v.Tone == 'cold'"
+			data-class-hot="v.Tone == 'hot'">
+			<div class="halo" data-if="v.bShown &amp;&amp; v.Tone == 'low'"></div>
+			<div class="disc"></div>
+			<!-- The fill runs clockwise from twelve; the track runs back from twelve to meet it. -->
+			<path class="ring fill" viewbox="0 0 56 56" data-attr-d="v.Value | arc(28, 28, 25, 0, 360)"/>
+			<path class="ring track" viewbox="0 0 56 56" data-attr-d="(1 - v.Value) | arc(28, 28, 25, 360, 0)"/>
+
+			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'hunger'"
+				d="M 6 3 V 9 Q 6 12 8.5 12 Q 11 12 11 9 V 3 M 8.5 3 V 21 M 17 3 Q 14 6 14 11 L 17 12 V 21"/>
+			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'thirst'"
+				d="M 12 3 C 12 3 5.5 10.5 5.5 14.5 A 6.5 6.5 0 0 0 18.5 14.5 C 18.5 10.5 12 3 12 3 Z"/>
+			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'temperature'"
+				d="M 10 14.5 V 5 A 2 2 0 0 1 14 5 V 14.5 A 4 4 0 1 1 10 14.5 Z M 12 9 V 17"/>
+			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'rest'"
+				d="M 15 3.5 A 8.5 8.5 0 1 0 20.5 16 A 7 7 0 0 1 15 3.5 Z"/>
+		</div>
+	</div>
+</body>
+</rml>

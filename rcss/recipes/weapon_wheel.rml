@@ -1,0 +1,234 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A weapon wheel: held open with a button, a segment picked by pushing the stick or moving the
+		 * mouse toward it, and the item equipped when the button is let go. The hub names the picked
+		 * item and its ammo.
+		 *
+		 * The "weapon_wheel" model this expects:
+		 *
+		 *   bOpen         bool    the button is held. The wheel pops open each time this turns on
+		 *   Selected      int     the picked segment, -1 for none. Segment 0 is at twelve, then clockwise
+		 *   Equipped      int     the segment in hand now, marked under its icon
+		 *   SelectedName  string  the hub's name line
+		 *   SelectedAmmo  string  the hub's ammo line: "24 / 120", or empty to hide it
+		 *   Items         array   one row per segment, any count from 2 up:
+		 *     Name      string  read aloud; the hub shows it when picked
+		 *     Icon      string  SVG path data in a 48 x 24 box, drawn filled
+		 *     Rounds    string  the small count under the icon: "24", or empty
+		 *     bEmpty    bool    no ammo: drawn dim and struck through
+		 *
+		 * The game reads the input and works out the segment. The wheel only draws it.
+		 * docs/tutorials/weapon_wheel.md fills the model.
+		 *
+		 * Every segment is a ring segment from the path `wedge` transform, all in one 440 x 440 view box,
+		 * so their edges are exact at any angle.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* A zero-size point at the centre of the screen. */
+		.wheel {
+			position: absolute;
+			left: 50%;
+			top: 50%;
+			width: 0;
+			height: 0;
+			visibility: hidden;
+		}
+
+		/* The base transform is the end of the pop, since an animation has no fill mode. */
+		.wheel.open {
+			visibility: visible;
+			transform: scale(1);
+			animation: 0.14s cubic-out wheel-open;
+		}
+
+		@keyframes wheel-open {
+			from { transform: scale(0.86); }
+			to   { transform: scale(1); }
+		}
+
+		/* Darkens the world just around the wheel, so the segments read over a bright scene. */
+		.shade {
+			position: absolute;
+			left: -340dp;
+			top: -340dp;
+			width: 680dp;
+			height: 680dp;
+			decorator: radial-gradient(circle closest-side, #000000b0 0%, #00000090 55%, #00000000 100%);
+		}
+
+		.seg {
+			display: block;
+			position: absolute;
+			left: -220dp;
+			top: -220dp;
+			width: 440dp;
+			height: 440dp;
+			path-fill: #181b22e0;
+			path-width: 2dp;
+			path-join: round;
+			color: #ffffff1c;
+			transform-origin: 50% 50%;
+			transition: transform 0.1s cubic-out;
+		}
+
+		/* Every segment shares the wheel's centre, so scaling one pushes it outward along its own spoke. */
+		.seg.sel {
+			path-fill: #f0c674;
+			color: #fff3d0;
+			transform: scale(1.05);
+		}
+
+		/* A zero-size point at a segment's middle, placed by the rotate-out-rotate-back transform in the markup. */
+		.spoke {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 0;
+			height: 0;
+		}
+
+		.item {
+			position: absolute;
+			left: -40dp;
+			top: -26dp;
+			width: 80dp;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+
+		.icon {
+			display: block;
+			width: 64dp;
+			height: 32dp;
+			path-fill: #e8e8f0;
+			path-width: 0dp;
+		}
+
+		.rounds {
+			margin-top: 2dp;
+			font-size: 0.75rem;
+			font-weight: 600;
+			color: #a8a8b8;
+		}
+
+		.spoke.sel .icon   { path-fill: #14141a; }
+		.spoke.sel .rounds { color: #14141a; }
+
+		/* Out of ammo: dimmer, and struck through so it does not rest on brightness alone. */
+		.spoke.empty .icon   { path-fill: #6a6a78; }
+		.spoke.empty .rounds { color: #8a8a99; }
+		.strike {
+			display: none;
+			position: absolute;
+			left: 6dp;
+			top: 14dp;
+			width: 68dp;
+			height: 3dp;
+			background-color: #e06c75;
+			transform: rotate(-18deg);
+		}
+		.spoke.empty .strike { display: block; }
+
+		/* The weapon in hand now. */
+		.held {
+			display: none;
+			width: 18dp;
+			height: 3dp;
+			margin-top: 3dp;
+			border-radius: 2dp;
+			background-color: #f0c674;
+		}
+		.spoke.equipped .held     { display: block; }
+		.spoke.sel.equipped .held { background-color: #14141a; }
+
+		.hub {
+			position: absolute;
+			left: -88dp;
+			top: -88dp;
+			width: 176dp;
+			height: 176dp;
+			border-radius: 50%;
+			background-color: #0e0f14f0;
+			border: 2dp #f0c67466;
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			align-items: center;
+			text-align: center;
+		}
+
+		.hub-name {
+			width: 150dp;
+			font-size: 1.05rem;
+			font-weight: 700;
+			line-height: 1.15;
+			color: #e8e8f0;
+		}
+
+		.hub-ammo {
+			margin-top: 6dp;
+			font-family: Roboto Mono;
+			font-size: 0.9rem;
+			color: #f0c674;
+		}
+
+		@media (theme: reduced-motion)
+		{
+			.wheel.open      { animation: none; }
+			.seg             { transition: none; }
+			.seg.sel         { transform: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.seg           { path-fill: #000000f0; color: #ffffff80; }
+			.seg.sel       { path-fill: #ffd890; color: #ffffff; }
+			.hub           { background-color: #000000; border-color: #ffffff; }
+			.rounds        { color: #ffffff; }
+			.hub-ammo      { color: #ffd890; }
+		}
+	</style>
+</head>
+
+<body data-model="weapon_wheel">
+	<div class="wheel" data-class-open="bOpen">
+		<div class="shade" folio-hidden/>
+
+		<path class="seg" viewbox="0 0 440 440" folio-hidden data-for="w : Items"
+			data-class-sel="it_index == Selected"
+			data-attr-d="1 | wedge(220, 220, 206, it_index * 360 / Items.size - 180 / Items.size + 1, it_index * 360 / Items.size + 180 / Items.size - 1, 96)"></path>
+
+		<div class="spoke" data-for="w : Items"
+			data-class-sel="it_index == Selected"
+			data-class-empty="w.bEmpty"
+			data-class-equipped="it_index == Equipped"
+			data-style-transform="'rotate(' + it_index * 360 / Items.size + 'deg) translateY(' + (it_index == Selected ? -160 : -151) + 'dp) rotate(' + (0 - it_index * 360 / Items.size) + 'deg)'">
+			<div class="item">
+				<path class="icon" viewbox="0 0 48 24" fill-rule="evenodd" data-attr-folio-label="w.Name" data-attr-d="w.Icon"></path>
+				<span class="rounds" data-noloc>{{ w.Rounds }}</span>
+				<div class="held" folio-hidden/>
+				<div class="strike" folio-hidden/>
+			</div>
+		</div>
+
+		<div class="hub">
+			<div class="hub-name" folio-announce>{{ SelectedName }}</div>
+			<div class="hub-ammo" data-if="SelectedAmmo != ''">{{ SelectedAmmo }}</div>
+		</div>
+	</div>
+</body>
+</rml>

@@ -1,0 +1,244 @@
+<rml>
+<head>
+	<title>Shop</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A shop: what the vendor sells and what the player can sell back, on two tabs, with the
+		 * player's coin at the top. The focused item fills the pane on the right. Left and right on it
+		 * change the quantity, and confirm asks before the trade. An item the player cannot afford
+		 * shows its price in red and the pane says how much is missing.
+		 *
+		 * The "shop" model this expects:
+		 *
+		 *   Vendor        string  whose shop it is
+		 *   Coins         string  the player's coin, formatted: "1,240"
+		 *   BuyItems      array   what the vendor sells:
+		 *     Name          string
+		 *     Icon          string  an image source
+		 *     Price         string  formatted, for one
+		 *     bAfford       bool    the player can pay for one
+		 *   SellItems     array   what the player can sell, the same fields; bAfford is always true
+		 *   Mode          string  "buy" or "sell", following the tab
+		 *   bHasItem      bool    something is focused, so the pane has something to show
+		 *   ItemName      string  and ItemText, ItemIcon: the focused item
+		 *   Owned         int     how many the player has
+		 *   Quantity      int     how many to trade
+		 *   Total         string  Quantity times the price, formatted
+		 *   bCanTrade     bool    affordable when buying; something to sell when selling
+		 *   Shortfall     string  what is missing, as a sentence: "Need 560 more coin." Empty when none
+		 *   bConfirm      bool    the question is up
+		 *   ConfirmText   string  "Buy 3 Healing draught for 135?"
+		 *
+		 * Commands: Select(index) as focus moves, Choose(index) to trade it, Step(delta), Trade,
+		 * ConfirmYes, ConfirmNo, Back, TabChanged(index). docs/tutorials/shop.md fills the model.
+		 */
+		body { justify-content: center; align-items: center; }
+
+		.shop { width: 900dp; max-width: 94%; border-radius: 12dp; padding: 24dp 28dp; }
+
+		.shop-head { margin-bottom: 8dp; }
+		.shop-head .t-title { flex: 1 1 0; }
+
+		/* A coin, drawn: a gold disc with a darker rim. */
+		.coin
+		{
+			display: inline-block;
+			width: 0.9rem;
+			height: 0.9rem;
+			margin-right: 6dp;
+			border-width: 2dp;
+			border-radius: 0.6rem;
+			border-color: #b8893a;
+			background-color: #f0c674;
+			vertical-align: middle;
+		}
+
+		.purse { font-size: 1.1rem; }
+
+		.shop-body { display: flex; flex-direction: row; gap: 24dp; }
+
+		.shop .tabs { flex: 1 1 0; }
+		.shop .tab-panel { padding: 12dp 0dp 0dp 0dp; }
+
+		/* Tall enough for six rows; more scroll. */
+		.shop .list { height: 330dp; }
+
+		/* Up from the top row goes to its own tab: the list is a scroll container, which keeps focus in. */
+		.buy-list .list-row:first-child  { nav-up: #tab-buy; }
+		.sell-list .list-row:first-child { nav-up: #tab-sell; }
+
+		/* And down from a tab is named, because the search from outside never looks inside it. */
+		#tab-buy  { nav-down: #buy-0; }
+		#tab-sell { nav-down: #sell-0; }
+
+		.shop .list-row img { width: 2rem; height: 2rem; flex: 0 0 auto; }
+
+		/* Red is the first cue and dim text the second, so the row reads in greyscale too. */
+		.list-row.short .list-cell-grow { color: #8a8a99; }
+
+		.pane
+		{
+			flex: 0 0 auto;
+			width: 330dp;
+			margin-top: 56dp;
+			padding: 18dp;
+			border-radius: 10dp;
+		}
+
+		.pane-top { display: flex; flex-direction: row; align-items: center; gap: 14dp; margin-bottom: 10dp; }
+		.pane-top img { width: 3.2rem; height: 3.2rem; flex: 0 0 auto; }
+
+		.pane .row { display: flex; flex-direction: row; align-items: center; margin-top: 12dp; }
+		.pane .row .x-fill { flex: 1 1 0; }
+
+		/* The pane is for reading and for the mouse: a pad and a keyboard change the quantity with left
+		   and right on the row, and confirm on the row. Nothing in it takes focus. */
+		.qty
+		{
+			width: 3.2rem;
+			padding: 4dp 0dp;
+			border-radius: 8dp;
+			text-align: center;
+		}
+
+		.step
+		{
+			width: 30dp;
+			text-align: center;
+			font-size: 1.1rem;
+			cursor: pointer;
+		}
+
+		.pane .btn { width: 100%; min-width: 0dp; margin-top: 16dp; cursor: pointer; }
+
+		.short-note { margin-top: 8dp; }
+		.owned { margin-left: 6dp; }
+
+		.prompt-row { margin-top: 16dp; }
+		.prompt { cursor: pointer; }
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+
+		@media (theme: high-contrast)
+		{
+			.tab { color: #c6c6d2; }
+			.list-row.short .list-cell-grow { color: #c6c6d2; }
+		}
+	</style>
+</head>
+
+<body class="screen c-scrim" data-model="shop">
+	<div class="shop c-surface" data-class-is-inert="bConfirm">
+		<div class="shop-head x-row">
+			<h1 class="t-title c-text" data-noloc>{{ Vendor }}</h1>
+			<span class="purse t-numeric c-text" data-noloc><span class="coin" folio-hidden></span>{{ Coins }}</span>
+		</div>
+
+		<div class="shop-body">
+			<tabset class="tabs" id="shop-tabs" data-event-tabchange="TabChanged(ev.tab_index)">
+				<tabs>
+					<tab class="tab focusable" id="tab-buy"><span data-loc="shop_buy_tab">Buy</span></tab>
+					<tab class="tab focusable" id="tab-sell"><span data-loc="shop_sell_tab">Sell</span></tab>
+				</tabs>
+				<panels>
+					<panel class="tab-panel">
+						<div class="list buy-list">
+							<div class="list-row focusable" autofocus data-for="i : BuyItems"
+								data-attr-id="'buy-' + it_index"
+								data-class-short="!i.bAfford"
+								data-event-focus="Select(it_index)"
+								data-event-mouseover="Select(it_index)"
+								data-event-keydown="Step(ev.key_identifier == 90 ? -1 : (ev.key_identifier == 92 ? 1 : 0))"
+								data-event-click="Choose(it_index)">
+								<img data-attr-src="i.Icon" folio-hidden/>
+								<span class="list-cell list-cell-grow" data-noloc>{{ i.Name }}</span>
+								<span class="list-cell list-cell-num c-accent" data-if="i.bAfford" data-noloc>{{ i.Price }}</span>
+								<span class="list-cell list-cell-num c-danger" data-if="!i.bAfford" data-noloc>{{ i.Price }}</span>
+							</div>
+						</div>
+					</panel>
+					<panel class="tab-panel">
+						<div class="list sell-list">
+							<div class="list-row focusable" data-for="i : SellItems"
+								data-attr-id="'sell-' + it_index"
+								data-event-focus="Select(it_index)"
+								data-event-mouseover="Select(it_index)"
+								data-event-keydown="Step(ev.key_identifier == 90 ? -1 : (ev.key_identifier == 92 ? 1 : 0))"
+								data-event-click="Choose(it_index)">
+								<img data-attr-src="i.Icon" folio-hidden/>
+								<span class="list-cell list-cell-grow" data-noloc>{{ i.Name }}</span>
+								<span class="list-cell list-cell-num c-accent" data-noloc>{{ i.Price }}</span>
+							</div>
+							<div class="list-empty" data-if="SellItems.size == 0" data-loc="shop_nothing">Nothing to sell</div>
+						</div>
+					</panel>
+				</panels>
+			</tabset>
+
+			<div class="pane c-sunken">
+				<div data-if="bHasItem">
+					<div class="pane-top">
+						<img data-attr-src="ItemIcon" folio-hidden/>
+						<div>
+							<div class="t-heading c-text" data-noloc>{{ ItemName }}</div>
+							<div class="t-small c-muted"><span data-loc="shop_owned">Owned</span><span class="owned" data-noloc>{{ Owned }}</span></div>
+						</div>
+					</div>
+					<div class="t-small c-muted" data-noloc>{{ ItemText }}</div>
+
+					<div class="row">
+						<span class="x-fill t-label c-muted" data-loc="shop_quantity">Quantity</span>
+						<span class="step c-muted" data-event-click="Step(-1)" folio-hidden data-noloc>&#8722;</span>
+						<span class="qty c-surface t-numeric c-text" data-noloc folio-announce>{{ Quantity }}</span>
+						<span class="step c-muted" data-event-click="Step(1)" folio-hidden data-noloc>+</span>
+					</div>
+					<div class="row">
+						<span class="x-fill t-label c-muted" data-loc="shop_total">Total</span>
+						<span class="t-numeric c-text" data-if="bCanTrade" data-noloc><span class="coin" folio-hidden></span>{{ Total }}</span>
+						<span class="t-numeric c-danger" data-if="!bCanTrade" data-noloc><span class="coin" folio-hidden></span>{{ Total }}</span>
+					</div>
+					<div class="short-note t-small c-danger" data-if="Shortfall != ''" data-noloc>{{ Shortfall }}</div>
+
+					<!-- The mouse's copy of confirm on the row, which is how a pad, a keyboard and a screen reader trade. -->
+					<button class="btn btn-primary" data-attrif-disabled="!bCanTrade" data-event-click="Trade" folio-hidden>
+						<span data-if="Mode == 'buy'" data-loc="shop_buy">Buy</span><span data-if="Mode == 'sell'" data-loc="shop_sell">Sell</span>
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<div class="prompt-row">
+			<span class="prompt" data-event-click="Trade">
+				<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+				<span class="pg pg-face pg-pad" data-noloc>A</span>
+				<span class="pg-label" data-if="Mode == 'buy'" data-loc="shop_buy">Buy</span>
+				<span class="pg-label" data-if="Mode == 'sell'" data-loc="shop_sell">Sell</span>
+			</span>
+			<span class="prompt">
+				<span class="pg pg-key pg-kbm" data-noloc>&#8592; &#8594;</span>
+				<span class="pg pg-dpad pg-pad"><u/><u/><u/><u/></span>
+				<span class="pg-label" data-loc="shop_amount">Amount</span>
+			</span>
+			<span class="prompt" data-event-click="Back">
+				<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
+				<span class="pg pg-face pg-pad" data-noloc>B</span>
+				<span class="pg-label" data-loc="shop_back">Back</span>
+			</span>
+		</div>
+	</div>
+
+	<div class="modal-scrim" data-if="bConfirm">
+		<div class="modal modal-narrow">
+			<div class="modal-title t-heading c-text" data-noloc>{{ ConfirmText }}</div>
+			<div class="modal-actions">
+				<button class="btn focusable" id="confirm-no" data-event-click="ConfirmNo" data-loc="shop_cancel">Cancel</button>
+				<button class="btn btn-primary focusable" id="confirm-yes" data-event-click="ConfirmYes">
+					<span data-if="Mode == 'buy'" data-loc="shop_buy">Buy</span><span data-if="Mode == 'sell'" data-loc="shop_sell">Sell</span>
+				</button>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

@@ -1,0 +1,77 @@
+{
+	"Quests": [
+		{
+			"bUsed": true,
+			"Title": "The Wolf Problem",
+			"Top": 0,
+			"bComplete": false,
+			"bLeaving": false,
+			"Objectives": [
+				{
+					"Text": "Wolf pelts",
+					"Count": "3/8",
+					"bDone": false,
+					"Pulse": 1
+				},
+				{
+					"Text": "Speak to the hunter",
+					"Count": "",
+					"bDone": true,
+					"Pulse": 0
+				}
+			]
+		},
+		{
+			"bUsed": true,
+			"Title": "Embers in the Mine",
+			"Top": 5.0,
+			"bComplete": false,
+			"bLeaving": false,
+			"Objectives": [
+				{
+					"Text": "Light the braziers",
+					"Count": "4/4",
+					"bDone": true,
+					"Pulse": 0
+				},
+				{
+					"Text": "Find the missing foreman",
+					"Count": "",
+					"bDone": false,
+					"Pulse": 0
+				}
+			]
+		},
+		{
+			"bUsed": true,
+			"Title": "A Letter for the Abbess",
+			"Top": 10.0,
+			"bComplete": true,
+			"bLeaving": false,
+			"Objectives": [
+				{
+					"Text": "Deliver the letter",
+					"Count": "",
+					"bDone": true,
+					"Pulse": 1
+				}
+			]
+		},
+		{
+			"bUsed": false,
+			"Title": "",
+			"Top": 0,
+			"bComplete": false,
+			"bLeaving": false,
+			"Objectives": []
+		},
+		{
+			"bUsed": false,
+			"Title": "",
+			"Top": 0,
+			"bComplete": false,
+			"bLeaving": false,
+			"Objectives": []
+		}
+	]
+}

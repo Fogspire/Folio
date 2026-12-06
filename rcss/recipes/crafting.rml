@@ -1,0 +1,213 @@
+<rml>
+<head>
+	<title>Crafting</title>
+	<meta name="folio-size" content="1280x720"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A crafting screen: the recipes on the left, and for the chosen one its ingredients (what you
+		 * have against what it takes), a quantity, and a craft button whose ring fills while it is held.
+		 *
+		 * The "crafting" model this expects:
+		 *
+		 *   Recipes        array   one row per known recipe:
+		 *     Name           string
+		 *     Count          int     how many the player can make now; 0 marks it as missing something
+		 *   Selected       int     the recipe the right-hand side describes
+		 *   SelectedName   string
+		 *   SelectedText   string
+		 *   Ingredients    array   for the selected recipe, already multiplied by the quantity:
+		 *     Name           string
+		 *     Have           int
+		 *     Need           int
+		 *     bEnough        bool    Have >= Need
+		 *   Quantity       int     how many to make, 1 to MaxQuantity
+		 *   MaxQuantity    int     at least 1
+		 *   bCanCraft      bool    every ingredient is enough
+		 *   bCrafting      bool    the ring is running
+		 *   CraftProgress  float   0 to 1, the ring
+		 *   SelectRecipe(i)   command  a recipe was focused or clicked
+		 *   SetQuantity(n)    command  the quantity slider moved
+		 *   CraftPress        command  mouse down on the craft button: start, and stop on release
+		 *   CraftRelease      command  mouse up on the button: cancel unless finished
+		 *   CraftLeave        command  the mouse left the button: cancel unless finished
+		 *   CraftClick        command  confirm on the craft button: start, and run to the end
+		 *
+		 * The game runs the ring: it advances CraftProgress while crafting and makes the items when it
+		 * reaches 1. A pad's confirm arrives as one press with no release, so on a pad or a keyboard a
+		 * press starts the craft and Back cancels it; the mouse holds. The selected recipe's row has the
+		 * id "recipe-current", which the craft button's left press returns to and FocusElement can name.
+		 * docs/tutorials/crafting.md fills the model.
+		 */
+		body { justify-content: center; align-items: center; }
+
+		.crafting {
+			display: flex;
+			flex-direction: row;
+			width: 46rem;
+			height: 560dp;
+			gap: 16dp;
+		}
+
+		.recipes {
+			display: flex;
+			flex-direction: column;
+			width: 17rem;
+		}
+
+		.recipes .list { flex: 1 1 auto; padding: 8dp; }
+
+		.list-row { nav: vertical; nav-right: #craft-qty; }
+		.list-row.lacking .list-cell-grow { color: #a8a8b8; }
+
+		.detail {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0;
+		}
+
+		.detail .panel-body {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+		}
+
+		.ingredients { margin-top: 20dp; margin-bottom: 8dp; }
+
+		.ingredient {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			padding: 6dp 0dp;
+			border-bottom-width: 1dp;
+		}
+
+		.mark {
+			flex: 0 0 auto;
+			width: 18dp;
+			height: 18dp;
+			margin-right: 10dp;
+			path-width: 2.5dp;
+			path-cap: round;
+			path-join: round;
+		}
+
+		.ingredient .name { flex: 1 1 0; }
+		.ingredient .count { flex: 0 0 auto; min-width: 72dp; text-align: right; }
+
+		.spacer { flex: 1 1 auto; }
+
+		.quantity { padding: 10dp 0dp; }
+		.quantity .setting-label { flex: 0 0 auto; width: 120dp; }
+		.quantity .slider { width: 220dp; }
+
+		.craft {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: center;
+			height: 60dp;
+			margin-top: 8dp;
+			nav: auto;
+			nav-left: #recipe-current;
+		}
+
+		.ring-box {
+			position: relative;
+			flex: 0 0 auto;
+			width: 32dp;
+			height: 32dp;
+			margin-right: 12dp;
+		}
+		.ring {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 32dp;
+			height: 32dp;
+			path-width: 4dp;
+		}
+		.ring.track { color: #14141a40; }
+		.ring.fill  { color: #14141a; }
+
+		.craft-label { font-size: 1.1rem; font-weight: bold; }
+
+		/* The mouse holds; a keyboard or a pad presses once. */
+		.say-hold { display: none; }
+		body.folio-device-mouse .say-hold  { display: inline; }
+		body.folio-device-mouse .say-press { display: none; }
+
+		.blocked { margin-top: 8dp; text-align: center; }
+
+		@media (theme: high-contrast)
+		{
+			.list-row.lacking .list-cell-grow { color: #d0d0d8; }
+		}
+	</style>
+</head>
+
+<body class="screen s-pad-xl" data-model="crafting">
+	<div class="crafting">
+		<div class="recipes panel">
+			<div class="panel-header">
+				<span class="panel-title" data-loc="crafting_recipes">Recipes</span>
+			</div>
+			<div class="list">
+				<div class="list-row focusable" data-for="r : Recipes" autofocus
+					data-attr-id="it_index == Selected ? 'recipe-current' : ''"
+					data-class-is-selected="it_index == Selected"
+					data-class-lacking="r.Count == 0"
+					data-event-focus="SelectRecipe(it_index)"
+					data-event-click="SelectRecipe(it_index)">
+					<span class="list-cell list-cell-grow">{{ r.Name }}</span>
+					<span class="list-cell list-cell-num c-dim" data-if="r.Count &gt; 0">x{{ r.Count }}</span>
+				</div>
+				<div class="list-empty" data-if="Recipes.size == 0" data-loc="crafting_none">No recipes known yet.</div>
+			</div>
+		</div>
+
+		<div class="detail panel">
+			<div class="panel-body s-pad-l">
+				<div class="t-title c-text">{{ SelectedName }}</div>
+				<div class="t-body c-muted">{{ SelectedText }}</div>
+
+				<div class="ingredients t-caption c-dim" data-loc="crafting_ingredients">Ingredients</div>
+				<div class="ingredient c-line" data-for="i : Ingredients">
+					<path class="mark c-success" viewbox="0 0 18 18" data-if="i.bEnough" d="M 3 9.5 L 7.5 14 L 15 4.5"/>
+					<path class="mark c-danger" viewbox="0 0 18 18" data-if="!i.bEnough" d="M 4 4 L 14 14 M 14 4 L 4 14"/>
+					<span class="name t-body c-text">{{ i.Name }}</span>
+					<span class="count t-body t-numeric" data-class-c-text="i.bEnough" data-class-c-danger="!i.bEnough">{{ i.Have }} / {{ i.Need }}</span>
+				</div>
+
+				<div class="spacer"></div>
+
+				<div class="setting quantity">
+					<span class="setting-label" data-loc="crafting_quantity">Quantity</span>
+					<input type="range" id="craft-qty" class="slider slider-filled focusable" min="1" step="1"
+						folio-label="Quantity"
+						data-attr-max="MaxQuantity"
+						data-attr-value="Quantity"
+						data-event-change="SetQuantity(ev.value)"/>
+					<span class="setting-value t-numeric">x{{ Quantity }}</span>
+				</div>
+
+				<div id="craft" class="craft btn btn-primary focusable"
+					data-class-is-disabled="!bCanCraft"
+					data-event-mousedown="CraftPress"
+					data-event-mouseup="CraftRelease"
+					data-event-mouseout="CraftLeave"
+					data-event-click="CraftClick">
+					<div class="ring-box" folio-hidden>
+						<path class="ring track" viewbox="0 0 32 32" data-attr-d="(1 - CraftProgress) | arc(16, 16, 13, 360, 0)"/>
+						<path class="ring fill" viewbox="0 0 32 32" data-attr-d="CraftProgress | arc(16, 16, 13, 0, 360)"/>
+					</div>
+					<span class="craft-label say-hold" data-if="!bCrafting" data-loc="crafting_hold">Hold to craft</span>
+					<span class="craft-label say-press" data-if="!bCrafting" data-loc="crafting_press">Craft</span>
+					<span class="craft-label" data-if="bCrafting" data-loc="crafting_busy">Crafting</span>
+				</div>
+				<div class="blocked t-label c-danger" data-if="!bCanCraft" data-loc="crafting_missing">Missing ingredients</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

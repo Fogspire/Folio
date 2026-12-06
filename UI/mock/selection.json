@@ -1,0 +1,32 @@
+{
+	"bSingle": false,
+	"Count": 12,
+	"Name": "Spearman",
+	"Kind": "spear",
+	"Order": "Holding position",
+	"Health": 212,
+	"MaxHealth": 320,
+	"Attack": 14,
+	"Armour": 3,
+	"Range": 1.5,
+	"Speed": 2.8,
+	"Groups": [
+		{"Name": "Spearman", "Count": 6, "bActive": true},
+		{"Name": "Archer", "Count": 4, "bActive": false},
+		{"Name": "Field Medic", "Count": 2, "bActive": false}
+	],
+	"Units": [
+		{"Id": 101, "Name": "Spearman", "Kind": "spear", "Health": 1.0, "bActive": true, "bGroupStart": true},
+		{"Id": 102, "Name": "Spearman", "Kind": "spear", "Health": 0.66, "bActive": true, "bGroupStart": false},
+		{"Id": 103, "Name": "Spearman", "Kind": "spear", "Health": 0.92, "bActive": true, "bGroupStart": false},
+		{"Id": 104, "Name": "Spearman", "Kind": "spear", "Health": 0.41, "bActive": true, "bGroupStart": false},
+		{"Id": 105, "Name": "Spearman", "Kind": "spear", "Health": 1.0, "bActive": true, "bGroupStart": false},
+		{"Id": 106, "Name": "Spearman", "Kind": "spear", "Health": 0.18, "bActive": true, "bGroupStart": false},
+		{"Id": 107, "Name": "Archer", "Kind": "bow", "Health": 1.0, "bActive": false, "bGroupStart": true},
+		{"Id": 108, "Name": "Archer", "Kind": "bow", "Health": 0.84, "bActive": false, "bGroupStart": false},
+		{"Id": 109, "Name": "Archer", "Kind": "bow", "Health": 0.55, "bActive": false, "bGroupStart": false},
+		{"Id": 110, "Name": "Archer", "Kind": "bow", "Health": 1.0, "bActive": false, "bGroupStart": false},
+		{"Id": 111, "Name": "Field Medic", "Kind": "cross", "Health": 0.9, "bActive": false, "bGroupStart": true},
+		{"Id": 112, "Name": "Field Medic", "Kind": "cross", "Health": 0.27, "bActive": false, "bGroupStart": false}
+	]
+}

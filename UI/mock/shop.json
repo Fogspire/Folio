@@ -1,0 +1,27 @@
+{
+	"Vendor": "Quartermaster",
+	"Coins": "1,240",
+	"BuyItems": [
+		{ "Name": "Healing draught", "Icon": "/folio/recipes/art/shop_draught.png", "Price": "45", "bAfford": true },
+		{ "Name": "Lantern oil", "Icon": "/folio/recipes/art/shop_oil.png", "Price": "30", "bAfford": true },
+		{ "Name": "Climbing rope", "Icon": "/folio/recipes/art/shop_rope.png", "Price": "320", "bAfford": true },
+		{ "Name": "Iron ore", "Icon": "/folio/recipes/art/shop_ore.png", "Price": "12", "bAfford": true },
+		{ "Name": "Master lockpicks", "Icon": "/folio/recipes/art/shop_picks.png", "Price": "1,800", "bAfford": false }
+	],
+	"SellItems": [
+		{ "Name": "Iron ore", "Icon": "/folio/recipes/art/shop_ore.png", "Price": "6", "bAfford": true },
+		{ "Name": "Healing draught", "Icon": "/folio/recipes/art/shop_draught.png", "Price": "22", "bAfford": true }
+	],
+	"Mode": "buy",
+	"bHasItem": true,
+	"ItemName": "Healing draught",
+	"ItemText": "Restores a third of your health over a few seconds.",
+	"ItemIcon": "/folio/recipes/art/shop_draught.png",
+	"Owned": 2,
+	"Quantity": 3,
+	"Total": "135",
+	"bCanTrade": true,
+	"Shortfall": "",
+	"bConfirm": false,
+	"ConfirmText": "Buy 3 Healing draught for 135?"
+}

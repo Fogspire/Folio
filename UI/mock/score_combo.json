@@ -1,0 +1,11 @@
+{
+	"ScoreText": "1,284,350",
+	"GainText": "+12,400",
+	"bGainFlip": false,
+	"Combo": 47,
+	"Multiplier": 4,
+	"bMultFlip": false,
+	"bHitFlip": false,
+	"Decay": 0.62,
+	"State": "live"
+}

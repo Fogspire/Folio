@@ -288,3 +288,26 @@
 		sync();
 	}
 })();
+
+// Gallery: a video card plays while it is pointed at or focused, and rests on its first frame otherwise.
+(() =>
+{
+	if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+	{
+		return;
+	}
+	for (const card of document.querySelectorAll('.gallery a'))
+	{
+		const video = card.querySelector('video');
+		if (!video)
+		{
+			continue;
+		}
+		const play = () => video.play().catch(() => {});
+		const stop = () => video.pause();
+		card.addEventListener('pointerenter', play);
+		card.addEventListener('pointerleave', stop);
+		card.addEventListener('focus', play);
+		card.addEventListener('blur', stop);
+	}
+})();

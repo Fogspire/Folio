@@ -1,0 +1,12 @@
+{
+	"Entries": [
+		{ "Killer": "Wren", "Victim": "Okonkwo", "KillerTeam": 0, "VictimTeam": 1, "Weapon": "M2 9 H9 V7 H31 V5 H44 V8 H47 V10 H31 V12 H28 L30 20 H25 L23 12 H19 L20 17 H15 L14 12 H9 L5 17 H2 Z", "WeaponName": "Assault Rifle", "bHeadshot": true, "bMine": false, "Row": 2, "bLeaving": false, "bFlip": false },
+		{ "Killer": "Haldane", "Victim": "You", "KillerTeam": 1, "VictimTeam": 0, "Weapon": "M2 11 L10 8 H46 V11 H35 V14 H25 V11 H16 L14 15 H9 L8 13 L2 16 Z", "WeaponName": "Shotgun", "bHeadshot": false, "bMine": true, "Row": 1, "bLeaving": false, "bFlip": false },
+		{ "Killer": "", "Victim": "Brask", "KillerTeam": 0, "VictimTeam": 1, "Weapon": "M24 3 L45 21 H3 Z M22.5 9 H25.5 V15 H22.5 Z M22.5 17 H25.5 V19.5 H22.5 Z", "WeaponName": "Fell", "bHeadshot": false, "bMine": false, "Row": 0, "bLeaving": false, "bFlip": false },
+		{ "Killer": "You", "Victim": "Ilse_K", "KillerTeam": 0, "VictimTeam": 1, "Weapon": "M2 12 H10 L12 10 H46 V13 H23 L24 19 H19 L17 14 H10 L4 18 H2 Z M17 4 H33 V8 H17 Z", "WeaponName": "Marksman Rifle", "bHeadshot": true, "bMine": true, "Row": 3, "bLeaving": false, "bFlip": false },
+		{ "Killer": "Okonkwo", "Victim": "Teague", "KillerTeam": 1, "VictimTeam": 0, "Weapon": "M6 5 H42 V11 H20 V13 H17 L18 20 H10 L9 11 H6 Z", "WeaponName": "Pistol", "bHeadshot": false, "bMine": false, "Row": 4, "bLeaving": false, "bFlip": false },
+		{ "Killer": "Teague", "Victim": "Morrow", "KillerTeam": 0, "VictimTeam": 1, "Weapon": "M17 15 A7 7 0 1 1 31 15 A7 7 0 1 1 17 15 Z M21 4 H27 V7 H21 Z M28 4 L33 8 L32 9.5 L27.5 6 Z", "WeaponName": "Frag Grenade", "bHeadshot": false, "bMine": false, "Row": 5, "bLeaving": true, "bFlip": false },
+		{ "Killer": "", "Victim": "", "KillerTeam": 0, "VictimTeam": 0, "Weapon": "", "WeaponName": "", "bHeadshot": false, "bMine": false, "Row": -1, "bLeaving": false, "bFlip": false },
+		{ "Killer": "", "Victim": "", "KillerTeam": 0, "VictimTeam": 0, "Weapon": "", "WeaponName": "", "bHeadshot": false, "bMine": false, "Row": -1, "bLeaving": false, "bFlip": false }
+	]
+}

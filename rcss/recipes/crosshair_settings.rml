@@ -1,0 +1,731 @@
+<rml>
+<head>
+	<title>Crosshair settings</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A crosshair customisation screen. The player edits a hip profile and an aimed profile (colour,
+		 * outline, centre dot, inner and outer lines and how far movement and firing error open them),
+		 * picks per weapon whether its own reticle, their crosshair or both is drawn, applies a preset,
+		 * and copies or pastes a share code. The preview on the right is the HUD reticle from
+		 * crosshair.rml, minus reload ticks and hit markers, over a backdrop the player picks, and it
+		 * redraws as each control moves.
+		 *
+		 * The "crosshair_settings" model this expects:
+		 *
+		 *   Every profile field crosshair.rml lists (Color through Scale), for the profile being edited.
+		 *   They are written by the controls, so they are BlueprintReadWrite.
+		 *
+		 *   Editing   string  "hip", "aim" or "weapons": the page shown
+		 *   Move      float   preview movement error, dp
+		 *   Fire      float   preview firing error, dp
+		 *   Motion    string  "still", "moving" or "firing": the preview control's state
+		 *   Target    string  "none", "enemy" or "friend": what the preview reticle is over
+		 *   Backdrop  string  "sky", "dark" or "busy": what is behind the preview reticle
+		 *   Zoom      string  "x1" or "x3": the preview at actual size or magnified
+		 *   Motif     string  the preview's weapon reticle, as crosshair.rml reads it
+		 *   bLines    bool    the preview draws the player's lines and dot
+		 *   Code      string  the share code for the whole crosshair
+		 *   CodeNote  string  what the last copy or paste did, read out when it changes
+		 *   Presets   array   Name: string
+		 *   Weapons   array   one row per weapon:
+		 *     Name        string  "Shotgun"
+		 *     MotifName   string  the weapon's own reticle, "Brackets"
+		 *     ChoiceName  string  what the player picked: "Weapon reticle", "My crosshair" or "Both"
+		 *     Motif       string  what the preview draws for this weapon
+		 *     bLines      bool
+		 *
+		 * Commands: Edited() after any change in the list, SwitchProfile(page), StepWeapon(row, key),
+		 * ApplyPreset(row), CopyCode(), PasteCode(), CodeEdited(enter pressed). Escape and the pad's back
+		 * button reach the game through the widget's OnBack, which saves.
+		 * docs/tutorials/crosshair_settings.md fills the model.
+		 */
+		body {
+			box-sizing: border-box;
+			padding: 54dp 96dp;
+		}
+
+		.xs-head { margin-bottom: 16dp; }
+
+		/* A basis of 0 against the screen's definite height is what bounds the list, so it scrolls
+		   rather than running off the bottom. */
+		.xs-main {
+			display: flex;
+			flex-direction: row;
+			flex: 1 1 0;
+			gap: 48dp;
+		}
+
+		.xs-left {
+			display: flex;
+			flex-direction: column;
+			flex: 0 0 auto;
+			width: 860dp;
+		}
+
+		/* Every control here starts at the same x, so down and up step through them in order. */
+		.xs-right {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0;
+			gap: 8dp;
+		}
+
+		.xs-tabs { margin-bottom: 12dp; }
+		.xs-tabs .segment-text { padding: 8dp 28dp; }
+
+		/* The list scrolls, and a direction press searches only inside the scroll container it starts
+		   in, so focus crosses in and out of it by id: tabs and the preview column's left edge point at
+		   the first control of the page shown, its first row points up and its toggles point across. */
+		.xs-list {
+			flex: 1 1 auto;
+			overflow-y: auto;
+		}
+
+		.xs-sect { margin-top: 14dp; }
+		.xs-sect .setting-label { font-weight: bold; }
+
+		.xs-swatches {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+		}
+
+		.xs-swatch {
+			position: relative;
+			width: 32dp;
+			height: 32dp;
+			border-radius: 6dp;
+			nav: auto;
+		}
+
+		/* The chosen swatch is marked with a dark pip as well as its ring, so it reads in greyscale. */
+		.xs-swatch .pip {
+			display: none;
+			position: absolute;
+			left: 10dp;
+			top: 10dp;
+			width: 8dp;
+			height: 8dp;
+			border-radius: 4dp;
+			background-color: #000000c0;
+		}
+		.xs-swatch.on { border-color: #e8e8f0; }
+		.xs-swatch.on:focus-visible { border-color: #f0c674; }
+		.xs-swatch.on .pip { display: block; }
+
+		.sw-white   { background-color: #ffffff; }
+		.sw-green   { background-color: #3cff8c; }
+		.sw-lime    { background-color: #c8ff3c; }
+		.sw-yellow  { background-color: #ffe14d; }
+		.sw-cyan    { background-color: #3cf0ff; }
+		.sw-pink    { background-color: #ff5fd2; }
+		.sw-red     { background-color: #ff3b3b; }
+		.sw-orange  { background-color: #ff8a1f; }
+
+		/* The library has no text field, so it gets the theme's field colours here. */
+		.xs-field {
+			box-sizing: border-box;
+			height: 2.4em;
+			padding: 6dp 10dp;
+			line-height: 1.2;
+			border-width: 2dp;
+			border-radius: 6dp;
+			background-color: #0e0e13;
+			border-color: #3a3a48;
+			color: #e8e8f0;
+			font-size: 0.85rem;
+			caret-color: #f0c674;
+			nav: auto;
+		}
+		.xs-field:focus-visible { border-color: #f0c674; }
+		.xs-field selection { background-color: #f0c6744d; }
+		.xs-hex { width: 120dp; margin-left: 8dp; }
+
+		.xs-list .xs-first { nav-up: #xs-hip; }
+		.xs-list .toggle { nav-right: #pv-still; }
+
+		/* One focus stop per weapon. Left and right step its choice, so it locks to the vertical axis. */
+		.xs-weapon {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			padding: 10dp 16dp;
+			border-radius: 8dp;
+			nav: vertical;
+		}
+		#xs-w-first { nav-up: #xs-weapons; }
+		.xs-weapon .wname { flex: 0 0 40%; }
+		.xs-weapon .wmotif { flex: 1 1 0; }
+		.xs-weapon .wchoice { flex: 0 0 auto; width: 240dp; text-align: center; }
+
+		.xs-note { margin-bottom: 6dp; }
+
+		/* ---- Preview ---- */
+
+		/* As tall as the tab bar, so the preview starts level with the list. */
+		.xs-pvbar {
+			box-sizing: border-box;
+			height: 41dp;
+			margin-bottom: 4dp;
+			padding-top: 14dp;
+		}
+
+		.xs-preview {
+			position: relative;
+			height: 340dp;
+			border-radius: 8dp;
+			overflow: hidden;
+			decorator: linear-gradient(to bottom, #8fb8e0 0%, #d4e2ee 52%, #a9a58e 52%, #6f6c5a 100%);
+		}
+		.xs-preview.dark { decorator: linear-gradient(to bottom, #222a33 0%, #10141a 60%, #050607 100%); }
+		.xs-preview.busy { decorator: repeating-linear-gradient(45deg, #d9d2bf 0dp, #d9d2bf 9dp, #3b3833 9dp, #3b3833 18dp); }
+
+		.xs-right .setting { padding: 4dp 0dp; }
+		.xs-right .setting-label { flex: 0 0 160dp; }
+
+		.xs-code { display: block; width: 100%; }
+		.xs-right .btn-small { min-width: 0dp; }
+
+		/* The magnified view, for judging a single dp of thickness or gap. */
+		.xs-zoom { position: absolute; left: 50%; top: 50%; width: 0dp; height: 0dp; }
+		.xs-zoom.x3 { transform: scale(3); }
+
+		.xs-foot {
+			display: flex;
+			flex-direction: row;
+			gap: 24dp;
+			margin-top: 16dp;
+		}
+		.xs-foot .prompt { display: none; }
+		body.folio-input-kbm .xs-foot .prompt.key { display: inline-block; }
+		body.folio-input-gamepad .xs-foot .prompt.pad { display: inline-block; }
+
+		/* The theme's high-contrast block leaves an unselected segment at 5.7:1, so it is restated here. */
+		@media (theme: high-contrast)
+		{
+			.xs-field { background-color: #000000; border-color: #c6c6d2; color: #ffffff; }
+			.xs-field:focus-visible { border-color: #ffffff; }
+			.segment-text { color: #d0d0d8; }
+		}
+
+		/* ---- The reticle: crosshair.rml's, without reload ticks and hit markers ---- */
+
+		.xh {
+			position: absolute;
+			left: 50%;
+			top: 50%;
+			width: 0dp;
+			height: 0dp;
+			--line: var(--color);
+		}
+		.xh.enemy.tint { --line: var(--enemy); }
+
+		.xh u, .xh .pt {
+			position: absolute;
+			display: block;
+			left: 0dp;
+			top: 0dp;
+			width: 0dp;
+			height: 0dp;
+		}
+
+		.tier { transition: transform 0.1s cubic-out; }
+		.tier.inner { --t: var(--in-t); --len: var(--in-len); opacity: var(--in-op); }
+		.tier.outer { --t: var(--out-t); --len: var(--out-len); opacity: var(--out-op); }
+		.xh.enemy .tier { transform: scale(0.88); }
+
+		.xh .s { transform: rotate(0deg); }
+		.xh .w { transform: rotate(90deg); }
+		.xh .n { transform: rotate(180deg); }
+		.xh .e { transform: rotate(270deg); }
+		.xh .ne { transform: rotate(225deg); }
+		.xh .se { transform: rotate(315deg); }
+		.xh .sw { transform: rotate(45deg); }
+		.xh .nw { transform: rotate(135deg); }
+
+		.xh .bar {
+			left: calc(var(--t) * -0.5 - var(--o));
+			width: var(--t);
+			height: var(--len);
+			box-sizing: content-box;
+			border-width: var(--o);
+			border-color: var(--ink);
+			background-color: var(--line);
+		}
+
+		.xh .dot {
+			left: calc(var(--dot) * -0.5 - var(--o));
+			top: calc(var(--dot) * -0.5 - var(--o));
+			width: var(--dot);
+			height: var(--dot);
+			box-sizing: content-box;
+			border-width: var(--o);
+			border-color: var(--ink);
+			background-color: var(--line);
+			opacity: var(--dot-op);
+		}
+
+		.mk-ink { box-sizing: border-box; border-color: var(--ink); }
+		.mk-lit { box-sizing: border-box; border-color: var(--line); }
+
+		.brackets .mk-ink {
+			left: -8dp;
+			top: -8dp;
+			width: 16dp;
+			height: 16dp;
+			border-right-width: calc(2dp + var(--o) * 2);
+			border-bottom-width: calc(2dp + var(--o) * 2);
+		}
+		.brackets .mk-lit {
+			right: calc(-2dp - var(--o));
+			bottom: calc(-2dp - var(--o));
+			left: auto;
+			top: auto;
+			width: calc(16dp - var(--o) * 2);
+			height: calc(16dp - var(--o) * 2);
+			border-right-width: 2dp;
+			border-bottom-width: 2dp;
+		}
+
+		.ring .mk-ink {
+			left: -24dp;
+			top: -24dp;
+			width: 48dp;
+			height: 48dp;
+			border-radius: 50%;
+			border-width: calc(2dp + var(--o) * 2);
+		}
+		.ring .mk-lit {
+			left: calc(-2dp - var(--o));
+			top: calc(-2dp - var(--o));
+			width: calc(48dp - var(--o) * 2);
+			height: calc(48dp - var(--o) * 2);
+			border-radius: 50%;
+			border-width: 2dp;
+		}
+
+		.precision .hair {
+			box-sizing: content-box;
+			border-width: var(--o);
+			border-color: var(--ink);
+			background-color: var(--line);
+		}
+		.precision .hair.h { left: calc(-36dp - var(--o)); top: calc(-0.5dp - var(--o)); width: 72dp; height: 1dp; }
+		.precision .hair.v { left: calc(-0.5dp - var(--o)); top: calc(-36dp - var(--o)); width: 1dp; height: 72dp; }
+		.precision .pip {
+			left: calc(-1dp - var(--o));
+			top: 14dp;
+			width: 2dp;
+			height: 6dp;
+			box-sizing: content-box;
+			border-width: var(--o);
+			border-color: var(--ink);
+			background-color: var(--line);
+		}
+
+		.xh .mk-dot {
+			left: calc(-1dp - var(--o));
+			top: calc(-1dp - var(--o));
+			width: 2dp;
+			height: 2dp;
+			box-sizing: content-box;
+			border-width: var(--o);
+			border-color: var(--ink);
+			background-color: var(--line);
+		}
+
+		.xh .hold {
+			top: -8dp;
+			width: 3dp;
+			height: 14dp;
+			box-sizing: content-box;
+			border-width: 1dp;
+			border-color: #000000d0;
+			background-color: #ffd23f;
+			opacity: 0;
+			transition: opacity 0.1s cubic-out, transform 0.12s back-out;
+		}
+		.xh .hold.l { left: -25dp; transform: translateX(6dp); }
+		.xh .hold.r { left: 20dp; transform: translateX(-6dp); }
+		.xh.friend .hold { opacity: 1; transform: translateX(0dp); }
+
+		@media (theme: reduced-motion)
+		{
+			.tier, .xh .hold { transition: none; }
+		}
+	</style>
+</head>
+
+<body class="screen" data-model="crosshair_settings">
+
+<h1 class="xs-head t-title c-text" data-loc="xs_title">Crosshair</h1>
+
+<div class="xs-main">
+
+<div class="xs-left">
+	<div class="segmented xs-tabs">
+		<div class="segment">
+			<input type="radio" class="segment-hit" id="xs-hip" name="xs-page"
+				data-style-nav-down="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')" value="hip" data-checked="Editing"
+				data-event-click="SwitchProfile('hip'); Motif = 'none'; bLines = true"/>
+			<span class="segment-text" data-loc="xs_hip">Hip fire</span>
+		</div>
+		<div class="segment">
+			<input type="radio" class="segment-hit" id="xs-aim" name="xs-page"
+				data-style-nav-down="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')" value="aim" data-checked="Editing"
+				data-event-click="SwitchProfile('aim'); Motif = 'none'; bLines = true"/>
+			<span class="segment-text" data-loc="xs_aim">Aiming</span>
+		</div>
+		<div class="segment">
+			<input type="radio" class="segment-hit" id="xs-weapons" name="xs-page"
+				data-style-nav-down="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')" value="weapons" data-checked="Editing"
+				data-event-click="SwitchProfile('weapons')"/>
+			<span class="segment-text" data-loc="xs_weapons">Weapons</span>
+		</div>
+	</div>
+
+	<!-- Every slider, toggle and field below raises change, which bubbles here. -->
+	<div class="xs-list" data-event-change="Edited()">
+
+	<div data-if="Editing != 'weapons'">
+		<div class="setting">
+			<span class="setting-label" data-loc="xs_color">Colour</span>
+			<div class="xs-swatches">
+				<span class="xs-swatch sw-white focusable xs-first" id="xs-sw-first" autofocus folio-label="White"
+					data-class-on="Color == '#ffffff'" data-event-click="Color = '#ffffff'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-green focusable xs-first" folio-label="Green"
+					data-class-on="Color == '#3cff8c'" data-event-click="Color = '#3cff8c'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-lime focusable xs-first" folio-label="Lime"
+					data-class-on="Color == '#c8ff3c'" data-event-click="Color = '#c8ff3c'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-yellow focusable xs-first" folio-label="Yellow"
+					data-class-on="Color == '#ffe14d'" data-event-click="Color = '#ffe14d'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-cyan focusable xs-first" folio-label="Cyan"
+					data-class-on="Color == '#3cf0ff'" data-event-click="Color = '#3cf0ff'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-pink focusable xs-first" folio-label="Pink"
+					data-class-on="Color == '#ff5fd2'" data-event-click="Color = '#ff5fd2'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-red focusable xs-first" folio-label="Red"
+					data-class-on="Color == '#ff3b3b'" data-event-click="Color = '#ff3b3b'; Edited()"><u class="pip"/></span>
+				<input type="text" class="xs-field xs-hex xs-first" maxlength="7" data-value="Color" folio-label="Colour as hex"/>
+			</div>
+		</div>
+
+		<div class="setting">
+			<span class="setting-label" data-loc="xs_enemy">Enemy colour</span>
+			<input type="checkbox" class="toggle focusable" value="1" data-checked="bEnemyColor" folio-label="Turn a colour over an enemy"/>
+		</div>
+		<div class="setting" data-if="bEnemyColor">
+			<span class="setting-label"/>
+			<div class="xs-swatches">
+				<span class="xs-swatch sw-red focusable" folio-label="Enemy red"
+					data-class-on="EnemyColor == '#ff3b3b'" data-event-click="EnemyColor = '#ff3b3b'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-pink focusable" folio-label="Enemy pink"
+					data-class-on="EnemyColor == '#ff5fd2'" data-event-click="EnemyColor = '#ff5fd2'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-orange focusable" folio-label="Enemy orange"
+					data-class-on="EnemyColor == '#ff8a1f'" data-event-click="EnemyColor = '#ff8a1f'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-yellow focusable" folio-label="Enemy yellow"
+					data-class-on="EnemyColor == '#ffe14d'" data-event-click="EnemyColor = '#ffe14d'; Edited()"><u class="pip"/></span>
+				<span class="xs-swatch sw-white focusable" folio-label="Enemy white"
+					data-class-on="EnemyColor == '#ffffff'" data-event-click="EnemyColor = '#ffffff'; Edited()"><u class="pip"/></span>
+			</div>
+		</div>
+
+		<div class="setting">
+			<span class="setting-label" data-loc="xs_size">Size</span>
+			<input type="range" class="slider focusable" min="0.5" max="3" step="0.1" data-value="Scale" folio-label="Crosshair size"/>
+			<span class="setting-value t-numeric" data-noloc>&#215;{{ Scale | format(1) }}</span>
+		</div>
+
+		<!-- value="1": the preview's mock stores what a control writes as text, and reads "1" back as checked. -->
+		<div class="setting xs-sect">
+			<span class="setting-label" data-loc="xs_outline">Outline</span>
+			<input type="checkbox" class="toggle focusable" value="1" data-checked="bOutline" folio-label="Outline"/>
+		</div>
+		<div data-if="bOutline">
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_opacity">Opacity</span>
+				<input type="range" class="slider focusable" min="0" max="1" step="0.05" data-value="OutlineOpacity" folio-label="Outline opacity"/>
+				<span class="setting-value t-numeric" data-noloc>{{ (OutlineOpacity * 100) | format(0) }}%</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_thickness">Thickness</span>
+				<input type="range" class="slider focusable" min="0.5" max="3" step="0.5" data-value="OutlineThickness" folio-label="Outline thickness"/>
+				<span class="setting-value t-numeric" data-noloc>{{ OutlineThickness | format(1) }}</span>
+			</div>
+		</div>
+
+		<div class="setting xs-sect">
+			<span class="setting-label" data-loc="xs_dot">Centre dot</span>
+			<input type="checkbox" class="toggle focusable" value="1" data-checked="bDot" folio-label="Centre dot"/>
+		</div>
+		<div data-if="bDot">
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_opacity">Opacity</span>
+				<input type="range" class="slider focusable" min="0" max="1" step="0.05" data-value="DotOpacity" folio-label="Dot opacity"/>
+				<span class="setting-value t-numeric" data-noloc>{{ (DotOpacity * 100) | format(0) }}%</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_dot_size">Size</span>
+				<input type="range" class="slider focusable" min="1" max="8" step="0.5" data-value="DotSize" folio-label="Dot size"/>
+				<span class="setting-value t-numeric" data-noloc>{{ DotSize | format(1) }}</span>
+			</div>
+		</div>
+
+		<div class="setting xs-sect">
+			<span class="setting-label" data-loc="xs_inner">Inner lines</span>
+			<input type="checkbox" class="toggle focusable" value="1" data-checked="bInner" folio-label="Inner lines"/>
+		</div>
+		<div data-if="bInner">
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_opacity">Opacity</span>
+				<input type="range" class="slider focusable" min="0" max="1" step="0.05" data-value="InnerOpacity" folio-label="Inner line opacity"/>
+				<span class="setting-value t-numeric" data-noloc>{{ (InnerOpacity * 100) | format(0) }}%</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_length">Length</span>
+				<input type="range" class="slider focusable" min="0" max="20" step="1" data-value="InnerLength" folio-label="Inner line length"/>
+				<span class="setting-value t-numeric" data-noloc>{{ InnerLength | format(0) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_thickness">Thickness</span>
+				<input type="range" class="slider focusable" min="0.5" max="10" step="0.5" data-value="InnerThickness" folio-label="Inner line thickness"/>
+				<span class="setting-value t-numeric" data-noloc>{{ InnerThickness | format(1) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_offset">Gap</span>
+				<input type="range" class="slider focusable" min="0" max="20" step="1" data-value="InnerOffset" folio-label="Inner line gap"/>
+				<span class="setting-value t-numeric" data-noloc>{{ InnerOffset | format(0) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_move">Movement error</span>
+				<input type="range" class="slider focusable" min="0" max="3" step="0.1" data-value="InnerMoveMult" folio-label="Inner lines, movement error"/>
+				<span class="setting-value t-numeric" data-if="InnerMoveMult &lt;= 0" data-loc="xs_off">Off</span>
+				<span class="setting-value t-numeric" data-if="InnerMoveMult &gt; 0" data-noloc>&#215;{{ InnerMoveMult | format(1) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_fire">Firing error</span>
+				<input type="range" class="slider focusable" min="0" max="3" step="0.1" data-value="InnerFireMult" folio-label="Inner lines, firing error"/>
+				<span class="setting-value t-numeric" data-if="InnerFireMult &lt;= 0" data-loc="xs_off">Off</span>
+				<span class="setting-value t-numeric" data-if="InnerFireMult &gt; 0" data-noloc>&#215;{{ InnerFireMult | format(1) }}</span>
+			</div>
+		</div>
+
+		<div class="setting xs-sect">
+			<span class="setting-label" data-loc="xs_outer">Outer lines</span>
+			<input type="checkbox" class="toggle focusable" value="1" data-checked="bOuter" folio-label="Outer lines"/>
+		</div>
+		<div data-if="bOuter">
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_opacity">Opacity</span>
+				<input type="range" class="slider focusable" min="0" max="1" step="0.05" data-value="OuterOpacity" folio-label="Outer line opacity"/>
+				<span class="setting-value t-numeric" data-noloc>{{ (OuterOpacity * 100) | format(0) }}%</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_length">Length</span>
+				<input type="range" class="slider focusable" min="0" max="20" step="1" data-value="OuterLength" folio-label="Outer line length"/>
+				<span class="setting-value t-numeric" data-noloc>{{ OuterLength | format(0) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_thickness">Thickness</span>
+				<input type="range" class="slider focusable" min="0.5" max="10" step="0.5" data-value="OuterThickness" folio-label="Outer line thickness"/>
+				<span class="setting-value t-numeric" data-noloc>{{ OuterThickness | format(1) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_offset">Gap</span>
+				<input type="range" class="slider focusable" min="0" max="40" step="1" data-value="OuterOffset" folio-label="Outer line gap"/>
+				<span class="setting-value t-numeric" data-noloc>{{ OuterOffset | format(0) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_move">Movement error</span>
+				<input type="range" class="slider focusable" min="0" max="3" step="0.1" data-value="OuterMoveMult" folio-label="Outer lines, movement error"/>
+				<span class="setting-value t-numeric" data-if="OuterMoveMult &lt;= 0" data-loc="xs_off">Off</span>
+				<span class="setting-value t-numeric" data-if="OuterMoveMult &gt; 0" data-noloc>&#215;{{ OuterMoveMult | format(1) }}</span>
+			</div>
+			<div class="setting">
+				<span class="setting-label" data-loc="xs_fire">Firing error</span>
+				<input type="range" class="slider focusable" min="0" max="3" step="0.1" data-value="OuterFireMult" folio-label="Outer lines, firing error"/>
+				<span class="setting-value t-numeric" data-if="OuterFireMult &lt;= 0" data-loc="xs_off">Off</span>
+				<span class="setting-value t-numeric" data-if="OuterFireMult &gt; 0" data-noloc>&#215;{{ OuterFireMult | format(1) }}</span>
+			</div>
+		</div>
+	</div>
+
+	<div data-if="Editing == 'weapons'">
+		<p class="xs-note t-small c-muted" data-loc="xs_weapons_note">Press left or right, or click, to choose what each weapon draws.</p>
+		<div class="xs-weapon focusable" data-for="w : Weapons"
+			data-attr-id="it_index == 0 ? 'xs-w-first' : ''"
+			data-attr-folio-label="w.Name + ', ' + w.ChoiceName"
+			data-event-focus="Motif = w.Motif; bLines = w.bLines"
+			data-event-mouseover="Motif = w.Motif; bLines = w.bLines"
+			data-event-click="StepWeapon(it_index, 0)"
+			data-event-keydown="StepWeapon(it_index, ev.key_identifier)">
+			<span class="wname c-text">{{ w.Name }}</span>
+			<span class="wmotif t-small c-muted">{{ w.MotifName }}</span>
+			<span class="wchoice c-accent"><span folio-hidden>&#8249; </span>{{ w.ChoiceName }}<span folio-hidden> &#8250;</span></span>
+		</div>
+		<p class="t-small c-muted" data-if="Weapons.size == 0" data-loc="xs_no_weapons">No weapons yet.</p>
+	</div>
+
+	</div>
+</div>
+
+<div class="xs-right">
+	<div class="xs-pvbar t-caption c-dim" data-loc="xs_preview">Preview</div>
+
+	<div class="xs-preview" folio-hidden data-class-dark="Backdrop == 'dark'" data-class-busy="Backdrop == 'busy'">
+		<div class="xs-zoom" data-class-x3="Zoom == 'x3'">
+		<div class="xh"
+			data-class-enemy="Target == 'enemy'"
+			data-class-friend="Target == 'friend'"
+			data-class-tint="bEnemyColor"
+			data-attr-style="'--color: ' + Color + '; --enemy: ' + EnemyColor
+				+ '; --ink: rgba(0, 0, 0, ' + (bOutline ? OutlineOpacity * 255 : 0) + '); --o: ' + (bOutline ? OutlineThickness : 0)
+				+ 'dp; --in-len: ' + InnerLength + 'dp; --in-t: ' + InnerThickness + 'dp; --in-op: ' + InnerOpacity
+				+ '; --out-len: ' + OuterLength + 'dp; --out-t: ' + OuterThickness + 'dp; --out-op: ' + OuterOpacity
+				+ '; --dot: ' + DotSize + 'dp; --dot-op: ' + DotOpacity + '; transform: scale(' + Scale + ');'">
+
+			<div class="pt aim">
+				<div class="pt tier outer" data-if="bLines &amp;&amp; bOuter">
+					<u class="n"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+					<u class="e"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+					<u class="s"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+					<u class="w"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+				</div>
+
+				<div class="pt tier inner" data-if="bLines &amp;&amp; bInner">
+					<u class="n"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+					<u class="e"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+					<u class="s"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+					<u class="w"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+				</div>
+
+				<u class="dot" data-if="bLines &amp;&amp; bDot"/>
+
+				<div class="pt brackets" data-if="Motif == 'brackets'">
+					<u class="ne"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
+					<u class="se"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
+					<u class="sw"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
+					<u class="nw"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
+				</div>
+
+				<div class="pt ring" data-if="Motif == 'ring'">
+					<u class="mk-ink"><u class="mk-lit"/></u>
+				</div>
+
+				<div class="pt precision" data-if="Motif == 'precision'">
+					<u class="hair h"/><u class="hair v"/>
+					<u class="ne"><u class="pip"/></u><u class="se"><u class="pip"/></u>
+					<u class="sw"><u class="pip"/></u><u class="nw"><u class="pip"/></u>
+				</div>
+
+				<u class="mk-dot" data-if="!bLines &amp;&amp; Motif != 'none'"/>
+			</div>
+
+			<u class="hold l"/><u class="hold r"/>
+		</div>
+		</div>
+	</div>
+
+	<div class="setting">
+		<span class="setting-label t-small c-muted" data-loc="xs_motion">Motion</span>
+		<div class="segmented">
+			<div class="segment">
+				<input type="radio" class="segment-hit" id="pv-still" name="xs-motion" value="still" data-checked="Motion"
+					data-event-click="Move = 0; Fire = 0"
+					data-style-nav-left="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')"/>
+				<span class="segment-text" data-loc="xs_still">Still</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-motion" value="moving" data-checked="Motion"
+					data-event-click="Move = 12; Fire = 0"/>
+				<span class="segment-text" data-loc="xs_moving">Moving</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-motion" value="firing" data-checked="Motion"
+					data-event-click="Move = 0; Fire = 16"/>
+				<span class="segment-text" data-loc="xs_firing">Firing</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="setting">
+		<span class="setting-label t-small c-muted" data-loc="xs_over">Over</span>
+		<div class="segmented">
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-target" value="none" data-checked="Target"
+					data-style-nav-left="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')"/>
+				<span class="segment-text" data-loc="xs_nothing">Nothing</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-target" value="enemy" data-checked="Target"/>
+				<span class="segment-text" data-loc="xs_an_enemy">Enemy</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-target" value="friend" data-checked="Target"/>
+				<span class="segment-text" data-loc="xs_teammate">Teammate</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="setting">
+		<span class="setting-label t-small c-muted" data-loc="xs_backdrop">Backdrop</span>
+		<div class="segmented">
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-backdrop" value="sky" data-checked="Backdrop"
+					data-style-nav-left="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')"/>
+				<span class="segment-text" data-loc="xs_sky">Bright</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-backdrop" value="dark" data-checked="Backdrop"/>
+				<span class="segment-text" data-loc="xs_dark">Dark</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-backdrop" value="busy" data-checked="Backdrop"/>
+				<span class="segment-text" data-loc="xs_busy">Busy</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="setting">
+		<span class="setting-label t-small c-muted" data-loc="xs_zoom">Zoom</span>
+		<div class="segmented">
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-zoom" value="x1" data-checked="Zoom"
+					data-style-nav-left="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')"/>
+				<span class="segment-text" data-loc="xs_actual">Actual size</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="xs-zoom" value="x3" data-checked="Zoom"/>
+				<span class="segment-text" data-noloc>&#215;3</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="setting">
+		<span class="setting-label t-small c-muted" data-loc="xs_presets">Presets</span>
+		<div class="btn-row">
+			<button class="btn btn-small focusable" data-for="p : Presets" data-event-click="ApplyPreset(it_index)"
+				data-style-nav-left="it_index == 0 ? (Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first') : 'auto'">{{ p.Name }}</button>
+		</div>
+	</div>
+
+	<div class="setting">
+		<span class="setting-label t-small c-muted" data-loc="xs_code">Share code</span>
+		<button class="btn btn-small focusable" data-event-click="CopyCode()" data-loc="xs_copy">Copy</button>
+		<button class="btn btn-small focusable" data-event-click="PasteCode()" data-loc="xs_paste">Paste</button>
+	</div>
+	<input type="text" class="xs-field xs-code" data-value="Code" data-event-change="CodeEdited(ev.linebreak)" folio-label="Share code"
+		data-style-nav-left="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')"/>
+	<p class="t-small c-muted" folio-announce>{{ CodeNote }}</p>
+</div>
+
+</div>
+
+<div class="xs-foot">
+	<span class="prompt key"><span class="pg pg-key" data-noloc>ESC</span><span class="pg-label" data-loc="xs_back">Save and back</span></span>
+	<span class="prompt pad"><span class="pg pg-face" data-noloc>B</span><span class="pg-label" data-loc="xs_back_pad">Save and back</span></span>
+</div>
+
+</body>
+</rml>

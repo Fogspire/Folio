@@ -1,0 +1,179 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A kill feed: eliminations stacked in the top-right corner, newest on top. Each line is the
+		 * killer, the weapon, a headshot mark and the victim, slides in from the right, moves down as
+		 * newer lines arrive, and slides back out when its time is up. Lines the local player is in are
+		 * outlined.
+		 *
+		 * The "kill_feed" model this expects:
+		 *
+		 *   Entries  array  a fixed pool of slots, reused oldest first:
+		 *     Killer      string  empty for a death with no killer (a fall, the zone): only the victim shows
+		 *     Victim      string
+		 *     KillerTeam  int     0 is the player's team, 1 the enemy: the name's colour
+		 *     VictimTeam  int
+		 *     Weapon      string  SVG path data in a 48 x 24 box, drawn filled
+		 *     WeaponName  string  read aloud in place of the icon
+		 *     bHeadshot   bool    the crosshair mark after the weapon
+		 *     bMine       bool    the local player killed or died: outlined
+		 *     Row         int     0 is the top line. -1 hides the slot. 0 to 5; 5 is only for a line on its way out
+		 *     bLeaving    bool    slides out. The game frees the slot once the slide has finished
+		 *     bFlip       bool    toggled each time the slot is reused, which restarts the slide in
+		 *
+		 * The pool never changes length and its order never changes. A data-for row is bound to its
+		 * index, so taking the oldest line off the front would hand every younger line's element to the
+		 * one after it, halfway through its animation. Row is what orders them on screen.
+		 * docs/tutorials/kill_feed.md fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* Inside the safe area, and clipped so a line leaving to the right disappears at the edge. */
+		.feed {
+			position: absolute;
+			right: 96dp;
+			top: 54dp;
+			width: 560dp;
+			height: 13rem;
+			overflow: hidden;
+		}
+
+		/* A slot is a full-width line, moved to its row. The move is a transition and the slide in and
+		   out is an animation on the entry inside, because one property cannot carry both. Rows are in
+		   rem so they move apart as the text scale grows. */
+		.slot {
+			position: absolute;
+			left: 0;
+			right: 0;
+			top: 0;
+			display: flex;
+			justify-content: flex-end;
+			visibility: hidden;
+			transition: transform 0.18s cubic-out;
+		}
+
+		.slot.r0 { visibility: visible; transform: translateY(0rem); }
+		.slot.r1 { visibility: visible; transform: translateY(2.1rem); }
+		.slot.r2 { visibility: visible; transform: translateY(4.2rem); }
+		.slot.r3 { visibility: visible; transform: translateY(6.3rem); }
+		.slot.r4 { visibility: visible; transform: translateY(8.4rem); }
+		.slot.r5 { visibility: visible; transform: translateY(10.5rem); }
+
+		.entry {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			height: 1.8rem;
+			padding: 0 12dp;
+			box-sizing: border-box;
+			background-color: #0c0e12c8;
+			border: 1dp #00000000;
+			border-radius: 3dp;
+			transform: translateX(0dp);
+			animation: 0.2s cubic-out feed-in;
+		}
+
+		/* A change to `animation` is what restarts it, and an identical value is no change, so the
+		   other half of the pool runs a millisecond longer. */
+		.entry.flip { animation: 0.201s cubic-out feed-in; }
+
+		/* The base transform is the end of the slide: an animation has no fill mode. */
+		.entry.out {
+			transform: translateX(600dp);
+			animation: 0.24s cubic-in feed-out;
+		}
+
+		@keyframes feed-in {
+			from { transform: translateX(80dp); }
+			to   { transform: translateX(0dp); }
+		}
+
+		@keyframes feed-out {
+			from { transform: translateX(0dp); }
+			to   { transform: translateX(600dp); }
+		}
+
+		.entry.mine {
+			background-color: #1c1a14e0;
+			border-color: #f0c674;
+		}
+
+		.name {
+			font-size: 0.85rem;
+			font-weight: 700;
+			color: #7fc4ff;
+		}
+		.name.enemy { color: #ff8a7e; }
+
+		.weapon {
+			display: block;
+			width: 40dp;
+			height: 20dp;
+			margin: 0 10dp;
+			path-fill: #e8e8f0;
+			path-width: 0dp;
+		}
+
+		.headshot {
+			display: block;
+			width: 16dp;
+			height: 16dp;
+			margin-left: -4dp;
+			margin-right: 10dp;
+			color: #f0c674;
+			path-width: 2dp;
+			path-cap: round;
+		}
+
+		@media (theme: reduced-motion)
+		{
+			.slot                  { transition: none; }
+			.entry, .entry.flip    { animation: none; }
+			.entry.out             { animation: none; visibility: hidden; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.entry       { background-color: #000000; }
+			.entry.mine  { background-color: #000000; border-color: #ffffff; }
+			.name        { color: #a8dcff; }
+			.name.enemy  { color: #ffb4aa; }
+			.headshot    { color: #ffe0a0; }
+		}
+	</style>
+</head>
+
+<body data-model="kill_feed">
+	<div class="feed">
+		<div class="slot" data-for="e : Entries"
+			data-class-r0="e.Row == 0"
+			data-class-r1="e.Row == 1"
+			data-class-r2="e.Row == 2"
+			data-class-r3="e.Row == 3"
+			data-class-r4="e.Row == 4"
+			data-class-r5="e.Row == 5">
+			<div class="entry"
+				data-class-flip="e.bFlip"
+				data-class-out="e.bLeaving"
+				data-class-mine="e.bMine">
+				<span class="name" data-if="e.Killer != ''" data-class-enemy="e.KillerTeam == 1">{{ e.Killer }}</span>
+				<path class="weapon" viewbox="0 0 48 24" fill-rule="evenodd" data-attr-folio-label="e.WeaponName" data-attr-d="e.Weapon"></path>
+				<path class="headshot" viewbox="0 0 24 24" folio-label="Headshot" data-if="e.bHeadshot"
+					d="M 12 5 A 7 7 0 1 1 11.99 5 M 12 1 V 8 M 12 16 V 23 M 1 12 H 8 M 16 12 H 23"></path>
+				<span class="name" data-class-enemy="e.VictimTeam == 1">{{ e.Victim }}</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

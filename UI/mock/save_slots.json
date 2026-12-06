@@ -1,0 +1,12 @@
+{
+	"Mode": "save",
+	"Slots": [
+		{ "bEmpty": false, "Thumbnail": "/folio/recipes/art/save_slots_1.png", "Location": "Sunken Archive, east stair", "PlayTime": "12h 40m", "Timestamp": "Today, 21:14" },
+		{ "bEmpty": false, "Thumbnail": "/folio/recipes/art/save_slots_2.png", "Location": "Hollow Pass", "PlayTime": "9h 05m", "Timestamp": "Yesterday, 23:52" },
+		{ "bEmpty": false, "Thumbnail": "/folio/recipes/art/save_slots_3.png", "Location": "Mirelight Shore", "PlayTime": "4h 18m", "Timestamp": "3 March, 18:30" },
+		{ "bEmpty": true, "Thumbnail": "", "Location": "", "PlayTime": "", "Timestamp": "" }
+	],
+	"bCanDelete": true,
+	"Confirm": "",
+	"ConfirmName": ""
+}

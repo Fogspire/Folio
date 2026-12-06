@@ -1,0 +1,78 @@
+{
+	"Buffs": [
+		{
+			"Name": "Bulwark",
+			"Icon": "buff_shield",
+			"Stacks": 1,
+			"bTimed": true,
+			"Left": 0.72,
+			"Remaining": "18s",
+			"bExpiring": false
+		},
+		{
+			"Name": "Regrowth",
+			"Icon": "buff_heart",
+			"Stacks": 3,
+			"bTimed": true,
+			"Left": 0.4,
+			"Remaining": "6s",
+			"bExpiring": false
+		},
+		{
+			"Name": "Haste",
+			"Icon": "buff_bolt",
+			"Stacks": 1,
+			"bTimed": true,
+			"Left": 0.08,
+			"Remaining": "2s",
+			"bExpiring": true
+		},
+		{
+			"Name": "Might",
+			"Icon": "buff_sword",
+			"Stacks": 1,
+			"bTimed": false,
+			"Left": 1.0,
+			"Remaining": "",
+			"bExpiring": false
+		}
+	],
+	"Debuffs": [
+		{
+			"Name": "Burning",
+			"Icon": "buff_flame",
+			"Stacks": 2,
+			"bTimed": true,
+			"Left": 0.55,
+			"Remaining": "5s",
+			"bExpiring": false
+		},
+		{
+			"Name": "Venom",
+			"Icon": "buff_drop",
+			"Stacks": 5,
+			"bTimed": true,
+			"Left": 0.85,
+			"Remaining": "14s",
+			"bExpiring": false
+		},
+		{
+			"Name": "Chilled",
+			"Icon": "buff_snowflake",
+			"Stacks": 1,
+			"bTimed": true,
+			"Left": 0.12,
+			"Remaining": "1s",
+			"bExpiring": true
+		},
+		{
+			"Name": "Hex",
+			"Icon": "buff_skull",
+			"Stacks": 1,
+			"bTimed": true,
+			"Left": 0.9,
+			"Remaining": "2m",
+			"bExpiring": false
+		}
+	]
+}

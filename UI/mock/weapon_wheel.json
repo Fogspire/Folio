@@ -1,0 +1,17 @@
+{
+	"bOpen": true,
+	"Selected": 1,
+	"Equipped": 0,
+	"SelectedName": "Assault Rifle",
+	"SelectedAmmo": "24 / 120",
+	"Items": [
+		{ "Name": "Pistol", "Rounds": "12", "bEmpty": false, "Icon": "M6 5 H42 V11 H20 V13 H17 L18 20 H10 L9 11 H6 Z" },
+		{ "Name": "Assault Rifle", "Rounds": "24", "bEmpty": false, "Icon": "M2 9 H9 V7 H31 V5 H44 V8 H47 V10 H31 V12 H28 L30 20 H25 L23 12 H19 L20 17 H15 L14 12 H9 L5 17 H2 Z" },
+		{ "Name": "Shotgun", "Rounds": "6", "bEmpty": false, "Icon": "M2 11 L10 8 H46 V11 H35 V14 H25 V11 H16 L14 15 H9 L8 13 L2 16 Z" },
+		{ "Name": "Submachine Gun", "Rounds": "0", "bEmpty": true, "Icon": "M6 7 H36 V5 H42 V10 H36 V11 H29 V21 H25 V11 H21 L22 17 H17 L16 11 H6 Z" },
+		{ "Name": "Marksman Rifle", "Rounds": "5", "bEmpty": false, "Icon": "M2 12 H10 L12 10 H46 V13 H23 L24 19 H19 L17 14 H10 L4 18 H2 Z M17 4 H33 V8 H17 Z" },
+		{ "Name": "Frag Grenade", "Rounds": "2", "bEmpty": false, "Icon": "M17 15 A7 7 0 1 1 31 15 A7 7 0 1 1 17 15 Z M21 4 H27 V7 H21 Z M28 4 L33 8 L32 9.5 L27.5 6 Z" },
+		{ "Name": "Combat Knife", "Rounds": "", "bEmpty": false, "Icon": "M3 11 H15 V8 H18 V16 H15 V13 H3 Z M19 10 H39 L46 12 L39 14 H19 Z" },
+		{ "Name": "Medkit", "Rounds": "1", "bEmpty": false, "Icon": "M12 5 H36 V21 H12 Z M22 8 V11.5 H18.5 V14.5 H22 V18 H26 V14.5 H29.5 V11.5 H26 V8 Z" }
+	]
+}

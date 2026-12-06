@@ -1,0 +1,29 @@
+{
+	"Categories": [
+		{ "Name": "Presets" },
+		{ "Name": "Body" },
+		{ "Name": "Face" },
+		{ "Name": "Hair" },
+		{ "Name": "Marks" }
+	],
+	"Category": 2,
+	"Presets": [],
+	"Sliders": [
+		{ "Name": "Brow height", "Value": 42 },
+		{ "Name": "Eye spacing", "Value": 55 },
+		{ "Name": "Nose width", "Value": 30 },
+		{ "Name": "Jaw", "Value": 68 },
+		{ "Name": "Cheekbones", "Value": 50 }
+	],
+	"SwatchTitle": "Eyes",
+	"Swatches": [
+		{ "Name": "Amber", "Colour": "#c48a3a", "bPicked": false },
+		{ "Name": "Hazel", "Colour": "#8a6a3c", "bPicked": true },
+		{ "Name": "Brown", "Colour": "#4e3222", "bPicked": false },
+		{ "Name": "Green", "Colour": "#5f8a4a", "bPicked": false },
+		{ "Name": "Grey", "Colour": "#9aa3ad", "bPicked": false },
+		{ "Name": "Blue", "Colour": "#4c7fbf", "bPicked": false },
+		{ "Name": "Ice", "Colour": "#cfe3f0", "bPicked": false },
+		{ "Name": "Violet", "Colour": "#7a5aa8", "bPicked": false }
+	]
+}

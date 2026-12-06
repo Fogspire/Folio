@@ -193,55 +193,84 @@ A short prompt can come back as a finished working screen. Hand it [AGENTS.md](.
 
 ## In the box
 
-### Menus
+Every screen below is a recipe you copy into your own `UI/`, with a tutorial that wires it to game code. See them all in the [gallery](README.md#tutorials).
 
-Main menu, pause menu, confirmation dialog, modal focus trapping, a controls screen that rebinds against Enhanced Input.
+### Shooters
 
-### HUD
+A crosshair players customise and share as a code, with its own reticle for each weapon.
 
-Nameplates, world markers, bound input display.
+![Ten crosshair states: hip fire, aiming, shotgun, launcher and rail gun reticles, over an enemy and a teammate, reloading, a headshot and a kill](tutorials/images/crosshair.png)
 
-Damage and low-health screen effects.
+- [Crosshair](tutorials/crosshair.md) and [crosshair settings](tutorials/crosshair_settings.md)
+- [Weapon wheel](tutorials/weapon_wheel.md)
+- [Kill feed](tutorials/kill_feed.md)
+- [Helmet HUD](tutorials/visor_hud.md)
+- [Screen edge effects](tutorials/screen_edge.md)
+- [Weapon falloff graph](tutorials/weapon_falloff.md)
 
-<img width="1286" height="760" alt="mpc-hc64_2026-10-15_10-02-24" src="https://github.com/user-attachments/assets/351987e9-c955-482b-938e-00ad7a9f6dd3" />
+### RPG and MMO
 
-A helmet HUD that lags and settles with the camera.
+The HUD and screens a role-playing game needs, from the action bar to the character creator.
 
-https://github.com/user-attachments/assets/6a28104d-f75e-4d6d-82de-1aaeb25269ce
+![An action bar with cooldown sweeps, charges and the bound key under each slot](tutorials/images/action_bar.png)
 
-### Dialogue
+- [Action bar](tutorials/action_bar.md), [buffs](tutorials/buffs.md) and [damage numbers](tutorials/damage_numbers.md)
+- [Quest tracker](tutorials/quest_tracker.md) and [dialogue](tutorials/dialogue.md)
+- [Party frames](tutorials/party_frames.md)
+- [Item card](tutorials/item_tooltip.md), [inventory](tutorials/inventory.md), [grid inventory](tutorials/grid_inventory.md) and [paper doll](tutorials/paper_doll.md)
+- [Skill tree](tutorials/skill_tree.md) and [character creator](tutorials/character_creator.md)
 
-A fading typewriter effect. Rich text with emphasis inside one translatable line. Shared names for places via localized lookup tables.
+### Action and arcade
 
-![A dialogue box typing out: You must go to the Mountain Temple, I... think? with must in red and the place name in blue](images/dialogue.gif)
+A style rank that climbs from D to SSS as the player varies their attacks.
 
-### Stamina Wheel
+![Style ranks from D to SSS, each with its own colour and meter](tutorials/images/style_rank.png)
 
-<img width="417" height="275" alt="UnrealEditor-Win64-DebugGame_2026-10-17_22-11-22" src="https://github.com/user-attachments/assets/211b6d16-67a7-4949-bbad-c6820a86d3eb" />
+- [Style rank](tutorials/style_rank.md)
+- [Score and combo](tutorials/score_combo.md)
+- [Boss health bar](tutorials/boss_health.md)
+- [Results screen](tutorials/results_screen.md)
+- [Stamina wheel](tutorials/stamina_wheel.md) and [a sprite that copies the player](tutorials/sprite_hud.md)
 
-### Inventory
+### Strategy and racing
 
-A grid with drag and drop, 3D items in cells, a paper doll, a list of ten thousand items that allocates nothing while scrolling.
+A minimap that turns with the camera, and dials drawn from plain text.
 
-![An inventory grid with items of different sizes, a rifle spanning four cells, and a highlighted drop target](images/inventory.png)
+![A speedometer at 187 km/h beside a tachometer in fourth gear near the redline](tutorials/images/speedometer.png)
+
+- [Minimap](tutorials/minimap.md)
+- [Resource bar](tutorials/resource_bar.md), [build menu](tutorials/build_menu.md) and [unit selection](tutorials/unit_selection.md)
+- [Speedometer](tutorials/speedometer.md) and [race HUD](tutorials/race_hud.md)
+
+### Survival
+
+Vitals that show when they change or run low, and a crafting screen with a ring that fills while you hold.
+
+![A crafting screen listing recipes, with the ingredients you have and the ones you lack](tutorials/images/crafting.png)
+
+- [Survival vitals](tutorials/survival_vitals.md)
+- [Crafting](tutorials/crafting.md)
+
+### Menus and screens
+
+The screens every game ships, wired to Enhanced Input and Folio's accessibility settings.
+
+![A main menu titled FOLIO with Continue, New Game, Options and Quit buttons over drifting motes](images/components.gif)
+
+- [Settings](tutorials/settings.md) and [controls](tutorials/keybinding.md)
+- [Save slots](tutorials/save_slots.md) and [shop](tutorials/shop.md)
+- [Toasts](tutorials/toasts.md) and [interaction prompt](tutorials/interact_prompt.md)
+- [Main menu, pause and confirm](components_and_themes.md) and [subtitles](subtitles.md)
+- [Loading screen](tutorials/loading_screen.md)
 
 ### Terminals
 
-CRT and LCD terminals that you can interact with. Draggable, resizable windows, text fields, and even a recycle bin.
+CRT and LCD terminals that you can interact with. Draggable, resizable windows, text fields, and even a recycle bin. A web browser on an in-game computer.
 
 <img width="490" height="258" alt="electron_2026-10-15_09-49-05" src="https://github.com/user-attachments/assets/f1d531cd-b46c-4e55-b437-45c3d3ed54bf" />
 
-### Classic Subtitles
-
-Stacked closed captions in the classic shooter style. Several speakers at once, each line on its own timer.
-
-<img width="343" height="161" alt="mpc-hc64_2026-10-15_10-00-29" src="https://github.com/user-attachments/assets/e57a2ac5-a5ba-4da9-a59a-bf414dd95e9c" />
-
-### Components
-
-Buttons, sliders, toggles, tab bars, lists, panels, scroll bars, drifting motes. All readily accessible from [Folio Studio](studio.md)'s library.
-
-![A main menu titled FOLIO with Continue, New Game, Options and Quit buttons over drifting motes](images/components.gif)
+- [CRT terminal](tutorials/crt_terminal.md)
+- [Web browser](tutorials/web_terminal.md)
 
 ## Platform support
 

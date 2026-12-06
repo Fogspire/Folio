@@ -1,0 +1,238 @@
+{
+	"Items": [
+		{
+			"Name": "Rusted Broadsword",
+			"Icon": "item_sword",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "Ironbark Helm",
+			"Icon": "item_helmet",
+			"Rarity": "uncommon",
+			"Tier": 1,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "Healing Draught",
+			"Icon": "item_potion",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 12,
+			"bEmpty": false
+		},
+		{
+			"Name": "Band of the Tide",
+			"Icon": "item_ring",
+			"Rarity": "rare",
+			"Tier": 2,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "Storm Sigil",
+			"Icon": "item_bolt",
+			"Rarity": "rare",
+			"Tier": 2,
+			"Count": 3,
+			"bEmpty": false
+		},
+		{
+			"Name": "Warden's Hauberk",
+			"Icon": "item_chest",
+			"Rarity": "uncommon",
+			"Tier": 1,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "Splitting Axe",
+			"Icon": "item_axe",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "Kiteshield",
+			"Icon": "item_shield",
+			"Rarity": "uncommon",
+			"Tier": 1,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "Sunforged Ring",
+			"Icon": "item_ring",
+			"Rarity": "legendary",
+			"Tier": 4,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "Ashen Greatsword",
+			"Icon": "item_sword",
+			"Rarity": "epic",
+			"Tier": 3,
+			"Count": 1,
+			"bEmpty": false
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		},
+		{
+			"Name": "",
+			"Icon": "",
+			"Rarity": "common",
+			"Tier": 0,
+			"Count": 1,
+			"bEmpty": true
+		}
+	],
+	"Focused": 10,
+	"bCardLeft": true,
+	"bCardUp": false,
+	"CardName": "Ashen Greatsword",
+	"CardRarity": "epic",
+	"CardRarityName": "Epic",
+	"CardKind": "two-handed sword",
+	"CardLevel": "Item level 42",
+	"CardStats": [
+		{
+			"Name": "Damage",
+			"Value": "55",
+			"Delta": "+7",
+			"Dir": 1
+		},
+		{
+			"Name": "Strength",
+			"Value": "24",
+			"Delta": "+6",
+			"Dir": 1
+		},
+		{
+			"Name": "Stamina",
+			"Value": "12",
+			"Delta": "-4",
+			"Dir": -1
+		},
+		{
+			"Name": "Attack speed",
+			"Value": "1.2",
+			"Delta": "",
+			"Dir": 0
+		},
+		{
+			"Name": "Critical strike",
+			"Value": "3%",
+			"Delta": "+3%",
+			"Dir": 1
+		}
+	],
+	"CardCompare": "Compared with Rusted Broadsword",
+	"bCardEquipped": false
+}

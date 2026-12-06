@@ -1,0 +1,180 @@
+{
+	"Slots": [
+		{
+			"Name": "Cleave",
+			"Icon": "ab_sword",
+			"School": "physical",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "1",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": false,
+			"Progress": 0.0,
+			"Remaining": "",
+			"Charges": 1,
+			"MaxCharges": 1,
+			"bNoResource": false,
+			"bOutOfRange": false,
+			"bPressed": true,
+			"Ready": 0
+		},
+		{
+			"Name": "Fireball",
+			"Icon": "ab_flame",
+			"School": "fire",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "2",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": true,
+			"Progress": 0.35,
+			"Remaining": "4",
+			"Charges": 1,
+			"MaxCharges": 1,
+			"bNoResource": false,
+			"bOutOfRange": false,
+			"bPressed": false,
+			"Ready": 0
+		},
+		{
+			"Name": "Frost Nova",
+			"Icon": "ab_snowflake",
+			"School": "frost",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "3",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": true,
+			"Progress": 0.82,
+			"Remaining": "1.2",
+			"Charges": 1,
+			"MaxCharges": 1,
+			"bNoResource": false,
+			"bOutOfRange": false,
+			"bPressed": false,
+			"Ready": 0
+		},
+		{
+			"Name": "Mend",
+			"Icon": "ab_cross",
+			"School": "holy",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "4",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": true,
+			"Progress": 0.55,
+			"Remaining": "",
+			"Charges": 1,
+			"MaxCharges": 2,
+			"bNoResource": false,
+			"bOutOfRange": false,
+			"bPressed": false,
+			"Ready": 0
+		},
+		{
+			"Name": "Bulwark",
+			"Icon": "ab_shield",
+			"School": "physical",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "Q",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": false,
+			"Progress": 0.0,
+			"Remaining": "",
+			"Charges": 1,
+			"MaxCharges": 1,
+			"bNoResource": true,
+			"bOutOfRange": false,
+			"bPressed": false,
+			"Ready": 0
+		},
+		{
+			"Name": "Chain Lightning",
+			"Icon": "ab_bolt",
+			"School": "frost",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "E",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": false,
+			"Progress": 0.0,
+			"Remaining": "",
+			"Charges": 1,
+			"MaxCharges": 1,
+			"bNoResource": false,
+			"bOutOfRange": true,
+			"bPressed": false,
+			"Ready": 0
+		},
+		{
+			"Name": "Dash",
+			"Icon": "ab_dash",
+			"School": "nature",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "LSHIFT",
+				"Shape": "key",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": false,
+			"Progress": 0.0,
+			"Remaining": "",
+			"Charges": 1,
+			"MaxCharges": 1,
+			"bNoResource": false,
+			"bOutOfRange": false,
+			"bPressed": false,
+			"Ready": 1
+		},
+		{
+			"Name": "Healing Draught",
+			"Icon": "ab_potion",
+			"School": "nature",
+			"Key": {
+				"Kind": "drawn",
+				"Cap": "",
+				"Shape": "mouse side-one",
+				"Sprite": "",
+				"Image": ""
+			},
+			"bBound": true,
+			"bCooling": false,
+			"Progress": 0.0,
+			"Remaining": "",
+			"Charges": 3,
+			"MaxCharges": 5,
+			"bNoResource": false,
+			"bOutOfRange": false,
+			"bPressed": false,
+			"Ready": 0
+		}
+	]
+}

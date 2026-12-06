@@ -1,0 +1,240 @@
+<rml>
+<head>
+	<title>Quest tracker</title>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * Tracked quests down the right of the screen, for an MMO or action RPG. Each quest has a title
+		 * and objectives with a box and a count such as 3/8. A count that goes up pops; an objective
+		 * that completes ticks its box and flashes gold. A new objective slides in with a glow. A quest
+		 * that is finished turns green, then slides out, and the quests below it move up.
+		 *
+		 * The "quest_tracker" model this expects:
+		 *
+		 *   Quests  array  a fixed pool of slots; one slot holds one quest:
+		 *     bUsed       bool    the slot holds a quest; false removes it
+		 *     Title       string
+		 *     Top         float   where the quest sits, in rem from the top of the tracker
+		 *     bComplete   bool    every objective is done: the title turns green
+		 *     bLeaving    bool    slides out; clear bUsed once it has gone
+		 *     Objectives  array   only ever added to while the quest is up:
+		 *       Text      string
+		 *       Count     string  "3/8", or empty for an objective with no count
+		 *       bDone     bool    ticked
+		 *       Pulse     int     0 at first, then 1 and 2 in turn each time it moves: the pop and the tick
+		 *
+		 * The pool never changes length, and a quest's objectives are never removed while it is up. A
+		 * data-for row is bound to its index, so taking a quest out of the middle would hand every quest
+		 * below it the element above, halfway through its animation.
+		 *
+		 * Rows are a fixed height in rem, so the game can work out every quest's Top from its number of
+		 * objectives: 1.5rem of title, 1.3rem per objective, 0.9rem between quests. The game moves Top
+		 * towards that each frame, which is what slides the quests up when one leaves.
+		 * docs/tutorials/quest_tracker.md fills the model.
+		 *
+		 * No quests shows nothing: a tracker with nothing to track should not take space on a HUD.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* Right edge, under where a minimap usually sits, inside the 5% safe area. */
+		.qt-area {
+			position: absolute;
+			right: 96dp;
+			top: 300dp;
+			width: 19rem;
+		}
+
+		.qt-slot {
+			position: absolute;
+			left: 0;
+			right: 0;
+			top: 0;
+		}
+
+		/* A plate darkest under the counts, so the text reads over a bright scene. */
+		.qt-quest {
+			padding: 0 0.5rem 0 0.8rem;
+			border-radius: 6dp;
+			decorator: horizontal-gradient(#00000000 #00000080);
+			opacity: 1;
+			transform: translateX(0dp);
+			animation: 0.35s cubic-out qt-quest-in;
+		}
+
+		.qt-quest.leaving {
+			opacity: 0;
+			transform: translateX(48dp);
+			animation: 0.4s cubic-in qt-quest-out;
+		}
+
+		@keyframes qt-quest-in {
+			from { opacity: 0; transform: translateX(32dp); }
+			to   { opacity: 1; transform: translateX(0dp); }
+		}
+
+		@keyframes qt-quest-out {
+			from { opacity: 1; transform: translateX(0dp); }
+			to   { opacity: 0; transform: translateX(48dp); }
+		}
+
+		.qt-title {
+			position: relative;
+			height: 1.5rem;
+			line-height: 1.5rem;
+			font-size: 0.8rem;
+			font-weight: 700;
+			color: #ffd27a;
+			font-effect: outline(1.6dp #000000b0);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		.qt-quest.complete .qt-title { color: #8be08a; }
+
+		.qt-obj {
+			position: relative;
+			height: 1.3rem;
+			line-height: 1.3rem;
+			padding-left: 1.3rem;
+			font-size: 0.7rem;
+			color: #e4e4ec;
+			font-effect: outline(1.4dp #000000b0);
+			transform: translateX(0dp);
+			animation: 0.4s cubic-out qt-obj-in;
+		}
+		.qt-obj.done { color: #a4a8b4; }
+
+		@keyframes qt-obj-in {
+			from { transform: translateX(-16dp); }
+			to   { transform: translateX(0dp); }
+		}
+
+		/* A gold wash behind a row that lights when the row arrives or completes, then fades. Its own
+		   element, so the row's text never fades with it. */
+		.qt-glow {
+			position: absolute;
+			left: -6dp;
+			right: -6dp;
+			top: 1dp;
+			bottom: 1dp;
+			border-radius: 4dp;
+			decorator: horizontal-gradient(#ffcf5a00 #ffcf5a66);
+			opacity: 0;
+			animation: 1.5s cubic-out qt-glow;
+		}
+		.qt-title .qt-glow { animation: none; }
+		.complete .qt-title .qt-glow { animation: 1.5s cubic-out qt-glow; }
+
+		/* A child that sets its own opacity does not take its parent's, so a glow still running would
+		   outlive the quest fading round it. */
+		.qt-quest.leaving .qt-obj .qt-glow, .qt-quest.leaving .qt-title .qt-glow { animation: none; }
+
+		@keyframes qt-glow {
+			from { opacity: 1; }
+			to   { opacity: 0; }
+		}
+
+		.qt-text {
+			display: block;
+			margin-right: 3rem;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.qt-count {
+			position: absolute;
+			right: 0;
+			top: 0;
+			width: 3rem;
+			text-align: right;
+			font-weight: 700;
+			transform: scale(1);
+		}
+
+		.qt-box {
+			position: absolute;
+			left: 0.1rem;
+			top: 0.3rem;
+			width: 0.7rem;
+			height: 0.7rem;
+			box-sizing: border-box;
+			border: 1.5dp #e4e4ec;
+			border-radius: 2dp;
+			transform: scale(1);
+		}
+		.qt-obj.done .qt-box { background-color: #8be08a; border-color: #8be08a; }
+
+		.qt-check {
+			display: block;
+			width: 100%;
+			height: 100%;
+			color: #10200f;
+			path-width: 2.2dp;
+			path-cap: round;
+			path-join: round;
+		}
+
+		/* Each change of Pulse swaps two classes whose animations differ by a millisecond, which is what
+		   restarts them. A count pops; a box ticks and the row flashes. */
+		.pulse-a .qt-count { animation: 0.35s back-out qt-pop; }
+		.pulse-b .qt-count { animation: 0.351s back-out qt-pop; }
+		.done.pulse-a .qt-box { animation: 0.4s back-out qt-tick; }
+		.done.pulse-b .qt-box { animation: 0.401s back-out qt-tick; }
+		.done.pulse-a .qt-glow { animation: 1.2s cubic-out qt-glow; }
+		.done.pulse-b .qt-glow { animation: 1.201s cubic-out qt-glow; }
+
+		@keyframes qt-pop {
+			from { transform: scale(1.5); }
+			to   { transform: scale(1); }
+		}
+
+		@keyframes qt-tick {
+			from { transform: scale(0.3); }
+			to   { transform: scale(1); }
+		}
+
+		/* The quests answer the setting themselves, since the theme's `animation: none` loses to these
+		   rules: the glows still fade, and nothing moves or grows. The game snaps Top. */
+		@media (theme: reduced-motion)
+		{
+			.qt-quest, .qt-obj { animation: none; }
+			.qt-quest.leaving { animation: 0.4s linear-in qt-fade-out; }
+			.pulse-a .qt-count, .pulse-b .qt-count { animation: none; }
+			.done.pulse-a .qt-box, .done.pulse-b .qt-box { animation: none; }
+		}
+
+		@keyframes qt-fade-out {
+			from { opacity: 1; }
+			to   { opacity: 0; }
+		}
+	</style>
+</head>
+
+<body data-model="quest_tracker">
+	<div class="qt-area">
+		<div class="qt-slot" data-for="q : Quests" data-style-transform="'translateY(' + q.Top + 'rem)'">
+			<div class="qt-quest" data-if="q.bUsed" data-class-complete="q.bComplete" data-class-leaving="q.bLeaving">
+				<div class="qt-title"><div class="qt-glow" folio-hidden></div><span data-noloc>{{ q.Title }}</span></div>
+				<div class="qt-obj" data-for="o : q.Objectives"
+					data-class-done="o.bDone"
+					data-class-pulse-a="o.Pulse == 1"
+					data-class-pulse-b="o.Pulse == 2">
+					<div class="qt-glow" folio-hidden></div>
+					<div class="qt-box" folio-hidden><path class="qt-check" data-if="o.bDone" viewbox="0 0 12 12" d="M 2.5 6.5 L 5 9 L 9.5 3.5"/></div>
+					<span class="qt-text" data-noloc>{{ o.Text }}</span>
+					<span class="qt-count" data-noloc data-if="o.Count != ''">{{ o.Count }}</span>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

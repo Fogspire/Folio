@@ -1,0 +1,236 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * A round minimap: the map turns with the camera or stays north-up, allies, enemies and
+		 * objectives sit on it as icons, and an objective out of range waits on the rim with an arrow
+		 * pointing at it.
+		 *
+		 * The "minimap" model this expects:
+		 *
+		 *   MapX, MapY    float   where the player is on the map image, in its pixels
+		 *   Zoom          float   dp per map pixel: 1 draws the image at its own size
+		 *   Rotation      float   degrees the map is turned: the camera's yaw to rotate with it, 0 for north-up
+		 *   PlayerAngle   float   degrees clockwise from the top of the window that the player faces
+		 *   Icons         array   one row per thing on the map:
+		 *     Kind        string  "ally", "enemy" or "objective"
+		 *     X, Y        float   dp from the centre of the window, already turned and clamped
+		 *     bShown      bool    in range, or an objective
+		 *     bEdge       bool    an objective clamped to the rim: draws the arrow
+		 *     Angle       float   degrees clockwise from up that the arrow points
+		 *
+		 * The game does the maths: world to map, the turn, and the clamp. docs/tutorials/minimap.md
+		 * fills the model.
+		 *
+		 * The map is an image turned and moved under a round mask. The mask is a render layer, drawn
+		 * again every frame the map moves. The icons sit outside it, so they cost nothing extra.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* 240dp across, in the top-right corner inside the safe area. A zero-size point at its centre
+		   is what everything inside positions from. */
+		.minimap {
+			position: absolute;
+			right: 5%;
+			top: 5%;
+			width: 240dp;
+			height: 240dp;
+		}
+		.centre {
+			position: absolute;
+			left: 120dp;
+			top: 120dp;
+			width: 0;
+			height: 0;
+		}
+
+		.window {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 240dp;
+			height: 240dp;
+			overflow: hidden;
+			mask-image: radial-gradient(circle closest-side at 50% 50%, #ffffff 98%, #ffffff00 100%);
+		}
+
+		/* The image's top-left corner sits on the centre and turns about it, so the transform reads
+		   right to left: move the player's spot to the corner, scale, then turn. */
+		.terrain {
+			position: absolute;
+			left: 120dp;
+			top: 120dp;
+			transform-origin: 0 0;
+		}
+
+		/* Darkens toward the rim, so an icon there reads on any ground. */
+		.shade {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 240dp;
+			height: 240dp;
+			decorator: radial-gradient(circle closest-side at 50% 50%, #00000000 55%, #00000080 100%);
+		}
+
+		.rim {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 240dp;
+			height: 240dp;
+			box-sizing: border-box;
+			border-radius: 50%;
+			border: 3dp #0b0d10;
+		}
+		.rim-inner {
+			position: absolute;
+			left: 3dp;
+			top: 3dp;
+			width: 234dp;
+			height: 234dp;
+			box-sizing: border-box;
+			border-radius: 50%;
+			border: 1dp #e8e8f0a0;
+		}
+
+		/* Rides the rim with north, the letter kept upright. */
+		.north {
+			position: absolute;
+			left: -12dp;
+			top: -12dp;
+			width: 24dp;
+			height: 24dp;
+			border-radius: 50%;
+			background-color: #0b0d10;
+			color: #f2f2f6;
+			font-size: 0.65rem;
+			font-weight: bold;
+			line-height: 24dp;
+			text-align: center;
+		}
+
+		/* Each blip is a zero-size point; its glyph is centred on it. */
+		.blip {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 0;
+			height: 0;
+		}
+		.glyph {
+			position: absolute;
+			display: block;
+			left: -7dp;
+			top: -7dp;
+			width: 14dp;
+			height: 14dp;
+			color: #0b0d10;
+			path-width: 1.5dp;
+			path-join: round;
+		}
+
+		/* Shape as well as colour: a circle for an ally, a diamond for an enemy, a star for an objective. */
+		.ally .glyph      { path-fill: #5aa9ff; }
+		.enemy .glyph     { path-fill: #ff5a4a; }
+		.objective .glyph {
+			left: -10dp;
+			top: -10dp;
+			width: 20dp;
+			height: 20dp;
+			path-fill: #ffd34a;
+		}
+
+		/* Turns with Angle; the arrowhead sits just outside the star. */
+		.pointer {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 0;
+			height: 0;
+		}
+		.arrow {
+			position: absolute;
+			display: block;
+			left: -7dp;
+			top: -25dp;
+			width: 14dp;
+			height: 10dp;
+			color: #0b0d10;
+			path-width: 1.5dp;
+			path-fill: #ffd34a;
+			path-join: round;
+		}
+
+		/* An objective on the rim pulses gently, so it is noticed without flashing. */
+		.objective.edge .glyph { animation: 0.9s sine-in-out infinite alternate minimap-pulse; }
+		@keyframes minimap-pulse {
+			from { transform: scale(1); }
+			to   { transform: scale(1.18); }
+		}
+
+		.player {
+			position: absolute;
+			display: block;
+			left: -9dp;
+			top: -9dp;
+			width: 18dp;
+			height: 18dp;
+			color: #0b0d10;
+			path-fill: #ffffff;
+			path-width: 1.5dp;
+			path-join: round;
+		}
+
+		@media (theme: reduced-motion)
+		{
+			.objective.edge .glyph { animation: none; transform: scale(1.12); }
+		}
+	</style>
+</head>
+
+<body data-model="minimap">
+	<div class="minimap">
+		<div class="window" folio-hidden>
+			<img class="terrain" src="/folio/recipes/art/minimap_terrain.png"
+				data-style-transform="'rotate(' + (0 - Rotation) + 'deg) scale(' + Zoom + ') translate(' + (0 - MapX) + 'dp, ' + (0 - MapY) + 'dp)'"/>
+			<div class="shade"></div>
+		</div>
+		<div class="rim" folio-hidden></div>
+		<div class="rim-inner" folio-hidden></div>
+
+		<div class="centre">
+			<div class="blip" data-for="i : Icons" folio-hidden
+				data-visible="i.bShown"
+				data-class-ally="i.Kind == 'ally'"
+				data-class-enemy="i.Kind == 'enemy'"
+				data-class-objective="i.Kind == 'objective'"
+				data-class-edge="i.bEdge"
+				data-style-transform="'translate(' + i.X + 'dp, ' + i.Y + 'dp)'">
+				<div class="pointer" data-if="i.bEdge" data-style-transform="'rotate(' + i.Angle + 'deg)'">
+					<path class="arrow" viewbox="0 0 14 10" d="M 7 0.8 L 13.2 9.2 L 0.8 9.2 Z"/>
+				</div>
+				<path class="glyph" data-if="i.Kind == 'ally'" viewbox="-8 -8 16 16" d="M -6 0 A 6 6 0 1 1 6 0 A 6 6 0 1 1 -6 0 Z"/>
+				<path class="glyph" data-if="i.Kind == 'enemy'" viewbox="-8 -8 16 16" d="M 0 -7 L 7 0 L 0 7 L -7 0 Z"/>
+				<path class="glyph" data-if="i.Kind == 'objective'" viewbox="-10 -10 20 20" d="M 0 -9 L 2.6 -3.2 L 8.6 -2.8 L 4 1.2 L 5.4 7.4 L 0 4.1 L -5.4 7.4 L -4 1.2 L -8.6 -2.8 L -2.6 -3.2 Z"/>
+			</div>
+
+			<path class="player" folio-hidden viewbox="-9 -9 18 18" d="M 0 -8 L 6.5 7 L 0 3.5 L -6.5 7 Z"
+				data-style-transform="'rotate(' + PlayerAngle + 'deg)'"/>
+
+			<div class="north" data-loc="minimap_north"
+				data-style-transform="'rotate(' + (0 - Rotation) + 'deg) translateY(-120dp) rotate(' + Rotation + 'deg)'">N</div>
+		</div>
+	</div>
+</body>
+</rml>

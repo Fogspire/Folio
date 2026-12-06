@@ -1,0 +1,159 @@
+<rml>
+<head>
+	<title>Buffs and debuffs</title>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<link type="text/rcss" href="/folio/recipes/art/buffs.rcss"/>
+	<style>
+		/*
+		 * Buffs and debuffs for an MMO or action RPG, top right of the screen. Buffs are round and sit
+		 * on the top row; debuffs are square with a heavy red frame, on the row below, so the two differ
+		 * by shape and place as well as colour. Each shows its icon, the time left as a dark sweep and
+		 * as text, and a stack count. One about to run out pulses, and its time turns amber.
+		 *
+		 * The "buffs" model this expects:
+		 *
+		 *   Buffs    array  the helpful effects, in the order to draw them, right to left:
+		 *     Name        string  read aloud
+		 *     Icon        string  a sprite name
+		 *     Stacks      int     above 1 shows the count
+		 *     bTimed      bool    has a duration; false hides the sweep and the time
+		 *     Left        float   the share of the duration left, 1 to 0
+		 *     Remaining   string  the time left as the player reads it: "12s", "3m"
+		 *     bExpiring   bool    about to run out: pulses
+		 *   Debuffs  array  the harmful ones, the same fields
+		 *
+		 * The game decides what counts as about to run out and how the time is written.
+		 * docs/tutorials/buffs.md fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* Inside the 5% safe area of a 1080p screen. */
+		.bf-area {
+			position: absolute;
+			top: 56dp;
+			right: 100dp;
+			width: 600dp;
+		}
+
+		.bf-row {
+			display: flex;
+			flex-direction: row-reverse;
+			flex-wrap: wrap;
+			gap: 6dp;
+			margin-bottom: 8dp;
+		}
+
+		.bf-cell {
+			position: relative;
+			width: 44dp;
+		}
+
+		.bf-frame {
+			position: relative;
+			width: 44dp;
+			height: 44dp;
+			box-sizing: border-box;
+		}
+
+		.bf-buff {
+			border: 2dp #d8d2b8;
+			border-radius: 22dp;
+			decorator: vertical-gradient(#3b6e46 #12261a);
+		}
+
+		.bf-debuff {
+			border: 3dp #e0403a;
+			border-radius: 2dp;
+			decorator: vertical-gradient(#6e2430 #240a10);
+		}
+
+		.bf-icon {
+			position: absolute;
+			left: 7dp;
+			top: 7dp;
+			width: 26dp;
+			height: 26dp;
+			image-color: #ffffff;
+		}
+		.bf-debuff .bf-icon { left: 6dp; top: 6dp; }
+
+		.bf-sweep {
+			position: absolute;
+			left: 0;
+			top: 0;
+			right: 0;
+			bottom: 0;
+		}
+		.bf-buff .bf-sweep   { border-radius: 20dp; }
+		.bf-debuff .bf-sweep { border-radius: 0dp; }
+
+		.bf-stacks {
+			position: absolute;
+			right: -4dp;
+			bottom: -5dp;
+			font-size: 0.7rem;
+			font-weight: 800;
+			color: #ffffff;
+			font-effect: outline(1.4dp #000000);
+		}
+
+		.bf-time {
+			display: block;
+			margin-top: 2dp;
+			text-align: center;
+			font-size: 0.6rem;
+			font-weight: 700;
+			color: #e8e8f0;
+			font-effect: outline(1.2dp #000000);
+		}
+		.bf-cell.expiring .bf-time { color: #ffc24a; }
+
+		/* The pulse is on the icon alone: opacity multiplies down the tree, so fading the frame would fade
+		   the sweep and the count over it unevenly. */
+		.bf-cell.expiring .bf-icon { animation: 0.5s sine-in-out infinite alternate bf-pulse; }
+		@keyframes bf-pulse { from { opacity: 1; } to { opacity: 0.3; } }
+
+		/* No pulse under reduced motion; the frame turns amber instead. */
+		@media (theme: reduced-motion)
+		{
+			.bf-cell.expiring .bf-icon  { animation: none; }
+			.bf-cell.expiring .bf-frame { border-color: #ffc24a; }
+		}
+	</style>
+</head>
+
+<body data-model="buffs">
+	<div class="bf-area">
+		<div class="bf-row">
+			<div class="bf-cell" data-for="b : Buffs" data-class-expiring="b.bExpiring" data-attr-folio-label="b.Name">
+				<div class="bf-frame bf-buff">
+					<img class="bf-icon" data-attr-sprite="b.Icon"/>
+					<div class="bf-sweep" data-if="b.bTimed"
+						data-style-decorator="'conic-gradient(from 0deg at 50% 50%, #00000000 0deg, #00000000 ' + (b.Left * 360) + 'deg, #00000090 ' + (b.Left * 360) + 'deg, #00000090 360deg)'"></div>
+					<span class="bf-stacks" data-noloc data-if="b.Stacks &gt; 1">{{ b.Stacks }}</span>
+				</div>
+				<span class="bf-time" data-noloc data-if="b.bTimed">{{ b.Remaining }}</span>
+			</div>
+		</div>
+		<div class="bf-row">
+			<div class="bf-cell" data-for="d : Debuffs" data-class-expiring="d.bExpiring" data-attr-folio-label="d.Name">
+				<div class="bf-frame bf-debuff">
+					<img class="bf-icon" data-attr-sprite="d.Icon"/>
+					<div class="bf-sweep" data-if="d.bTimed"
+						data-style-decorator="'conic-gradient(from 0deg at 50% 50%, #00000000 0deg, #00000000 ' + (d.Left * 360) + 'deg, #00000090 ' + (d.Left * 360) + 'deg, #00000090 360deg)'"></div>
+					<span class="bf-stacks" data-noloc data-if="d.Stacks &gt; 1">{{ d.Stacks }}</span>
+				</div>
+				<span class="bf-time" data-noloc data-if="d.bTimed">{{ d.Remaining }}</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

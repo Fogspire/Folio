@@ -380,6 +380,38 @@ kbd
 .rail a:hover { background: var(--paper-2); }
 .rail a[aria-current="page"] { background: var(--ink); color: var(--paper); font-weight: 650; }
 
+/* A genre inside a group: one line until opened. */
+.rail-sub summary
+{
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 5px 10px;
+	border-radius: 6px;
+	font-size: 14.5px;
+	line-height: 1.4;
+	font-weight: 600;
+	cursor: pointer;
+	list-style: none;
+}
+.rail-sub summary::-webkit-details-marker { display: none; }
+.rail-sub summary::before
+{
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	margin-right: 10px;
+	border-right: 1.5px solid currentColor;
+	border-bottom: 1.5px solid currentColor;
+	transform: rotate(-45deg);
+	transition: transform .2s cubic-bezier(.16, 1, .3, 1);
+}
+.rail-sub[open] > summary::before { transform: rotate(45deg); }
+.rail-sub summary span { margin-left: auto; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.rail-sub summary:hover { background: var(--paper-2); }
+.rail-sub ul { margin: 2px 0 6px 16px !important; padding-left: 4px !important; border-left: 1px solid var(--rule); }
+
 .page { min-width: 0; padding: 44px clamp(20px, 4vw, 64px) 80px; }
 
 .toc
@@ -1162,6 +1194,26 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 .game-panel img { display: block; border-radius: 8px; margin: 1.2em 0 0; max-height: 520px; width: auto; }
 .game-panel .screen { margin: 1.2em 0 0; }
 .game-panel a { color: #9fbcff; }
+.game-panel ul
+{
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 6px 28px;
+	margin: 1.4em 0 0;
+	padding: 1.1em 0 0;
+	border-top: 1px solid #26262d;
+	list-style: none;
+	font-size: 15px;
+	line-height: 1.45;
+}
+.game-panel li { margin: 0; }
+.game-panel li a { text-underline-offset: 3px; }
+.game-panel img { max-width: 100%; }
+.gs-intro { max-width: 1180px; margin: clamp(12px, 1.6vw, 20px) auto 0; padding: 0 clamp(16px, 3vw, 44px); }
+.gs-intro p { margin: 0; max-width: 62ch; font-size: 18px; line-height: 1.55; color: var(--on-black-2); }
+.gs-intro a { color: var(--on-black); text-underline-offset: 3px; }
+.gs-intro a:hover { color: var(--yellow); }
+
 @media (prefers-reduced-motion: no-preference)
 {
 	.game-panel:not([hidden]) { animation: tune .32s cubic-bezier(.16, 1, .3, 1); }
@@ -1263,3 +1315,45 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 	.game-panel { min-height: 0; }
 	.gs-screen { min-height: 0; }
 }
+
+/* Gallery: each tutorial as the screen it builds. */
+.gallery-page .shell { grid-template-columns: 272px minmax(0, 1fr); }
+.prose.wide { max-width: 1120px; }
+.gallery-group + .gallery-group { margin-top: 3em; }
+.prose .gallery
+{
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 28px 22px;
+	margin: 1em 0 0;
+	padding: 0;
+	list-style: none;
+}
+.gallery li { margin: 0; }
+.gallery a { display: flex; flex-direction: column; gap: 4px; color: var(--ink); text-decoration: none; }
+.gallery-shot
+{
+	display: grid;
+	place-items: center;
+	aspect-ratio: 16 / 10;
+	margin-bottom: 8px;
+	padding: 10px;
+	background: var(--code-bg);
+	border-radius: 12px;
+	box-shadow: inset 0 0 0 1px #2c2c34, 0 1px 0 #0000000d;
+	overflow: hidden;
+	transition: box-shadow .2s cubic-bezier(.16, 1, .3, 1);
+}
+.gallery-shot img, .gallery-shot video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.gallery-blank { font-size: 13px; font-weight: 650; font-stretch: 115%; color: var(--on-black-2); text-align: center; }
+.gallery strong { font-size: 16px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.gallery-desc { font-size: 14px; line-height: 1.45; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gallery a:hover strong { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.gallery a:hover .gallery-shot { box-shadow: inset 0 0 0 2px var(--yellow), 0 6px 18px #00000024; }
+.gallery a:focus-visible { outline: none; }
+.gallery a:focus-visible .gallery-shot { box-shadow: inset 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: no-preference)
+{
+	.gallery a:hover .gallery-shot img, .gallery a:hover .gallery-shot video { transform: scale(1.03); }
+}
+@media (max-width: 960px) { .gallery-page .shell { display: block; } }

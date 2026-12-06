@@ -138,7 +138,7 @@ void AProfileDoll::BeginPlay()
 	Capture->TextureTarget = Target;
 
 	Widget = NewObject<UFolioWidget>(this);
-	Widget->DocumentPath = TEXT("UI/screens/profile.rml");
+	Widget->DocumentPath = FString(TEXT("UI/screens/profile.rml"));
 	Widget->RegisterTexture(TEXT("profile/doll"), Target);
 
 	// ... hand Widget->TakeWidget() to the viewport or the game's widget tree

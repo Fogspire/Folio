@@ -1,0 +1,294 @@
+<rml>
+<head>
+	<title>Inventory</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<link type="text/rcss" href="/folio/recipes/art/item_tooltip.rcss"/>
+	<style>
+		/*
+		 * An inventory grid with an item card for the focused slot, for an action RPG or MMO. The card
+		 * names the item in its rarity's colour and word, and lists its stats against the item that is
+		 * equipped: better is green with an up arrow and a plus, worse is red with a down arrow and a
+		 * minus. The card sits beside the focused slot, on the side and at the height the game picks so
+		 * it stays on screen.
+		 *
+		 * The "item_tooltip" model this expects:
+		 *
+		 *   Items          array    one row per slot:
+		 *     Name         string   read aloud
+		 *     Icon         string   a sprite name
+		 *     Rarity       string   "common", "uncommon", "rare", "epic" or "legendary"
+		 *     Tier         int      0 to 4, drawn as pips so rarity reads without colour
+		 *     Count        int      above 1 shows a stack count
+		 *     bEmpty       bool
+		 *   Focused        int      the slot the card belongs to
+		 *   bCardLeft      bool     the card opens to the slot's left rather than its right
+		 *   bCardUp        bool     the card's bottom lines up with the slot's rather than its top
+		 *   CardName       string
+		 *   CardRarity     string   as Rarity, for the name's colour
+		 *   CardRarityName string   the rarity as the player reads it: "Epic"
+		 *   CardKind       string   "Two-handed sword"
+		 *   CardLevel      string   "Item level 42"
+		 *   CardStats      array    one row per stat:
+		 *     Name         string   "Strength"
+		 *     Value        string   "24"
+		 *     Delta        string   "+6", "-3", or empty when equal
+		 *     Dir          int      1 better, -1 worse, 0 equal
+		 *   CardCompare    string   "Compared with Rusted Broadsword", or empty
+		 *   bCardEquipped  bool     the focused item is the one equipped: no deltas, a tag instead
+		 *   FocusSlot(i)   command  a slot was focused or hovered
+		 *   UseSlot(i)     command  a slot was clicked or confirmed
+		 *
+		 * The game owns the rules: what each stat is compared against, what counts as better, and which
+		 * side keeps the card on screen. Slots have the ids it-slot-0, it-slot-1 and so on, and the card
+		 * is it-card, so the game can measure both with GetElementRect. docs/tutorials/item_tooltip.md
+		 * fills the model.
+		 */
+		body { height: 100%; nav: auto; }
+
+		.it-screen {
+			position: absolute;
+			left: 0;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			display: flex;
+			flex-direction: row;
+			justify-content: flex-end;
+			align-items: center;
+			padding-right: 120dp;
+		}
+
+		.it-bag {
+			padding: 16dp 18dp 20dp 18dp;
+			border-radius: 10dp;
+			background-color: #15151ce8;
+			border: 1dp #ffffff1c;
+		}
+
+		.it-heading {
+			margin-bottom: 12dp;
+			font-size: 0.8rem;
+			font-weight: 700;
+			letter-spacing: 1dp;
+			color: #a8a8b8;
+		}
+
+		/* Six slots of 64dp and five gaps of 6dp. */
+		.it-grid {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 6dp;
+			width: 414dp;
+		}
+
+		.it-slot {
+			position: relative;
+			flex: 0 0 auto;
+			width: 64dp;
+			height: 64dp;
+			box-sizing: border-box;
+			border: 2dp #3a3a46;
+			border-radius: 6dp;
+			background-color: #1e1e27;
+			tab-index: auto;
+			nav: auto;
+			transform: scale(1);
+			transition: transform 0.1s cubic-out, border-color 0.1s cubic-out;
+		}
+
+		.it-slot.uncommon  { border-color: #3e8a3a; decorator: vertical-gradient(#1e1e27 #1f3a1e); }
+		.it-slot.rare      { border-color: #2f6cc0; decorator: vertical-gradient(#1e1e27 #182c4a); }
+		.it-slot.epic      { border-color: #7d45b8; decorator: vertical-gradient(#1e1e27 #301a48); }
+		.it-slot.legendary { border-color: #c8701e; decorator: vertical-gradient(#1e1e27 #4a2a0e); }
+
+		/* Focus is a white frame and a step forward, so it differs from every rarity's frame in more
+		   than colour. Hover gets the same, since hovering a slot opens its card. */
+		.it-slot:hover, .it-slot:focus-visible {
+			border-color: #ffffff;
+			transform: scale(1.08);
+			z-index: 1;
+		}
+		.it-slot:active, .it-slot:focus-visible:active { transform: scale(0.96); }
+
+		.it-icon {
+			position: absolute;
+			left: 10dp;
+			top: 10dp;
+			width: 40dp;
+			height: 40dp;
+			image-color: #eeeef4;
+		}
+
+		.it-count {
+			position: absolute;
+			right: 4dp;
+			bottom: 1dp;
+			font-size: 0.65rem;
+			font-weight: 800;
+			color: #ffffff;
+			font-effect: outline(1.3dp #000000);
+		}
+
+		.it-pips { position: absolute; left: 5dp; bottom: 5dp; display: flex; flex-direction: row; gap: 2dp; }
+		.it-pip  { width: 5dp; height: 5dp; transform: rotate(45deg); background-color: #e8e8f0; }
+
+		/* The card hangs off the focused slot, by default to its right with their tops level. */
+		.it-card {
+			position: absolute;
+			left: 74dp;
+			top: -2dp;
+			z-index: 10;
+			pointer-events: none;
+			width: 15rem;
+			box-sizing: border-box;
+			padding: 14dp 16dp 14dp 16dp;
+			border-radius: 8dp;
+			border: 2dp #3a3a46;
+			background-color: #101016;
+			transform: translateX(0dp);
+			animation: 0.12s cubic-out it-card-in;
+		}
+		.it-card.left { left: auto; right: 74dp; animation: 0.12s cubic-out it-card-in-left; }
+		.it-card.up   { top: auto; bottom: -2dp; }
+
+		.it-card.uncommon  { border-color: #3e8a3a; }
+		.it-card.rare      { border-color: #2f6cc0; }
+		.it-card.epic      { border-color: #7d45b8; }
+		.it-card.legendary { border-color: #c8701e; }
+
+		@keyframes it-card-in      { from { transform: translateX(-8dp); } to { transform: translateX(0dp); } }
+		@keyframes it-card-in-left { from { transform: translateX(8dp); } to { transform: translateX(0dp); } }
+
+		.it-name { font-size: 1rem; font-weight: 700; line-height: 1.25; color: #e0e0e6; }
+		.it-name.uncommon  { color: #6edc68; }
+		.it-name.rare      { color: #5eaaff; }
+		.it-name.epic      { color: #c58cff; }
+		.it-name.legendary { color: #ffa24a; }
+
+		.it-kind  { margin-top: 2dp; font-size: 0.7rem; color: #b8b8c6; }
+		.it-level { font-size: 0.65rem; color: #9a9aaa; }
+
+		.it-tag {
+			display: inline-block;
+			margin-top: 6dp;
+			padding: 1dp 6dp;
+			border-radius: 3dp;
+			font-size: 0.6rem;
+			font-weight: 700;
+			color: #101016;
+			background-color: #d8d8e0;
+		}
+
+		.it-rule { height: 1dp; margin: 10dp 0dp; background-color: #ffffff1c; }
+
+		.it-stat {
+			position: relative;
+			height: 1.4em;
+			font-size: 0.75rem;
+			color: #e8e8f0;
+		}
+
+		.it-stat-name  { position: absolute; left: 0; top: 0; }
+		.it-stat-value { position: absolute; right: 4.2em; top: 0; font-weight: 700; }
+
+		/* Up or down, plus or minus, and green or red: three cues, so the delta survives with colour off. */
+		.it-delta {
+			position: absolute;
+			right: 0;
+			top: 0;
+			width: 4em;
+			text-align: right;
+			font-weight: 700;
+		}
+		.it-delta.up   { color: #7ddc6a; }
+		.it-delta.down { color: #ff7a6e; }
+		.it-delta.same { color: #9a9aaa; }
+
+		.it-arrow {
+			display: inline-block;
+			width: 0.7em;
+			height: 0.7em;
+			margin-right: 3dp;
+			path-width: 0dp;
+		}
+		.it-delta.up .it-arrow   { path-fill: #7ddc6a; }
+		.it-delta.down .it-arrow { path-fill: #ff7a6e; }
+
+		.it-compare { margin-top: 10dp; font-size: 0.6rem; color: #9a9aaa; }
+
+		@media (theme: reduced-motion)
+		{
+			.it-card, .it-card.left { animation: none; }
+			.it-slot { transition: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.it-kind, .it-level, .it-compare, .it-delta.same { color: #c8c8d4; }
+			.it-heading { color: #d0d0d8; }
+		}
+	</style>
+</head>
+
+<body data-model="item_tooltip">
+	<div class="it-screen">
+		<div class="it-bag">
+			<div class="it-heading" data-loc="inventory_title">INVENTORY</div>
+			<div class="it-grid">
+				<div class="it-slot" data-for="i : Items" autofocus
+					data-attr-id="'it-slot-' + it_index"
+					data-attr-folio-label="i.bEmpty ? 'Empty' : i.Name"
+					data-class-uncommon="i.Rarity == 'uncommon'"
+					data-class-rare="i.Rarity == 'rare'"
+					data-class-epic="i.Rarity == 'epic'"
+					data-class-legendary="i.Rarity == 'legendary'"
+					data-event-focus="FocusSlot(it_index)"
+					data-event-mouseover="FocusSlot(it_index)"
+					data-event-click="UseSlot(it_index)">
+					<img class="it-icon" data-if="!i.bEmpty" data-attr-sprite="i.Icon"/>
+					<div class="it-pips" data-if="i.Tier &gt; 0" folio-hidden>
+						<div class="it-pip"></div>
+						<div class="it-pip" data-if="i.Tier &gt; 1"></div>
+						<div class="it-pip" data-if="i.Tier &gt; 2"></div>
+						<div class="it-pip" data-if="i.Tier &gt; 3"></div>
+					</div>
+					<span class="it-count" data-noloc data-if="i.Count &gt; 1">{{ i.Count }}</span>
+
+					<div class="it-card" id="it-card" data-if="it_index == Focused &amp;&amp; !i.bEmpty"
+						data-class-left="bCardLeft"
+						data-class-up="bCardUp"
+						data-class-uncommon="CardRarity == 'uncommon'"
+						data-class-rare="CardRarity == 'rare'"
+						data-class-epic="CardRarity == 'epic'"
+						data-class-legendary="CardRarity == 'legendary'">
+						<div class="it-name" data-noloc
+							data-class-uncommon="CardRarity == 'uncommon'"
+							data-class-rare="CardRarity == 'rare'"
+							data-class-epic="CardRarity == 'epic'"
+							data-class-legendary="CardRarity == 'legendary'">{{ CardName }}</div>
+						<div class="it-kind" data-noloc>{{ CardRarityName }} {{ CardKind }}</div>
+						<div class="it-level" data-noloc>{{ CardLevel }}</div>
+						<span class="it-tag" data-loc="inventory_equipped" data-if="bCardEquipped">EQUIPPED</span>
+						<div class="it-rule"></div>
+						<div class="it-stat" data-for="s : CardStats">
+							<span class="it-stat-name" data-noloc>{{ s.Name }}</span>
+							<span class="it-stat-value" data-noloc>{{ s.Value }}</span>
+							<span class="it-delta" data-if="!bCardEquipped"
+								data-class-up="s.Dir == 1"
+								data-class-down="s.Dir == -1"
+								data-class-same="s.Dir == 0">
+								<path class="it-arrow" data-if="s.Dir == 1" viewbox="0 0 12 12" d="M 1 10 L 6 2 L 11 10 Z"/>
+								<path class="it-arrow" data-if="s.Dir == -1" viewbox="0 0 12 12" d="M 1 2 L 11 2 L 6 10 Z"/>
+								<span data-noloc data-if="s.Dir != 0">{{ s.Delta }}</span>
+								<span data-noloc data-if="s.Dir == 0">=</span>
+							</span>
+						</div>
+						<div class="it-compare" data-noloc data-if="CardCompare != '' &amp;&amp; !bCardEquipped">{{ CardCompare }}</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

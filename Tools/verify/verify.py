@@ -326,6 +326,22 @@ def main() -> int:
             else:
                 harness.fail(f"a click on #{target} should land on #{expected}")
 
+    # --- High contrast -------------------------------------------------------------------------
+
+    # Every library component under the high-contrast theme, held to the 7:1 that theme is for.
+    print("High contrast")
+    components_doc = tests_dir / "components.rml"
+    if not components_doc.is_file():
+        harness.fail("missing components.rml")
+    else:
+        result = harness.run([str(components_doc), "--root", str(repo), "--no-assets-wanted", "--size", "1920x1080",
+                              "--theme", "high-contrast", "--a11y-contrast", "7"])
+        findings = [line for line in result.stderr.splitlines() if "W-A11Y-CONTRAST" in line]
+        if findings:
+            harness.fail(f"{len(findings)} component text(s) under 7:1 in high contrast: {findings[0]}")
+        else:
+            harness.ok("every component's text is 7:1 or better")
+
     # --- Navigation into a scroll container ---------------------------------------------------
 
     # From outside, a direction press enters a scroll container on its nearest visible item, rather than skipping it.

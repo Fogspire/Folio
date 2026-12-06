@@ -940,7 +940,7 @@ web:focus-visible         { box-shadow: #f0c67459 0dp 0dp 12dp; }
 	.focusable:focus-visible  { border-color: #ffffff; box-shadow: #ffffffa0 0dp 0dp 14dp; }
 	.focusable:hover          { background-color: #303040; }
 
-	.is-disabled, :disabled   { color: #9090a0; opacity: 1.0; }
+	.is-disabled, :disabled   { color: #a8a8b8; opacity: 1.0; }
 
 	.btn                      { background-color: #1c1c28; color: #ffffff; }
 	.btn-primary              { background-color: #ffd98a; color: #000000; }
@@ -950,6 +950,15 @@ web:focus-visible         { box-shadow: #f0c67459 0dp 0dp 12dp; }
 	.divider                  { background-color: #7a7a8a; }
 
 	.panel                    { border-color: #7a7a8a; }
+
+	/*
+	 * Every resting label the default theme dims to #8a8a99, which is under 7:1 even on black. Selected, checked
+	 * and focused states keep their own rules: each is more specific than these, so state still reads by more than
+	 * brightness (the accent, a fill or an underline).
+	 */
+	.tab, .segment-text, .radio-label, .menu-item        { color: #d0d0d8; }
+	.menu-title, .menu-item-hint, .list-header, .tab-shoulder { color: #d0d0d8; }
+	.panel-subtitle, .setting-hint, .list-cell-muted, .modal-body { color: #d0d0d8; }
 }
 
 /* --- prompt ---------------------------------------------------------------------- */

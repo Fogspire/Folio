@@ -71,7 +71,7 @@ A shader decorator has no clock of its own; it moves only through a stylesheet a
 
 ## High contrast
 
-`rcss/themes/default.rcss` carries a `high-contrast` block. The focus ring gains width as well as contrast, since a 2dp ring is often invisible to the players who need this, and disabled controls stop relying on opacity alone.
+`rcss/themes/default.rcss` has a `high-contrast` block that holds every library component's text to 7:1, including resting tabs, segment and radio labels, and disabled text. The focus ring gains width as well as contrast, since a 2dp ring is often invisible to the players who need this, and disabled controls stop relying on opacity alone. `scripts/verify.sh` checks the components at 7:1 in `Tools/uipreview/tests/components.rml`.
 
 A screen that writes its own colours has to answer the setting itself, because a theme cannot reach a rule inside a document's own `<style>`:
 

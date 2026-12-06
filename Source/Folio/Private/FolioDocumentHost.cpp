@@ -122,6 +122,22 @@ const TArray<FFolioDocumentHost*>& FFolioDocumentHost::GetLiveHosts()
 	return LiveHosts;
 }
 
+FFolioDocumentHost* FFolioDocumentHost::FindHost(const Rml::Context* InContext)
+{
+	if (!InContext)
+	{
+		return nullptr;
+	}
+	for (FFolioDocumentHost* Host : LiveHosts)
+	{
+		if (Host->Context == InContext)
+		{
+			return Host;
+		}
+	}
+	return nullptr;
+}
+
 void FFolioDocumentHost::ApplyTextScale(const float DpRatio)
 {
 	if (!Document)

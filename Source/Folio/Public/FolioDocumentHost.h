@@ -2,6 +2,7 @@
 
 #include "FolioCore/FolioBehaviours.h"
 #include "FolioInputState.h"
+#include "FolioRawInput.h"
 
 #include "CoreMinimal.h"
 
@@ -105,6 +106,9 @@ public:
 	 */
 	static const TArray<FFolioDocumentHost*>& GetLiveHosts();
 
+	/** The host whose context this is, or null. How an element reaches the document it sits in. */
+	static FFolioDocumentHost* FindHost(const Rml::Context* InContext);
+
 	/** True while a text field has focus, so letters are text rather than directions. */
 	bool IsTakingText() const;
 
@@ -152,6 +156,9 @@ public:
 
 	FFolioInputModel& GetInputModel() { return InputModel; }
 
+	/** Hands input to elements that take it raw, such as `<web>`. Every host's input path consults it. */
+	Folio::FRawInputRouter& GetRawInput() { return RawInput; }
+
 private:
 	/** Mounts UI/mock/<model>.json for each model the document declares, so bindings resolve. */
 	void MountDataModel(const FString& RelativePath);
@@ -166,6 +173,8 @@ private:
 	FIntPoint Size = FIntPoint(1920, 1080);
 
 	FFolioInputModel InputModel;
+
+	Folio::FRawInputRouter RawInput;
 
 	/** Dragging, dropping and closing, which every document gets whatever hosts it. */
 	FFolioBehaviours Behaviours;

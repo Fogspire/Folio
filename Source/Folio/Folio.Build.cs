@@ -59,6 +59,10 @@ public class Folio : ModuleRules
 			"FolioCore",
 		});
 
+		// For <web>. Headers only, and the module is loaded by name at runtime: linking it would put Chromium
+		// in every game that uses Folio, so a game ships it only when it depends on WebBrowser itself.
+		PrivateIncludePathModuleNames.Add("WebBrowser");
+
 		// FPostProcessingInputs is what PrePostProcessPass_RenderThread receives, and the in-scene draw
 		// mode cannot be implemented without reading it. It lives in the renderer's Internal folder, which
 		// UBT does not put on a dependent module's include path, so the path is added by hand.

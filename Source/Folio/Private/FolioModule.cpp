@@ -5,6 +5,7 @@
 
 #include "FolioCore/FolioDecorators.h"
 #include "FolioCore/FolioFlipbook.h"
+#include "FolioWebElement.h"
 #include "FolioCore/FolioLineGraph.h"
 #include "FolioCore/FolioPath.h"
 #include "FolioCore/FolioScale.h"
@@ -117,6 +118,7 @@ void FFolioModule::StartupModule()
 	Folio::RegisterFolioPath();
 	Folio::RegisterFolioScale();
 	Folio::RegisterFolioFlipbook();
+	FFolioWebElement::Register();
 	Folio::Text::RegisterFolioText();
 
 	// Folio owns no sound assets, so a revealed character is reported and nothing is played. The
@@ -174,6 +176,8 @@ void FFolioModule::ShutdownModule()
 
 	FFolioInputPreprocessor::Unregister();
 
+	FFolioWebElement::CloseAll();
+
 	// Anything holding a context drops it while RmlUi is still alive to be told about it.
 	PreShutdownDelegate.Broadcast();
 	PreShutdownDelegate.Clear();
@@ -201,6 +205,7 @@ void FFolioModule::ShutdownModule()
 	Folio::ReleaseFolioPath();
 	Folio::ReleaseFolioScale();
 	Folio::ReleaseFolioFlipbook();
+	FFolioWebElement::ReleaseInstancer();
 	Folio::ReleaseFolioFilters();
 
 	// The font engine's atlases release their pages into the render interface, so it goes first.

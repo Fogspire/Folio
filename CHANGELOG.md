@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* `<web>` shows a live web page in a document, on screen or on a world surface. Players can use it with a mouse, keyboard or gamepad, and right-clicking shows a menu. A page's `alert`, `confirm` and `prompt` appear as Folio dialogs. Your game needs to depend on the `WebBrowser` module. See [docs/web.md](docs/web.md)
+
 ## 1.20.0
 * A loading screen can keep animating while a map loads. `SFolioMirror` gives a document to Unreal's movie player, which draws it on a thread of its own while the game thread is blocked. This does not work in Play In Editor, where the movie player is off. See [docs/tutorials/loading_screen.md](docs/tutorials/loading_screen.md)
 * Markup can read the members of a bound struct property by name, such as `{{ Slider.Value }}`

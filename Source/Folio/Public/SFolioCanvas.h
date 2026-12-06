@@ -192,6 +192,7 @@ public:
 	virtual FReply OnKeyChar(const FGeometry& MyGeometry, const FCharacterEvent& CharacterEvent) override;
 	virtual FReply OnAnalogValueChanged(const FGeometry& MyGeometry, const FAnalogInputEvent& AnalogEvent) override;
 	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& FocusEvent) override;
+	virtual FCursorReply OnCursorQuery(const FGeometry& MyGeometry, const FPointerEvent& CursorEvent) const override;
 	virtual void OnFocusLost(const FFocusEvent& FocusEvent) override;
 
 	/**
@@ -520,5 +521,11 @@ private:
 	 * this a document is never idle and the invalidation never engages.
 	 */
 	TOptional<FIntPoint> LastMousePosition;
+
+	/** Set while a double click is delivered as a press, so a raw element can tell the two apart. */
+	bool bDoubleClicking = false;
+
+	/** Keys whose press a raw element took, so their release goes to it too. */
+	TSet<FKey> RawKeys;
 	int32 LastMouseModifiers = 0;
 };

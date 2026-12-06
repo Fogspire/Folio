@@ -1,0 +1,91 @@
+/*
+ * A live web page.
+ *
+ *   <web src="https://example.com" style="width: 960dp; height: 600dp;"/>
+ *
+ * Needs the FolioWeb module and a game that depends on WebBrowser; see docs/web.md. The menu,
+ * dialogs and pad cursor below are children the element makes itself.
+ *
+ * Give it a size: a page has no natural one.
+ */
+web
+{
+	display: block;
+	position: relative;
+	box-sizing: border-box;
+	overflow: hidden;
+	width: 100%;
+	height: 480dp;
+	tab-index: auto;
+	nav: auto;
+}
+
+/* --- Right-click menu ------------------------------------------------------------ */
+
+.web-menu
+{
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-width: 200dp;
+	padding: 4dp;
+	z-index: 100;
+	border-width: 1dp;
+	animation: 0.1s cubic-out fade-in;
+}
+
+.web-menu-item
+{
+	box-sizing: border-box;
+	padding: 6dp 12dp;
+	white-space: nowrap;
+	nav: vertical;
+}
+
+.web-menu-item.is-disabled
+{
+	tab-index: none;
+	focus: none;
+}
+
+.web-menu-separator
+{
+	height: 1dp;
+	margin: 4dp 8dp;
+}
+
+/* --- Dialogs ----------------------------------------------------------------------- */
+
+/* The modal classes do the rest; this only keeps a long message inside the page. */
+.web-dialog .modal-body p
+{
+	overflow: hidden;
+	max-height: 240dp;
+}
+
+.web-prompt-input
+{
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	margin-top: 12dp;
+	padding: 8dp 10dp;
+	border-width: 1dp;
+}
+
+/* --- Pad cursor ------------------------------------------------------------------- */
+
+.web-cursor
+{
+	position: absolute;
+	width: 18dp;
+	height: 18dp;
+	margin-left: -9dp;
+	margin-top: -9dp;
+	border-width: 2dp;
+	border-radius: 9dp;
+	pointer-events: none;
+	focus: none;
+	z-index: 50;
+}

@@ -98,4 +98,7 @@ private:
 	 * runs off with the key already let go and no way to stop it.
 	 */
 	TSet<FKey> Claimed;
+
+	/** Keys whose press a raw element took, so their release goes to it too. */
+	TSet<FKey> RawKeys;
 };

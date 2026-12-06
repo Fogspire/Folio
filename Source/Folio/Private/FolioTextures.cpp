@@ -14,9 +14,15 @@ namespace Folio
 
 	namespace
 	{
-		TMap<FName, TStrongObjectPtr<UTexture>>& Registry()
+		struct FRegistered
 		{
-			static TMap<FName, TStrongObjectPtr<UTexture>> Textures;
+			TStrongObjectPtr<UTexture> Texture;
+			bool bPremultiplied = false;
+		};
+
+		TMap<FName, FRegistered>& Registry()
+		{
+			static TMap<FName, FRegistered> Textures;
 			return Textures;
 		}
 
@@ -43,6 +49,11 @@ namespace Folio
 
 	void RegisterTexture(const FName Name, UTexture* Texture)
 	{
+		RegisterTexture(Name, Texture, /*bPremultiplied*/ false);
+	}
+
+	void RegisterTexture(const FName Name, UTexture* Texture, const bool bPremultiplied)
+	{
 		if (Name.IsNone())
 		{
 			return;
@@ -54,18 +65,18 @@ namespace Folio
 			return;
 		}
 
-		if (const TStrongObjectPtr<UTexture>* Existing = Registry().Find(Name))
+		if (const FRegistered* Existing = Registry().Find(Name))
 		{
-			if (Existing->Get() && Existing->Get() != Texture)
+			if (Existing->Texture.Get() && Existing->Texture.Get() != Texture)
 			{
 				UE_LOG(LogFolio, Warning,
 					TEXT("texture '%s' was registered as '%s' and is now '%s'. Names are global, so ")
 					TEXT("every document asking for it gets the new one. Prefix by screen to keep them apart."),
-					*Name.ToString(), *Existing->Get()->GetName(), *Texture->GetName());
+					*Name.ToString(), *Existing->Texture->GetName(), *Texture->GetName());
 			}
 		}
 
-		Registry().Add(Name, TStrongObjectPtr<UTexture>(Texture));
+		Registry().Add(Name, FRegistered{ TStrongObjectPtr<UTexture>(Texture), bPremultiplied });
 		Invalidate(Name);
 	}
 
@@ -79,8 +90,14 @@ namespace Folio
 
 	UTexture* FindTexture(const FName Name)
 	{
-		const TStrongObjectPtr<UTexture>* Found = Registry().Find(Name);
-		return Found ? Found->Get() : nullptr;
+		const FRegistered* Found = Registry().Find(Name);
+		return Found ? Found->Texture.Get() : nullptr;
+	}
+
+	bool IsTexturePremultiplied(const FName Name)
+	{
+		const FRegistered* Found = Registry().Find(Name);
+		return Found && Found->bPremultiplied;
 	}
 
 	FName ParseTextureName(const FString& Source)

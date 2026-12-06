@@ -29,8 +29,15 @@ namespace Folio
 	 * goes away. These are for a caller that owns the lifetime itself.
 	 */
 	FOLIO_API void RegisterTexture(FName Name, UTexture* Texture);
+
+	/**
+	 * As above, for a texture whose colour is already multiplied by its alpha, such as a web page
+	 * Chromium rendered. An imported texture is straight and drawing it as premultiplied darkens its edges.
+	 */
+	FOLIO_API void RegisterTexture(FName Name, UTexture* Texture, bool bPremultiplied);
 	FOLIO_API void UnregisterTexture(FName Name);
 	FOLIO_API UTexture* FindTexture(FName Name);
+	FOLIO_API bool IsTexturePremultiplied(FName Name);
 
 	/** The name in `folio://<name>`, or None when the source is not one. */
 	FOLIO_API FName ParseTextureName(const FString& Source);

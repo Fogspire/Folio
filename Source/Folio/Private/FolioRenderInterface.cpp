@@ -1124,7 +1124,7 @@ Rml::TextureHandle FFolioRenderInterface::LoadTexture(Rml::Vector2i& OutDimensio
 		// An engine texture as the game imported it. Nothing here premultiplied it, and an icon drawn
 		// as though it were adds the colour its transparent pixels happen to hold over whatever is
 		// behind the element, which reads as a wash the size of the element box.
-		return RegisterTexture(Texture, Size, /*bStraightAlpha*/ true);
+		return RegisterTexture(Texture, Size, /*bStraightAlpha*/ !Folio::IsTexturePremultiplied(Named));
 	}
 
 	Rml::FileInterface* Files = Rml::GetFileInterface();

@@ -969,9 +969,13 @@ namespace Folio
 			FFolioFontFace& Face = *Segment.Face;
 			const FShapedRun& Run = Impl->Shaper->Get(Face, Segment.Text, TextShapingContext);
 
+			unsigned int PreviousCharIndex = ~0u;
+
 			for (const FShapedGlyph& Glyph : Run)
 			{
 				const unsigned int CharIndex = Glyph.CharIndex + Segment.CharOffset;
+				const bool bClusterTail = CharIndex == PreviousCharIndex;
+				PreviousCharIndex = CharIndex;
 
 				const FGlyphBox* Box = Face.GetOrAppendGlyph(Glyph.GlyphIndex);
 				if (Box == nullptr)
@@ -1000,6 +1004,26 @@ namespace Folio
 							Rml::byte(float(Colour.blue) * Clamped),
 							Rml::byte(float(Colour.alpha) * Clamped));
 						bDraw = GlyphColour.alpha > 0;
+					}
+
+					if (bDraw)
+					{
+						if (const char32_t Substitute = Painter->SubstituteGlyph(CharIndex))
+						{
+							// One substitute per cluster: the marks and ligature parts after the first
+							// glyph would otherwise each draw a random character of their own.
+							const unsigned int SubstituteIndex = bClusterTail ? 0 : Face.GetGlyphIndex(Substitute);
+							const FGlyphBox* SubstituteBox = SubstituteIndex != 0 ? Face.GetOrAppendGlyph(SubstituteIndex) : nullptr;
+							if (SubstituteBox != nullptr)
+							{
+								GlyphOffset.x += (Glyph.AdvanceEm - SubstituteBox->AdvanceEm) * Scale * 0.5f;
+								Box = SubstituteBox;
+							}
+							else
+							{
+								bDraw = false;
+							}
+						}
 					}
 				}
 

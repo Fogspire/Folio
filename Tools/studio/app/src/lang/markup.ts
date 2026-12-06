@@ -110,7 +110,13 @@ export const ELEMENTS: Record<string, ElementInfo> = {
 	tab: { doc: 'One tab. Gets `:selected` while active.' },
 	panels: { doc: 'The panels of a `<tabset>`.' },
 	panel: { doc: 'One panel. Gets `:selected` while its tab is active.' },
-	text: { doc: 'Prose in Folio\'s markup rather than RML: `<style>x</>`, `{tag:}`, `{delay:}`. No `{{ }}` and no elements inside. Types out under `reveal: typewriter`.' },
+	text: {
+		doc: 'Prose in Folio\'s markup rather than RML: `<style>x</>`, `{tag:}`, `{delay:}`. No `{{ }}` and no elements inside: bind `data-attr-folio-markup` instead. Types out under `reveal: typewriter`.',
+		attributes: [
+			attr('folio-markup', 'The line, replacing the contents. Bind it with `data-attr-folio-markup`; the contents are then only a preview.'),
+			attr('folio-reveal-key', 'Names the line. A row in a `data-for` given a line it already showed carries on rather than typing it again.'),
+		],
+	},
 	div: { doc: 'A generic element.' },
 	span: { doc: 'A generic element, inline by default.' },
 	p: { doc: 'A generic element.' },

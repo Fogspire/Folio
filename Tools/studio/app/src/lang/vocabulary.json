@@ -1080,6 +1080,30 @@
 				"length"
 			]
 		},
+		"reveal-scramble": {
+			"default": "0",
+			"inherited": true,
+			"keywords": [],
+			"parsers": [
+				"number"
+			]
+		},
+		"reveal-scramble-chars": {
+			"default": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&@*+=?",
+			"inherited": true,
+			"keywords": [],
+			"parsers": [
+				"string"
+			]
+		},
+		"reveal-scramble-rate": {
+			"default": "20",
+			"inherited": true,
+			"keywords": [],
+			"parsers": [
+				"number"
+			]
+		},
 		"reveal-sound": {
 			"default": "none",
 			"inherited": true,

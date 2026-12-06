@@ -1,0 +1,16 @@
+<rml>
+<head>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<meta name="folio-size" content="640x360"/>
+	<style>
+		body { background-color: #000000; font-family: Inter; padding: 40dp; }
+		.row { display: block; margin-top: 6dp; padding: 4dp 10dp; background-color: #10101ae8; color: #e8e8f0; font-size: 18dp; }
+		.row text { reveal: typewriter; reveal-rate: 30; reveal-fade: 0.05; reveal-scramble: 3; reveal-scramble-rate: 20; }
+		.mono text { font-family: Inter; reveal-scramble-chars: "01"; }
+	</style>
+</head>
+<body data-model="gamelog">
+	<div class="row" data-for="line : Lines"><text data-noloc data-attr-folio-markup="line.Text" data-attr-folio-reveal-key="line.Id">Placeholder</text></div>
+	<div class="row mono"><text data-noloc>Static <b>line</b> decoding.</text></div>
+</body>
+</rml>

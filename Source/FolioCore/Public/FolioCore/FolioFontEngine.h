@@ -41,6 +41,11 @@ namespace Folio
 		///
 		/// Returning false drops the glyph entirely, which is cheaper than drawing it clear.
 		virtual bool PaintGlyph(unsigned int CharIndex, float& OutAlpha, Rml::Vector2f& OutOffset) const = 0;
+
+		/// A character to draw in this one's place, centred on its advance, or 0 for the real one.
+		/// Layout is untouched: the pen still moves by the real glyph's advance. A substitute the
+		/// face has no glyph for draws nothing.
+		virtual char32_t SubstituteGlyph(unsigned int /*CharIndex*/) const { return 0; }
 	};
 
 	/// Replaces RmlUi's FreeType font engine with one that renders from multi-channel distance

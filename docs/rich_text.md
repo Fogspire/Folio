@@ -74,8 +74,25 @@ All of it is RCSS and inherited, so a game sets how its dialogue reads once:
 | `reveal-punctuation` | number | Extra seconds after `.` `!` `?`, half that after `,` `;` `:`. |
 | `reveal-sound` | string | Named and reported, never played. See below. |
 | `reveal-start` | `auto` \| `manual` | `manual` waits for the game to call `Play()`. |
+| `reveal-scramble` | number | How many random characters each one shows before the real one. `0`, the default, is off. |
+| `reveal-scramble-rate` | number | Random characters per second while scrambling. Default 20. |
+| `reveal-scramble-chars` | string | The characters the scramble draws from. Default: letters, digits and a few symbols. |
 
 `reveal-punctuation` is the one to tune: an even stream of characters reads flat, and a beat after a full stop is most of what makes it sound like someone talking. `{delay:}` and `{pause:}` are for moments the writer wants specifically.
+
+### Scramble
+
+![Lines decoding: the settled text on the left, random characters at the end still turning into it](images/reveal_scramble.png)
+
+`reveal-scramble` makes each character cycle through a few random ones before it settles, like a line being decoded:
+
+```css
+.log text { reveal: typewriter; reveal-rate: 30; reveal-scramble: 3; reveal-scramble-rate: 20; }
+```
+
+Each random character is drawn centred on the space the real one takes, and the layout doesn't change. With a proportional font, a wide `W` in place of an `i` overlaps its neighbours for a moment. A monospace font avoids that. Set `reveal-rate` to something like 1000 to decode the whole line at once.
+
+`reveal-scramble-chars: "01"` gives a binary look. Spaces never scramble. A character the line's font has no glyph for draws nothing while it is up, so use characters the font has.
 
 ### The element carries its own state
 
@@ -99,6 +116,20 @@ That replaces the `<text>`'s markup and starts it revealing. The string is game 
 `OnTextRevealed` reports the id of a line that has finished, whether it ran to the end or was skipped. `SkipElementReveal`, `IsElementRevealing` and `GetElementRevealDuration` are for the input and the auto-advance.
 
 Author the document with a line in it anyway, marked `data-noloc`: the game overwrites it, and the screen can be previewed.
+
+### Binding it to a data model
+
+`{{ }}` does not work inside a `<text>`, but its `folio-markup` attribute can be bound. A log of game events, one line per row:
+
+```html
+<div class="entry" data-for="line : Lines">
+	<text data-noloc data-attr-folio-markup="line.Text" data-attr-folio-reveal-key="line.Id">Placeholder</text>
+</div>
+```
+
+The bound markup replaces the contents, which are only shown in a preview with no data. Each time the markup changes the line types out again.
+
+**Give each line a `folio-reveal-key` in a list.** `data-for` reuses rows by position, so when the oldest entry is removed, every remaining line moves into the row above it. Without a key, each of those rows sees new markup and types its line again. With one, a row given a line that has already finished shows it whole, and a line still typing carries on from where it was, so only new entries type out. `OnTextRevealed` fires once per key. A key is any string that is unique to the entry, such as an id the game assigns when the event happens.
 
 ### Skipping
 
@@ -179,7 +210,7 @@ Terms are gathered into their own namespace, `Folio.Terms`, keyed by tag. A name
 ## Limits
 
 - **One `data-loc` covers the whole line**, so a `<text>` cannot contain an `<img>`, a binding or any other element. It is prose.
-- **`{{ }}` data expressions do not work inside it.** The braces belong to the markup. A line that has to name the player is a job for a term or for `SetMarkup` from game code.
+- **`{{ }}` data expressions do not work inside it.** The braces belong to the markup. Bind the whole line with `data-attr-folio-markup` instead (see [Binding it to a data model](#binding-it-to-a-data-model)), or use a term or `SetMarkup` from game code.
 - **`text-transform` and the reveal disagree.** The reveal walks the laid-out characters against the ones it parsed; a transform that changes their length makes it fall back to revealing in order, which is usually but not always right.
 - **Right-to-left text reveals left to right.** Bidi is a [known gap](known_gaps.md) in the text engine generally.
 

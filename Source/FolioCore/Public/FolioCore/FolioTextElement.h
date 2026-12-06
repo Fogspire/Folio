@@ -9,6 +9,7 @@
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/ElementText.h>
 #include <RmlUi/Core/Factory.h>
@@ -20,6 +21,7 @@
 #include <RmlUi/Core/PropertyDefinition.h>
 #include <RmlUi/Core/PropertyIdSet.h>
 #include <RmlUi/Core/RenderManager.h>
+#include <RmlUi/Core/StringUtilities.h>
 #include <RmlUi/Core/StyleSheetSpecification.h>
 #include <RmlUi/Core/SystemInterface.h>
 #include <RmlUi/Core/Types.h>
@@ -28,8 +30,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /**
@@ -111,6 +116,9 @@ namespace Folio::Text
 			Rml::PropertyId Punctuation{};
 			Rml::PropertyId Sound{};
 			Rml::PropertyId Start{};
+			Rml::PropertyId Scramble{};
+			Rml::PropertyId ScrambleRate{};
+			Rml::PropertyId ScrambleChars{};
 			bool bRegistered = false;
 		};
 
@@ -139,13 +147,61 @@ namespace Folio::Text
 			return T * T * (3.0f - 2.0f * T);
 		}
 
-		/// Fades and lifts each glyph according to when its character is due.
+		/// How long each character spends as random ones before it settles, and what they are drawn from.
+		struct FScramble
+		{
+			float Duration = 0.0f;
+			float Step = 0.0f;
+			/// Differs per line, so lines that start together do not scramble in step.
+			std::uint32_t Seed = 0;
+			const std::vector<char32_t>* Pool = nullptr;
+		};
+
+		inline bool IsSpace(char32_t Codepoint)
+		{
+			return Codepoint <= 0x20 || Codepoint == 0xA0 || Codepoint == 0x3000;
+		}
+
+		/// Fades and lifts each glyph according to when its character is due, and draws random
+		/// characters in its place while it is still scrambling.
 		class FRevealPainter final : public IGlyphPainter
 		{
 		public:
-			FRevealPainter(const std::vector<float>& InTimes, float InNow, float InFade, float InRise)
-				: Times(InTimes), Now(InNow), Fade(InFade), Rise(InRise)
+			FRevealPainter(const std::vector<float>& InTimes, const std::vector<char32_t>& InCodepoints,
+				float InNow, float InFade, float InRise, const FScramble& InScramble)
+				: Times(InTimes), Codepoints(InCodepoints), Now(InNow), Fade(InFade), Rise(InRise), Scramble(InScramble)
 			{
+			}
+
+			char32_t SubstituteGlyph(unsigned int CharIndex) const override
+			{
+				if (Scramble.Duration <= 0.0f || Scramble.Pool == nullptr || Scramble.Pool->empty()
+					|| CharIndex >= Times.size() || CharIndex >= Codepoints.size())
+				{
+					return 0;
+				}
+
+				const float Since = Now - Times[CharIndex];
+				const char32_t Real = Codepoints[CharIndex];
+				if (Since < 0.0f || Since >= Scramble.Duration || IsSpace(Real))
+				{
+					return 0;
+				}
+
+				// Seeded by the character's own due time and the step, so a substitute holds for a
+				// whole step rather than changing every frame, and neighbours do not change in step.
+				std::uint32_t Bits = 0;
+				const float Due = Times[CharIndex];
+				std::memcpy(&Bits, &Due, sizeof(Bits));
+				std::uint32_t Hash = Bits ^ Scramble.Seed ^ (CharIndex * 0x9E3779B9u)
+					^ (std::uint32_t(Since / std::max(Scramble.Step, 0.001f)) * 0x85EBCA6Bu);
+				Hash ^= Hash >> 16;
+				Hash *= 0x7FEB352Du;
+				Hash ^= Hash >> 15;
+
+				const std::vector<char32_t>& Pool = *Scramble.Pool;
+				const char32_t Picked = Pool[Hash % Pool.size()];
+				return Picked == Real && Pool.size() > 1 ? Pool[(Hash + 1) % Pool.size()] : Picked;
 			}
 
 			bool PaintGlyph(unsigned int CharIndex, float& OutAlpha, Rml::Vector2f& OutOffset) const override
@@ -173,10 +229,42 @@ namespace Folio::Text
 
 		private:
 			const std::vector<float>& Times;
+			const std::vector<char32_t>& Codepoints;
 			float Now;
 			float Fade;
 			float Rise;
+			FScramble Scramble;
 		};
+
+		/// When each keyed line started revealing, per document, so a row that a data-for hands a
+		/// line it already showed carries on from where that line was rather than typing it again.
+		struct FKeyedReveal
+		{
+			Rml::ObserverPtr<Rml::Element> Document;
+			double Start = 0.0;
+			bool bDone = false;
+		};
+
+		inline std::unordered_map<Rml::String, FKeyedReveal>& KeyedReveals()
+		{
+			static std::unordered_map<Rml::String, FKeyedReveal> Instance;
+			return Instance;
+		}
+
+		/// Drops records whose document has gone, then the oldest, so the table never outgrows a log.
+		inline void PruneKeyedReveals(double Now)
+		{
+			std::unordered_map<Rml::String, FKeyedReveal>& Reveals = KeyedReveals();
+			if (Reveals.size() < 1024)
+			{
+				return;
+			}
+
+			for (auto It = Reveals.begin(); It != Reveals.end();)
+			{
+				It = (!It->second.Document || Now - It->second.Start > 600.0) ? Reveals.erase(It) : std::next(It);
+			}
+		}
 	}
 
 	/// One laid-out line of one run, with the schedule for the characters on it.
@@ -193,6 +281,8 @@ namespace Folio::Text
 		float LetterSpacing = 0.0f;
 		/// When each character of this line is due, in seconds from the start of the reveal.
 		std::vector<float> Times;
+		/// The character each of those times belongs to, for the scramble.
+		std::vector<char32_t> Codepoints;
 	};
 
 	class FElementRichText final : public Rml::Element
@@ -244,6 +334,25 @@ namespace Folio::Text
 			LastSounded = -1;
 			bPlaying = true;
 			bComplete = false;
+
+			if (FKeyedRevealLookup Keyed = FindKeyedReveal(); Keyed.Record != nullptr)
+			{
+				if (Keyed.bExisted)
+				{
+					if (Keyed.Record->bDone)
+					{
+						FinishQuietly();
+						return;
+					}
+
+					StartTime = Keyed.Record->Start;
+				}
+				else
+				{
+					Keyed.Record->Start = StartTime;
+				}
+			}
+
 			HideRuns(true);
 			SetRevealClasses();
 			RequestUpdate();
@@ -351,6 +460,7 @@ namespace Folio::Text
 
 			const float Fade = GetFade();
 			const float Rise = GetRise();
+			const Detail::FScramble Scramble = GetScramble();
 
 			for (const FTextSegment& Segment : Segments)
 			{
@@ -362,7 +472,9 @@ namespace Folio::Text
 				const Rml::TextShapingContext Shaping{
 					Segment.Language, Segment.Direction, Segment.Kerning, Segment.LetterSpacing};
 
-				const Detail::FRevealPainter Painter(Segment.Times, Elapsed, Fade, Rise);
+				Detail::FScramble LineScramble = Scramble;
+				LineScramble.Seed = std::uint32_t(Segment.Position.x * 7919.0f) ^ std::uint32_t(Segment.Position.y * 104729.0f);
+				const Detail::FRevealPainter Painter(Segment.Times, Segment.Codepoints, Elapsed, Fade, Rise, LineScramble);
 
 				Rml::TexturedMeshList Meshes;
 				Engine->GenerateStringPainted(*Manager, Segment.Face, Segment.Effects, Segment.Text,
@@ -401,11 +513,36 @@ namespace Folio::Text
 			bStyled = true;
 
 			const Detail::FProperties& Ids = Detail::Properties();
-			if (Changed.Contains(Ids.Rate) || Changed.Contains(Ids.Fade)
-				|| Changed.Contains(Ids.Punctuation) || Changed.Contains(Ids.Reveal))
+			if (Changed.Contains(Ids.ScrambleChars))
+			{
+				ReadScramblePool();
+			}
+
+			if (Changed.Contains(Ids.Rate) || Changed.Contains(Ids.Fade) || Changed.Contains(Ids.Punctuation)
+				|| Changed.Contains(Ids.Reveal) || Changed.Contains(Ids.Scramble) || Changed.Contains(Ids.ScrambleRate))
 			{
 				RebuildSchedule();
 				bSegmentsDirty = true;
+			}
+		}
+
+		void OnAttributeChange(const Rml::ElementAttributes& Changed) override
+		{
+			Rml::Element::OnAttributeChange(Changed);
+
+			if (const auto Found = Changed.find("folio-markup"); Found != Changed.end())
+			{
+				SetMarkup(Found->second.Get<Rml::String>());
+			}
+
+			if (const auto Found = Changed.find("folio-reveal-key"); Found != Changed.end())
+			{
+				const Rml::String Key = Found->second.Get<Rml::String>();
+				if (Key != RevealKey)
+				{
+					RevealKey = Key;
+					bRunsDirty = true;
+				}
 			}
 		}
 
@@ -463,6 +600,77 @@ namespace Folio::Text
 		{
 			const Rml::Property* Value = GetProperty(Detail::Properties().Rise);
 			return Value != nullptr ? ResolveLength(Value->GetNumericValue()) : 0.0f;
+		}
+
+		/// Zero duration where `reveal-scramble` is off. Divided by the player's speed with the rest of the schedule.
+		Detail::FScramble GetScramble()
+		{
+			if (!bScramblePoolRead)
+			{
+				ReadScramblePool();
+			}
+
+			Detail::FScramble Scramble;
+			const float Count = std::max(GetNumber(Detail::Properties().Scramble, 0.0f), 0.0f);
+			const float Rate = std::max(GetNumber(Detail::Properties().ScrambleRate, 20.0f), 0.001f);
+			const float Speed = std::max(RevealSettings().Speed, 0.01f);
+			Scramble.Step = 1.0f / (Rate * Speed);
+			Scramble.Duration = Count * Scramble.Step;
+			Scramble.Pool = &ScramblePool;
+			return Scramble;
+		}
+
+		void ReadScramblePool()
+		{
+			bScramblePoolRead = true;
+			ScramblePool.clear();
+			const Rml::Property* Value = GetProperty(Detail::Properties().ScrambleChars);
+			const Rml::String Chars = Value != nullptr ? Value->Get<Rml::String>() : Rml::String();
+			for (auto It = Rml::StringIteratorU8(Chars); It; ++It)
+			{
+				if (!Detail::IsSpace(char32_t(*It)))
+				{
+					ScramblePool.push_back(char32_t(*It));
+				}
+			}
+		}
+
+		struct FKeyedRevealLookup
+		{
+			Detail::FKeyedReveal* Record = nullptr;
+			bool bExisted = false;
+		};
+
+		/// The record for this element's `folio-reveal-key`, made on first sight. Null without a key.
+		FKeyedRevealLookup FindKeyedReveal()
+		{
+			Rml::ElementDocument* Document = GetOwnerDocument();
+			if (RevealKey.empty() || Document == nullptr)
+			{
+				return {};
+			}
+
+			Detail::PruneKeyedReveals(Now());
+
+			const Rml::String Key = Rml::CreateString("%p|", static_cast<void*>(Document)) + RevealKey;
+			std::unordered_map<Rml::String, Detail::FKeyedReveal>& Reveals = Detail::KeyedReveals();
+			auto Found = Reveals.find(Key);
+
+			// A record from a document that has since been destroyed and replaced at the same address.
+			if (Found != Reveals.end() && !Found->second.Document)
+			{
+				Reveals.erase(Found);
+				Found = Reveals.end();
+			}
+
+			if (Found != Reveals.end())
+			{
+				return {&Found->second, true};
+			}
+
+			Detail::FKeyedReveal& Made = Reveals[Key];
+			Made.Document = Document->GetObserverPtr();
+			return {&Made, false};
 		}
 
 		Rml::String GetSoundName()
@@ -594,7 +802,7 @@ namespace Folio::Text
 				CharTimes[std::size_t(Index)] = Accumulated;
 			}
 
-			TotalTime = Parsed.CharCount > 0 ? Accumulated + GetFade() : 0.0f;
+			TotalTime = Parsed.CharCount > 0 ? Accumulated + std::max(GetFade(), GetScramble().Duration) : 0.0f;
 		}
 
 		void HideRuns(bool bHide)
@@ -618,12 +826,27 @@ namespace Folio::Text
 			bHidden = bHide;
 		}
 
+		/// A keyed line this element is showing again after another row already finished it. Not a
+		/// new completion, so nothing hears about it.
+		void FinishQuietly()
+		{
+			bPlaying = false;
+			bComplete = true;
+			HideRuns(false);
+			SetRevealClasses();
+		}
+
 		void Finish()
 		{
 			bPlaying = false;
 			bComplete = true;
 			HideRuns(false);
 			SetRevealClasses();
+
+			if (FKeyedRevealLookup Keyed = FindKeyedReveal(); Keyed.Record != nullptr)
+			{
+				Keyed.Record->bDone = true;
+			}
 
 			// The event first, so a document that reacts to it has already done so by the time game
 			// code hears about the same line.
@@ -765,6 +988,8 @@ namespace Folio::Text
 					}
 
 					const int Absolute = RunFirstChar + SourceChar;
+					Segment.Codepoints.push_back(char32_t(*Rml::StringIteratorU8(Line.text.data() + Byte,
+						Line.text.data() + Byte, Line.text.data() + Byte + Length)));
 					Segment.Times.push_back(Absolute >= 0 && Absolute < int(CharTimes.size())
 						? CharTimes[std::size_t(Absolute)]
 						: 0.0f);
@@ -802,6 +1027,11 @@ namespace Folio::Text
 
 		Rml::String Markup;
 		TextMarkup::FParsed Parsed;
+
+		/// From `folio-reveal-key`. Empty for a line that types afresh whenever its markup changes.
+		Rml::String RevealKey;
+		std::vector<char32_t> ScramblePool;
+		bool bScramblePoolRead = false;
 
 		/// Absolute time, in seconds from the start of the reveal, at which each character begins
 		/// to appear.
@@ -845,7 +1075,9 @@ namespace Folio::Text
 
 			bool ElementData(Rml::XMLParser* Parser, const Rml::String& Data, Rml::XMLDataType) override
 			{
-				if (auto* Element = static_cast<FElementRichText*>(Parser->GetParseFrame()->element))
+				// A bound or written `folio-markup` is the line; the contents are only a preview placeholder.
+				auto* Element = static_cast<FElementRichText*>(Parser->GetParseFrame()->element);
+				if (Element != nullptr && !Element->HasAttribute("folio-markup"))
 				{
 					Element->SetMarkup(Data);
 				}
@@ -919,6 +1151,16 @@ namespace Folio::Text
 			.GetId();
 		Ids.Start = Rml::StyleSheetSpecification::RegisterProperty("reveal-start", "auto", true, false)
 			.AddParser("keyword", "auto, manual")
+			.GetId();
+		Ids.Scramble = Rml::StyleSheetSpecification::RegisterProperty("reveal-scramble", "0", true, false)
+			.AddParser("number")
+			.GetId();
+		Ids.ScrambleRate = Rml::StyleSheetSpecification::RegisterProperty("reveal-scramble-rate", "20", true, false)
+			.AddParser("number")
+			.GetId();
+		Ids.ScrambleChars = Rml::StyleSheetSpecification::RegisterProperty("reveal-scramble-chars",
+			"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&@*+=?", true, false)
+			.AddParser("string")
 			.GetId();
 
 		auto Instancer = std::make_unique<Rml::ElementInstancerGeneric<FElementRichText>>();

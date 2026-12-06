@@ -1,0 +1,110 @@
+// The State Machine panel: the graph, editing that writes the .fsm, and poking the machine running on the canvas.
+const { store, session, commands, engine, host, log, wait, capture } = studio;
+const fail = (message) => { throw new Error(message); };
+const expect = (condition, message) => { if (!condition) fail(message); log('ok   ' + message); };
+const click = (element) => element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+await wait(2000);
+const root = store.get().project.root;
+const machinePath = root + '/UI/machines/door.fsm';
+const documentPath = root + '/UI/screens/door.rml';
+
+await host.writeFile(machinePath, `/* A door. */
+
+input open: trigger;
+input close: trigger;
+input locked: bool false;
+
+state closed {
+	on open -> opening if !locked;
+	when locked -> jammed;
+}
+
+state jammed {
+	class: jammed;
+	when !locked -> closed;
+}
+
+state opening {
+	class: moving;
+	on end -> open;
+}
+
+state open {
+	on close -> closed;
+}
+`);
+await host.writeFile(documentPath, `<rml>
+<head>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		body { width: 100%; height: 100%; background-color: #16161c; padding: 40dp; }
+		.door { width: 200dp; height: 300dp; background-color: #6b8afd; transition: transform 0.2s cubic-out; }
+		.door[folio-state=opening], .door[folio-state=open] { transform: translateX(300dp); }
+		.door.jammed { background-color: #d9534f; }
+	</style>
+</head>
+<body>
+	<div id="door" class="door" folio-machine="../machines/door.fsm"></div>
+	<div class="lamp" folio-machine="">
+		<machine name="lamp">
+			state off { after 1s -> on; }
+			state on { after 1s -> off; }
+		</machine>
+	</div>
+</body>
+</rml>
+`);
+await wait(1000);
+
+await session.openDocument(documentPath);
+commands.runCommand('panel:machine');
+await wait(1000);
+
+let running = engine.machines();
+expect(running.length === 2 && running[0].key === 'door' && running[0].state === 'closed', 'both machines run on the canvas, the door closed');
+expect(document.querySelectorAll('.machine-node').length === 4, 'the graph draws the door\'s four states');
+expect(document.querySelector('.machine-node.current')?.textContent.includes('closed'), 'and marks the state it is in');
+
+const fire = [...document.querySelectorAll('.machine-preview .button')].find((button) => button.textContent === 'Fire');
+click(fire);
+await wait(600);
+running = engine.machines();
+expect(running[0].state === 'open', 'Fire in Preview opens the door, through opening once its transition ends (' + running[0].state + ')');
+expect(document.querySelector('.machine-node.current')?.textContent.includes('open'), 'and the graph follows it');
+await capture(studio.shots + '/studio-machine.png');
+
+// Editing writes the text, and nothing else in it moves.
+const before = (await session.getModel(machinePath)).getValue();
+const addState = [...document.querySelectorAll('.machine-panel .toolbar .button')].find((button) => button.textContent === 'Add State');
+click(addState);
+await wait(300);
+const after = (await session.getModel(machinePath)).getValue();
+expect(after === before.replace(/\n$/, '') + '\n\nstate state {}\n'.replace('{}', '{ }'), 'Add State appends one block to the file');
+expect(store.get().dirty[machinePath], 'as an unsaved edit, like every other edit in Studio');
+
+await session.save(machinePath);
+await wait(300);
+const saved = new TextDecoder().decode(await host.readFile(machinePath));
+expect(saved === after, 'and Save writes it to disk');
+
+// A change made outside Studio arrives in the graph.
+await host.writeFile(machinePath, saved.replace('state state { }', 'state stuck { }'));
+await wait(1500);
+expect([...document.querySelectorAll('.machine-node')].some((node) => node.textContent.includes('stuck')), 'an edit on disk reloads in the graph');
+
+// The canvas machine reloads with it, keeping its state.
+running = engine.machines();
+expect(running[0].state === 'open', 'and the running machine keeps the state it was in');
+
+// Select a state to edit it in the side panel.
+const node = [...document.querySelectorAll('.machine-node')].find((each) => each.textContent.includes('closed'));
+node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: node.getBoundingClientRect().x + 20, clientY: node.getBoundingClientRect().y + 20 }));
+window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+await wait(300);
+expect(document.querySelectorAll('.machine-transition').length === 2, 'selecting a state lists its transitions');
+await capture(studio.shots + '/studio-machine-state.png');
+
+// The inline machine is a source too.
+const picker = document.querySelector('.machine-panel .toolbar select');
+expect([...picker.options].some((option) => option.textContent.includes('lamp')), 'a <machine> in the document is listed beside the files');

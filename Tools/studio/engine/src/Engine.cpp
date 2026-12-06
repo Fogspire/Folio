@@ -744,6 +744,56 @@ public:
 		return ok;
 	}
 
+	/**
+	 * Every state machine in the document: its key, source, current state, the classes it has put on,
+	 * its inputs with their values, and the structural id of the element it runs on.
+	 */
+	std::string Machines() const
+	{
+		json out = json::array();
+		if (!app || !app->GetDocument())
+			return out.dump();
+
+		for (const Folio::Machine::FReport& report : app->GetMachines().Describe())
+		{
+			json inputs = json::array();
+			for (const auto& [input, value] : report.Inputs)
+			{
+				json entry = {{"name", input->Name}, {"type", Folio::Machine::InputTypeName(input->Type)}};
+				if (input->Type == Folio::Machine::EInputType::Enum)
+				{
+					entry["options"] = input->Options;
+					entry["value"] = value.Text;
+				}
+				else if (input->Type == Folio::Machine::EInputType::Bool)
+					entry["value"] = value.Number != 0.0;
+				else if (input->Type == Folio::Machine::EInputType::Number)
+					entry["value"] = value.Number;
+				inputs.push_back(std::move(entry));
+			}
+			out.push_back({
+				{"key", report.Key},
+				{"source", report.Source},
+				{"state", report.State},
+				{"classes", report.Classes},
+				{"inputs", std::move(inputs)},
+				{"element", report.Element ? StructuralId(report.Element, app->GetDocument()) : std::string(kNoId)},
+			});
+		}
+		return out.dump();
+	}
+
+	/** Sets an input from its text form, as an attribute would. The next frame steps the machine. */
+	bool SetMachineInput(const std::string& key, const std::string& input, const std::string& value)
+	{
+		return app && app->GetMachines().SetInput(key, input, value);
+	}
+
+	bool FireMachineTrigger(const std::string& key, const std::string& trigger)
+	{
+		return app && app->GetMachines().Fire(key, trigger);
+	}
+
 	/** Clears to nothing rather than black, so whatever is behind the canvas shows through. */
 	void SetTransparent(bool value)
 	{
@@ -792,5 +842,8 @@ EMSCRIPTEN_BINDINGS(folio_engine)
 		.function("screenshot", &Engine::Screenshot)
 		.function("step", &Engine::Step)
 		.function("bake", &Engine::Bake)
-		.function("setTransparent", &Engine::SetTransparent);
+		.function("setTransparent", &Engine::SetTransparent)
+		.function("machines", &Engine::Machines)
+		.function("setMachineInput", &Engine::SetMachineInput)
+		.function("fireMachineTrigger", &Engine::FireMachineTrigger);
 }

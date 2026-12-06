@@ -6,7 +6,7 @@ You have been asked to build UI for a project that has this plugin. Read this pa
 
 **RmlUi is not a browser and RCSS is not CSS.** Valid-looking CSS parses cleanly and then does nothing, with no warning:
 
-`grid-template-areas` · `background-image` · `text-shadow` · `outline` · `clamp()` / `min()` / `max()` · `::before` / `::after` / `content` · `aspect-ratio` · `position: sticky` · `object-fit` · `border-style` · `:has()`
+`background-image` · `text-shadow` · `outline` · `clamp()` / `min()` / `max()` · `::before` / `::after` / `content` · `aspect-ratio` · `position: sticky` · `object-fit` · `border-style` · `:has()`
 
 `display: grid`, `calc()` and `var()` with `--custom-properties` do work, with limits listed in [docs/layout.md](docs/layout.md).
 

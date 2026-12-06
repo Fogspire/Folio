@@ -600,7 +600,12 @@
 			"inherited": false,
 			"keywords": [
 				"row",
-				"column"
+				"column",
+				"row dense",
+				"column dense",
+				"dense",
+				"dense row",
+				"dense column"
 			],
 			"parsers": []
 		},
@@ -622,6 +627,14 @@
 		},
 		"grid-row": {
 			"default": "auto",
+			"inherited": false,
+			"keywords": [],
+			"parsers": [
+				"string"
+			]
+		},
+		"grid-template-areas": {
+			"default": "none",
 			"inherited": false,
 			"keywords": [],
 			"parsers": [
@@ -1406,6 +1419,10 @@
 		"gap": [
 			"row-gap",
 			"column-gap"
+		],
+		"grid-area": [
+			"grid-row",
+			"grid-column"
 		],
 		"inset": [
 			"top",

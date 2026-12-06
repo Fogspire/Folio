@@ -31,8 +31,6 @@ export const vocabulary = data as Vocabulary;
 export const BANNED: Record<string, string> = {
 	'grid': 'Use `grid-template-columns` and `grid-template-rows`.',
 	'grid-template': 'Use `grid-template-columns` and `grid-template-rows`.',
-	'grid-template-areas': 'There are no named areas: place items with `grid-column` and `grid-row`.',
-	'grid-area': 'Use `grid-column` and `grid-row`.',
 	'grid-column-start': 'Use `grid-column: <start> / <end>`.',
 	'grid-column-end': 'Use `grid-column: <start> / <end>`.',
 	'grid-row-start': 'Use `grid-row: <start> / <end>`.',

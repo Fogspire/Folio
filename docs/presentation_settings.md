@@ -10,7 +10,7 @@ UFolioAccessibilityLibrary::SetReducedMotion(true);
 UFolioAccessibilityLibrary::SetHighContrast(true);
 ```
 
-These change how a screen looks and nothing about what it means. All are global, reach documents opened afterwards, and are off by default and never inferred from the operating system. [Screen effects](#screen-effects) and [text speed](#text-speed) are set the same way.
+These change how a screen looks and nothing about what it means. All are global, reach documents opened afterwards, and are off by default and never inferred from the operating system. Setting one to the value it already has does nothing. A settings screen can apply all its options whenever one changes. [Screen effects](#screen-effects) and [text speed](#text-speed) are set the same way.
 
 `folio.Accessibility.TextScale`, `.ReducedMotion` and `.HighContrast` do the same from the console.
 

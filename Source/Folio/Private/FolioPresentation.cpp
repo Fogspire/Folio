@@ -111,6 +111,11 @@ bool Folio::Presentation::IsReducedMotionOn()
 
 void Folio::Presentation::SetScreenEffects(const bool bEnabled)
 {
+	if (AreScreenEffectsOn() == bEnabled)
+	{
+		return;
+	}
+
 	// The theme is the negative, because a document that never heard of the setting has to keep
 	// drawing what it always drew.
 	FFolioDocumentHost::SetTheme(NoScreenEffectsTheme, !bEnabled);
@@ -124,6 +129,11 @@ bool Folio::Presentation::AreScreenEffectsOn()
 
 void Folio::Presentation::SetHighContrast(const bool bEnabled)
 {
+	if (IsHighContrastOn() == bEnabled)
+	{
+		return;
+	}
+
 	FFolioDocumentHost::SetTheme(HighContrastTheme, bEnabled);
 	++PresentationState().Revision;
 }

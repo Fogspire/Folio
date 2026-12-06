@@ -145,6 +145,29 @@ To grow or shrink something, animate `transform: scaleX()` on an element with a 
 
 `transition: all 0.12s` is legal but transitions every animatable property including layout ones. Name the properties.
 
+### State machines
+
+A state machine names an element's states and what moves it between them. It animates nothing itself: entering a state sets `folio-state="<state>"` and the state's `class:` on the element, and the stylesheet animates that with `transition` and `@keyframes`. See [docs/state_machines.md](docs/state_machines.md).
+
+| Attribute | Does |
+|---|---|
+| `folio-machine="machines/door.fsm"` | Runs the machine in that file on this element, joined to the document's path like a `<link href>` |
+| `folio-machine="door"` | Runs `<machine name="door">` from this document. An empty value runs the `<machine>` inside the element |
+| `folio-input-<name>="value"` | Sets an input. Bind it with `data-attr-folio-input-<name>="expression"` |
+| `folio-fire="open"` | Fires a trigger on click, on the nearest machine up the tree, or `folio-fire="#door open"` |
+| `folio-fire-mouseover`, `-mouseout`, `-focus`, `-blur` | Fires a trigger on that event of this element |
+| `folio-set="locked=true"` | Sets inputs on click. `locked=toggle` flips a bool |
+| `folio-state` | Set by the machine, never by you. Select on it: `.door[folio-state=open]` |
+
+```css
+.door { transition: transform 0.3s cubic-out; }
+.door[folio-state=open] { transform: translateX(200dp); }
+```
+
+**`on end` waits for the element's own animations and transitions,** measured from the styles the state applies, not from `transitionend`. Put the animation on the machine's element, or name a selector: `on end .lid -> open;`.
+
+**Inside an inline `<machine>`, write `&lt;` for `<` and `and` for `&&`.** It is markup, so the XML rules apply.
+
 ---
 
 ## 5. Decorators, filters and effects

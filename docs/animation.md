@@ -131,13 +131,17 @@ With no timeline and no JavaScript, sequences are built from delays:
 .row-3 { animation: 0.3s cubic-out 0.12s enter; }
 ```
 
-For a list, generate the classes or use `data-for` with an index and `data-style-*`. For anything complex, set classes from C++ on a timer.
+For a list, generate the classes or use `data-for` with an index and `data-style-*`.
+
+For a sequence that reacts (open, wait for the animation, hold, close, but not while locked), use a **[state machine](state_machines.md)**. It puts `folio-state` and classes on the element at each step, and the stylesheet animates them as above.
 
 ## Checking it
 
 `uipreview` renders live and re-runs on save. `--frames` controls how many frames settle before a capture, so the middle of an entry animation screenshots reproducibly.
 
 **In [Folio Studio](studio.md), open the Timeline** (`Ctrl+Shift+T`). Play it from the first frame, or drag to any moment, to see an entry animation that otherwise finishes before you look.
+
+Under the timeline, each animation and transition on the document's elements has a row. Drag a key to change its percentage, drag a bar to change the delay or its right edge to change the length, pick an easing from the row's menu, or click a key to edit its values. Each change is written to the `@keyframes`, `animation` or `transition` it came from, and only that part of the line changes.
 
 On the command line, for a diff or a bug report:
 

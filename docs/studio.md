@@ -47,6 +47,14 @@ Derive your view model from the generated class and rebuild. See [generating a v
 
 From classes you already have: play the screens once in the Unreal editor, then choose **Folio > Export View Model Schemas** in the toolbar. That writes a schema for every class that was bound, and needs no rebuild.
 
+## Animate and add states
+
+**Timeline** (Ctrl+Shift+T) plays the document from its first frame and shows a row for each animation and transition. Edit a row on the timeline and Studio rewrites that part of the stylesheet. See [animation](animation.md#checking-it).
+
+![The Timeline with a key selected and its value open for editing](images/studio_timeline.png)
+
+**View > Show State Machine** draws a [state machine](state_machines.md) as a graph you can edit, and fires its triggers and sets its inputs on the canvas.
+
 ## If something is wrong
 
 | What you see | What to do |

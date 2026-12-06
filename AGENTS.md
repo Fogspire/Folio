@@ -232,6 +232,8 @@ The first stops the pad's accept button becoming a left mouse click at CommonUI'
 
 If a HUD looks correct at 1080p and grows or shrinks twice as fast as it should elsewhere, **it is a squared ratio, not a stylesheet problem.** A context unit is a pixel; RmlUi converts dp lengths itself, so scaling drawn geometry by the ratio again squares it. `Folio.Scale.MatchesUMG` guards that. Diagnose with `folio.Screens` (`drawn` must equal `px`) and with `kb.ScaleProbe`, which puts a real UMG box on screen to measure against.
 
+**State machines**: `folio-machine="machines/door.fsm"` on an element, then style `[folio-state=name]` with transitions. Triggers from markup with `folio-fire="open"`, inputs from data with `data-attr-folio-input-<name>="expr"`. Never animate from game code what a state and a transition can say. See [docs/state_machines.md](docs/state_machines.md).
+
 **Drag and drop**: `drag: drag-drop` to pick up (not `drag: drag`, which never finds a drop target), `folio-drag="move"` to move it, `folio-drop="remove|hide|accept"` on the zone. Style `.folio-dragging` and `.folio-dragover`.
 
 **Moving and resizing a window** needs no code: `<handle move_target="id">` and `<handle size_target="id">`, with the target `position: absolute`.

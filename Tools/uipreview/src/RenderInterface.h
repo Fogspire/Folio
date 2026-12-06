@@ -186,6 +186,9 @@ private:
 
 	void RenderCustomFilter(void* user_data, unsigned int source_texture, int width, int height) override;
 
+	/** A colour channel as a layer holds it: decoded under the Slate colour pipeline, as written otherwise. */
+	float LayerColour(float encoded) const;
+
 	/** Fill patterns by path, loaded once. Textured text names a file rather than a sprite: a font
 	    effect is built while the stylesheet parses and has no way to reach a spritesheet. */
 	std::map<std::string, unsigned int> fill_textures;

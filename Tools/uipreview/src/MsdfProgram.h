@@ -27,10 +27,11 @@ public:
 
 	bool IsValid() const { return program != 0; }
 
-	/** fill is a GL texture the coverage is multiplied by, or zero for a flat colour. */
+	/** fill is a GL texture the coverage is multiplied by, or zero for a flat colour. decode takes the
+	    vertex colour to linear and encode takes the output back, as RenderInterface_GL3's Slate colour does. */
 	void Bind(const Rml::Matrix4f& transform, Rml::Vector2f translation, unsigned int texture,
 		Rml::Vector2f unit_range, const Folio::FMsdfEffectParams& effect, float sharpen,
-		unsigned int fill, float viewport_height);
+		unsigned int fill, float viewport_height, bool decode, bool encode);
 
 	unsigned int program = 0;
 
@@ -48,6 +49,7 @@ private:
 	int uniform_offset = -1;
 	int uniform_softness = -1;
 	int uniform_sharpen = -1;
+	int uniform_colour_mode = -1;
 };
 
 /** GL buffers for one compiled geometry drawn as a field. */

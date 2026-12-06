@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.22.0
+* A loading screen can show changing values from the game during a load. `SFolioMirror` calls `OnTick` before each frame it draws, and with `TickDataModels` the document reads its bound models on that thread too. See [docs/tutorials/loading_screen.md](docs/tutorials/loading_screen.md#4-feed-it-data-during-the-load-optional)
+
 ## 1.21.0
 * `<web>` shows a live web page in a document, on screen or on a world surface. Players can use it with a mouse, keyboard or gamepad, and right-clicking shows a menu. A page's `alert`, `confirm` and `prompt` appear as Folio dialogs. Your game needs to depend on the `WebBrowser` module. See [docs/web.md](docs/web.md)
 

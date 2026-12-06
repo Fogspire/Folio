@@ -49,7 +49,7 @@ Give the content area its own opaque background, and pad the window so a band of
 | No blur visible | The background is too opaque, or nothing busy is behind the window. |
 | The streak or gloss does nothing | It is listed after an opaque decorator. The first decorator is drawn on top. |
 | No blur on a world document | Layer effects work only in **Surface** mode. |
-| Blur looks different in the VSCode preview | The preview does not match the engine for layer effects. Judge it in the engine. |
+| The blur's edge looks different in the preview | The two renderers blur with different kernels, so the band at the panel's edge differs slightly. The colour matches. Check the edge in the engine. |
 
 ## Going further
 

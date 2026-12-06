@@ -4,7 +4,11 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 ## Renderer
 
-**Layer effects are not compared between renderers.** `box-shadow`, `filter`, `backdrop-filter` and `mask-image` draw in OpenGL in `uipreview` and through RHI in the engine, and nothing compares those pixels; layout under them is still covered by `compare_renderers.sh`. Judge a shadow's colour, a blur's radius or a gradient's edge falloff in the engine; the VSCode preview flags documents that use one.
+**A blurred outer `box-shadow` shows through its own element in the engine.** On screen, a shadow with a blur or a spread paints over the element's background near its edges, and an inset shadow's corners draw square past a `border-radius`. `uipreview` draws both as CSS does, so the two disagree there and `compare_renderers.sh --images` reports it. Check a soft or spread shadow in the engine before relying on it, or use a hard-edged one.
+
+**On screen in the engine, a rounded clip under a `transform` has straight edges.** An element with `border-radius`, `overflow: hidden` and a `transform` clips its children to a shape with cut corners rather than to the curve, while `uipreview` follows the curve (`examples/border_radius.rml`, "clip under transform"). Avoid rounding a clip on a transformed element in a screen document, or check it in the engine.
+
+**A blur's edges differ slightly between renderers.** `filter: blur` and `backdrop-filter: blur` use a different kernel in each, so the band where a blur meets an unblurred edge can differ by up to about 20 levels out of 255, and more at the edge of the screen. The colour inside the blur matches.
 
 **In the world, layer effects work only in Surface mode.** In `After Tonemap` and `In Scene` the four properties are skipped with one warning naming them, and the element draws unfiltered and unmasked. Use **Surface** mode for a world document that needs them, and judge them with `examples/mask_image.rml`.
 
@@ -12,7 +16,7 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **A slanted edge steps.** A background antialiases its edge across one pixel, so a shallow diagonal such as a skewed panel shows steps. Draw such shapes as art, a vector sprite or a PNG baked with more than one sample; [supersampling](supersampling.md#reach-for-art-first) is the last resort.
 
-**Colour in the preview never matches a screenshot of the game.** The preview does no sRGB conversion, where Slate linearises vertex colour and applies display gamma. Judge colour in the engine and trust the preview for everything else.
+**The preview shows the colour of a screen document or an After Tonemap world document.** `uipreview` draws as Slate draws by default, and as an After Tonemap world document draws with `--draw-mode after-tonemap`. An In Scene or Surface document passes through the tonemapper or a lit material first, which the preview cannot reproduce. Check those in the engine.
 
 ## Text
 

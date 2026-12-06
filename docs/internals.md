@@ -762,6 +762,22 @@ A recorded colour is a byte triple, and what has to happen to it depends on wher
 
 Getting this wrong is quiet: everything renders in the right place at the right size, and the colours read as "a bit dark" rather than as a bug. `FFolioDrawList::SetDecodeSrgb` is the switch, and the layer path and the world path disagree about it on purpose.
 
+## The preview draws with Slate's colour pipeline
+
+A screen document's colour goes through these steps in the engine, and `uipreview` repeats each one (`RenderInterface_GL3::SetSlateColour`, from `patches/RmlUi/0012-gl3-slate-colour.patch`):
+
+- **Vertex colour is decoded.** Slate's vertex shader runs `sRGBToLinear` on the premultiplied byte colour (`SOURCE_IN_LINEAR_SPACE`), so it is interpolated across a triangle in linear light. Text is the exception: Folio hands Slate the straight colour and `M_FolioMSDF`, an AlphaComposite material, premultiplies it in linear.
+- **Art is decoded.** Images and baked gradients are `SRGB` textures, so the sampler decodes them and filters in linear. A distance field atlas and a layer target are not.
+- **The output is encoded.** Slate's pixel shader ends with `LinearToSrgb` at the default display gamma of 2.2, and the backbuffer is eight bits and not sRGB, so blending happens between encoded values. The encode is applied to the premultiplied colour, which is why an antialiased edge or a glyph's rim comes out brighter than the same alpha blended in gamma space.
+- **A layer holds linear values.** `RTF_RGBA8` with no override format is not an sRGB target, so a layer stores the linear values `FolioUI.usf` writes, and the passes over it work in linear light. Compositing a layer through Slate encodes it on the way out. The 8-bit layer is where the 3/255 darkening comes from, and the preview's layers are 8-bit too, so it shows it.
+- **A backdrop is encoded.** Slate's post-process blur reads the backbuffer, so `backdrop-filter` works on encoded values. The preview's base layer stands in for the backbuffer, and a backdrop copied out of it keeps its encoding there and back.
+- **A gradient is a bake.** The engine evaluates it into a texture of at most 256 texels a side, sampled at texel corners spread over the box, and draws the texture filtered. The preview evaluates the same four texels around each fragment (`SetGradientBakeBox`), so a hard stop over a big box is soft in both.
+- **No multisampling.** Slate draws at one sample a pixel, and a multisampled layer resolves a partly covered antialiasing skirt to a different colour. The preview's layers are built with `RMLUI_NUM_MSAA_SAMPLES=0`.
+
+`--draw-mode after-tonemap` turns all of it off, which is what an After Tonemap world document does: byte colours as written, encoded throughout. In Scene and Surface go through the tonemapper or a lit material, which the preview does not attempt.
+
+Measured with `compare_renderers.sh --images` at 1280x720 and a tolerance of 4. Flat and translucent colour and antialiased edges differ by at most 1 level, and text with its font effects by at most 2. Gradients and `mask-image` differ by at most 14, on under 0.04% of pixels. Two things still differ: a blur's kernel, which moves its edge band by up to about 20 levels, and a blurred outer `box-shadow`, which the engine paints over its own element.
+
 ## A scene view does not expose the render-resolution view rect
 
 `FSceneView` has `UnscaledViewRect` and `UnconstrainedViewRect`, both at display resolution. The render-resolution rectangle lives on `FViewInfo`, private to the Renderer module, so a scene view extension drawing its own geometry cannot set a viewport matching the view.
@@ -806,16 +822,15 @@ Three things have to move together: the target itself; `Backend::GetFramebufferS
 
 Verified at 1280x720, 2560x1440, 5120x2880 and 7680x4320 on a 1440p display: all render at exactly the size asked for, and the 4x render downsampled matches the 1x render to a mean of 2.8/255.
 
-## Comparing the two renderers: match dp, and compare coverage rather than colour
+## Comparing the two renderers: match dp, and draw through the screen path
 
-`folio.Surface.Shot <doc> <out.png> [w] [h]` is the engine's answer to `uipreview --screenshot`. It renders through the surface path rather than screenshotting the viewport, so the image is the document and nothing else, on a transparent ground.
+`folio.Screen.Shot <doc> <out.png> [dp]` is the engine's answer to `uipreview --screenshot`. It puts the document on the game viewport over a black image, waits some frames, and reads the backbuffer with `FSlateApplication::TakeScreenshot`, so whatever Slate does to colour is in the picture. `FWidgetRenderer` would be simpler and does not do: in a `-game` run it drew the backgrounds and none of the text, because the material batches never reached its target.
 
-Two things have to be right before a comparison means anything:
+`folio.Surface.Shot` renders through the surface path instead, on a transparent ground. Its colour is a surface's, which is not the screen's.
 
-- **Pin the dp ratio on both.** The preview's ratio follows its viewport by default (`--dp-reference`, 1080), and the engine host is told one directly. Unmatched, every length differs and the images look like a layout bug. `uipreview --dp-ratio 1` against a host updated with a ratio of 1 lines the two up exactly.
-- **Compare coverage, not RGB.** The engine writes premultiplied colour on a transparent ground; the preview composites onto an opaque one, and does no sRGB conversion where Slate linearises vertex colour and applies display gamma. The same document is a different colour in each and the same shape in both.
+**Pin the dp ratio on both.** The preview's ratio follows its viewport by default (`--dp-reference`, 1080), and the engine host is told one directly. Unmatched, every length differs and the images look like a layout bug. `uipreview --dp-ratio 1` against a host updated with a ratio of 1 lines the two up exactly.
 
-`./scripts/compare_renderers.sh` does the comparison without diffing images. Both sides emit the same metrics schema (`uipreview --metrics-report` and `folio.Metrics.Report`), and it compares boxes, font sizes and where every text line landed. Exact, no tolerance to tune, and a failure names the element rather than a pixel count. `Folio::ComputeElementPath` is shared between the two so they cannot disagree about what names an element, which would report a naming difference as a divergence.
+`./scripts/compare_renderers.sh --images` diffs the pictures; see the preview's colour pipeline below for why they match. Without `--images` it does the comparison without diffing images. Both sides emit the same metrics schema (`uipreview --metrics-report` and `folio.Metrics.Report`), and it compares boxes, font sizes and where every text line landed. Exact, no tolerance to tune, and a failure names the element rather than a pixel count. `Folio::ComputeElementPath` is shared between the two so they cannot disagree about what names an element, which would report a naming difference as a divergence.
 
 First run: all five documents agree exactly, 109 text elements between them.
 

@@ -6,9 +6,8 @@ through the GLSL in Tools/uipreview/src/MsdfProgram.cpp. If they disagree, text 
 editor than it did in the tool it was authored in, and the difference is small enough to argue about
 and slow to track down.
 
-A golden image comparison cannot catch this. The two colour pipelines differ - Slate linearises vertex
-colour and applies display gamma, the tool's GL backend does neither - so the images never match pixel
-for pixel even when the maths does.
+An image comparison catches it late and vaguely: `compare_renderers.sh --images` needs a tolerance, and
+a text difference inside it reads as a few levels on some edges rather than as the line that changed.
 
 So compare the source instead. Both sides are reduced to a canonical token stream: comments and
 declarations dropped, whitespace removed, and a fixed dialect map applied (float3 to vec3, saturate to

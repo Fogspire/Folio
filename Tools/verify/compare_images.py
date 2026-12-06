@@ -5,14 +5,12 @@ Two renderers draw every document Folio ships, and the only honest way to say th
 measure it. A person can see that a shadow moved; nobody can see that it moved by two pixels, and
 nobody can watch fifty documents for it.
 
-**Alpha and colour are reported separately, and that is the point.** The preview does no sRGB
-conversion where Slate linearises vertex colour and applies display gamma, so RGB will never match
-and demanding that it does produces a check nobody can keep green. Coverage is a different matter:
-where a glyph or a shadow or a mask puts its alpha is geometry, and geometry must match. So `--gate
-alpha` is the useful cross-renderer comparison, and `--gate rgba` is for two shots from the *same*
-renderer, where any difference at all is a regression.
+Alpha and colour are reported separately. `--gate rgb` (the default) compares two screenshots, from one
+renderer or from the preview and `folio.Screen.Shot`, which draws with the same colour pipeline. `--gate
+alpha` compares where coverage lands on a transparent ground, and `--gate rgba` is for two shots from the
+*same* renderer, where any difference at all is a regression.
 
-  compare_images.py a.png b.png                        # report, gate on alpha
+  compare_images.py a.png b.png                        # report, gate on rgb
   compare_images.py a.png b.png --gate rgba --tolerance 0
   compare_images.py a.png b.png --allow 0.1            # tolerate 0.1% of pixels differing
   compare_images.py a.png b.png --out diff.png         # write a heat map of where
@@ -311,9 +309,8 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("first", type=pathlib.Path)
     parser.add_argument("second", type=pathlib.Path)
-    parser.add_argument("--gate", choices=["alpha", "rgb", "rgba"], default="alpha",
-                        help="Which channels decide pass or fail. Default alpha, which is the only "
-                             "one that means anything across renderers.")
+    parser.add_argument("--gate", choices=["alpha", "rgb", "rgba"], default="rgb",
+                        help="Which channels decide pass or fail. Default rgb.")
     parser.add_argument("--tolerance", type=int, default=2,
                         help="Per-channel difference a pixel may have and still count as equal.")
     parser.add_argument("--allow", type=float, default=0.0,

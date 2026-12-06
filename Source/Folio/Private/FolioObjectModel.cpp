@@ -4,6 +4,7 @@
 #include "FolioModule.h"
 
 #include "INotifyFieldValueChanged.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "UObject/UnrealType.h"
 
 #include <RmlUi/Core/Context.h>
@@ -137,12 +138,23 @@ namespace
 		return true;
 	}
 
-	/** The properties of a struct or class a document is allowed to read. */
+	/** Whether an array has an element a document can bind through: not another container. */
+	bool IsListable(const FArrayProperty& Array)
+	{
+		return Array.Inner && !IsContainer(*Array.Inner);
+	}
+
+	/** The properties of a struct or class a document is allowed to read, arrays among them. */
 	void CollectMembers(const UStruct& Owner, TArray<FProperty*>& Out)
 	{
 		for (FProperty* Property = Owner.PropertyLink; Property; Property = Property->PropertyLinkNext)
 		{
-			if (!Property->HasAnyPropertyFlags(CPF_BlueprintVisible | CPF_Edit) || IsContainer(*Property))
+			if (!Property->HasAnyPropertyFlags(CPF_BlueprintVisible | CPF_Edit) || !IsBindable(*Property))
+			{
+				continue;
+			}
+
+			if (const FArrayProperty* Array = CastField<FArrayProperty>(Property); Array && !IsListable(*Array))
 			{
 				continue;
 			}
@@ -154,13 +166,143 @@ namespace
 	/** Deep enough for a prompt's glyph inside a row, shallow enough that a struct graph cannot run away. */
 	constexpr int32 MaxLeafDepth = 4;
 
-	/** A mirror for one member, with mirrors for its own members when it is a struct. */
-	TUniquePtr<FFolioObjectModel::FLeaf> MakeLeaf(FProperty* Property, const int32 Depth)
+	using FArrayField = FFolioObjectModel::FArrayField;
+	using FLeaf = FFolioObjectModel::FLeaf;
+	using FRow = FFolioObjectModel::FRow;
+
+	TUniquePtr<FLeaf> MakeLeaf(FProperty* Property, int32 Depth);
+	bool ResetLeaf(FLeaf& Leaf);
+	bool ReadLeaf(FLeaf& Leaf, const void* Container, UObject* Parent);
+
+	/** Resolves what an array's rows hold from its inner property, once, so every row has the same shape. */
+	void ConfigureList(FArrayField& Field, FArrayProperty& Property, const int32 Depth)
 	{
-		TUniquePtr<FFolioObjectModel::FLeaf> Leaf = MakeUnique<FFolioObjectModel::FLeaf>();
+		Field.Property = &Property;
+		Field.Name = Folio::ToRmlString(Property.GetName());
+		Field.Depth = Depth;
+
+		FProperty* Inner = Property.Inner;
+		if (const FStructProperty* Struct = CastField<FStructProperty>(Inner))
+		{
+			Field.Element = FArrayField::EElement::Struct;
+			CollectMembers(*Struct->Struct, Field.MemberProperties);
+		}
+		else if (const FObjectProperty* Object = CastField<FObjectProperty>(Inner))
+		{
+			// The declared class, not each element's own: a member list resolved per element would change
+			// shape as the array is refilled, and RmlUi resolves a member name against one shape.
+			Field.Element = FArrayField::EElement::Object;
+			CollectMembers(*Object->PropertyClass, Field.MemberProperties);
+		}
+		else
+		{
+			Field.Element = FArrayField::EElement::Scalar;
+			Field.ScalarKind = KindFor(*Inner);
+		}
+
+		if (Field.Element != FArrayField::EElement::Scalar && Field.MemberProperties.IsEmpty())
+		{
+			UE_LOG(LogFolio, Warning,
+				TEXT("'%s' has no property a document can read, so '%s' binds as an array of nothing."),
+				*Inner->GetCPPType(), *Property.GetName());
+		}
+	}
+
+	/** Builds the mirrors for one element, from the member list the array resolved when it was bound. */
+	TUniquePtr<FRow> MakeRow(const FArrayField& Field)
+	{
+		TUniquePtr<FRow> Row = MakeUnique<FRow>();
+
+		if (Field.Element == FArrayField::EElement::Scalar)
+		{
+			Row->Scalar = MakeUnique<FLeaf>();
+			Row->Scalar->Property = Field.Property->Inner;
+			Row->Scalar->Value.Kind = Field.ScalarKind;
+			return Row;
+		}
+
+		Row->Members.Reserve(Field.MemberProperties.Num());
+		for (FProperty* Member : Field.MemberProperties)
+		{
+			Row->Members.Add(MakeLeaf(Member, Field.Depth));
+		}
+
+		return Row;
+	}
+
+	/**
+	 * Re-reads an array's length and then every mirrored value in it.
+	 *
+	 * True when anything moved, including a change of length, which is what makes `data-for` rebuild its
+	 * children rather than reuse them against stale values.
+	 */
+	bool RefreshRows(FArrayField& Field, const void* ArrayPtr, UObject* Parent)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FolioObjectModel::RefreshRows);
+
+		FScriptArrayHelper Helper(Field.Property, ArrayPtr);
+		const int32 Num = Helper.Num();
+
+		bool bMoved = false;
+
+		while (Field.Rows.Num() > Num)
+		{
+			Field.Rows.Pop();
+			bMoved = true;
+		}
+
+		while (Field.Rows.Num() < Num)
+		{
+			Field.Rows.Add(MakeRow(Field));
+			bMoved = true;
+		}
+
+		for (int32 Index = 0; Index < Num; ++Index)
+		{
+			FRow& Row = *Field.Rows[Index];
+			const void* Element = Helper.GetRawPtr(Index);
+
+			if (Row.Scalar)
+			{
+				bMoved |= ReadInto(Row.Scalar->Value, *Row.Scalar->Property, Element, Parent);
+				continue;
+			}
+
+			UObject* Owner = Parent;
+			if (Field.Element == FArrayField::EElement::Object)
+			{
+				UObject* Object = CastFieldChecked<FObjectProperty>(Field.Property->Inner)->GetObjectPropertyValue(Element);
+				Element = Object;
+				Owner = Object;
+			}
+
+			for (TUniquePtr<FLeaf>& Leaf : Row.Members)
+			{
+				// A null element still occupies a row, so it blanks rather than reading through nothing.
+				bMoved |= Element ? ReadLeaf(*Leaf, Element, Owner) : ResetLeaf(*Leaf);
+			}
+		}
+
+		return bMoved;
+	}
+
+	/** A mirror for one member, with mirrors for its own members when it is a struct, or its rows when it is an array. */
+	TUniquePtr<FLeaf> MakeLeaf(FProperty* Property, const int32 Depth)
+	{
+		TUniquePtr<FLeaf> Leaf = MakeUnique<FLeaf>();
 		Leaf->Property = Property;
 		Leaf->Name = Folio::ToRmlString(Property->GetName());
 		Leaf->Value.Kind = KindFor(*Property);
+
+		if (FArrayProperty* Array = CastField<FArrayProperty>(Property))
+		{
+			if (Depth < MaxLeafDepth)
+			{
+				Leaf->List = MakeUnique<FArrayField>();
+				ConfigureList(*Leaf->List, *Array, Depth + 1);
+			}
+			return Leaf;
+		}
 
 		const FStructProperty* Struct = CastField<FStructProperty>(Property);
 		if (Struct && Depth < MaxLeafDepth)
@@ -177,21 +319,35 @@ namespace
 	}
 
 	/** Reads a member, and its members, out of the element or struct holding it. True when anything moved. */
-	bool ReadLeaf(FFolioObjectModel::FLeaf& Leaf, const void* Container, UObject* Parent)
+	bool ReadLeaf(FLeaf& Leaf, const void* Container, UObject* Parent)
 	{
 		const void* ValuePtr = Leaf.Property->ContainerPtrToValuePtr<void>(Container);
+
+		// An array past the depth limit has no rows to fill, and its exported text is no use to a document.
+		if (Leaf.Property->IsA<FArrayProperty>())
+		{
+			return Leaf.List ? RefreshRows(*Leaf.List, ValuePtr, Parent) : false;
+		}
+
 		bool bMoved = ReadInto(Leaf.Value, *Leaf.Property, ValuePtr, Parent);
-		for (TUniquePtr<FFolioObjectModel::FLeaf>& Member : Leaf.Members)
+		for (TUniquePtr<FLeaf>& Member : Leaf.Members)
 		{
 			bMoved |= ReadLeaf(*Member, ValuePtr, Parent);
 		}
 		return bMoved;
 	}
 
-	bool ResetLeaf(FFolioObjectModel::FLeaf& Leaf)
+	bool ResetLeaf(FLeaf& Leaf)
 	{
+		if (Leaf.List)
+		{
+			const bool bHadRows = !Leaf.List->Rows.IsEmpty();
+			Leaf.List->Rows.Reset();
+			return bHadRows;
+		}
+
 		bool bMoved = ResetValue(Leaf.Value);
-		for (TUniquePtr<FFolioObjectModel::FLeaf>& Member : Leaf.Members)
+		for (TUniquePtr<FLeaf>& Member : Leaf.Members)
 		{
 			bMoved |= ResetLeaf(*Member);
 		}
@@ -378,6 +534,11 @@ struct FFolioObjectModel::FDefinitions
 			// `Position` comes back as `position` when something interned that earlier.
 			if (Rml::StringUtilities::StringCompareCaseInsensitive(Leaf->Name, Address.name))
 			{
+				if (Leaf->List)
+				{
+					return Rml::DataVariable(&List, Leaf->List.Get());
+				}
+
 				return Leaf->Members.IsEmpty()
 					? Rml::DataVariable(&Mirror, &Leaf->Value)
 					: Rml::DataVariable(&Nested, Leaf.Get());
@@ -486,6 +647,8 @@ FFolioObjectModel::~FFolioObjectModel()
 bool FFolioObjectModel::Mount(Rml::Context* Context, const FString& InModelName, UObject* InSource,
 	const bool bPollEveryFrame)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioObjectModel::Mount);
+
 	if (!Context || !InSource || InModelName.IsEmpty())
 	{
 		return false;
@@ -680,40 +843,15 @@ bool FFolioObjectModel::Mount(Rml::Context* Context, const FString& InModelName,
 
 bool FFolioObjectModel::BindArray(Rml::DataModelConstructor& Constructor, FArrayProperty& Property)
 {
-	FProperty* Inner = Property.Inner;
-	if (!Inner || IsContainer(*Inner))
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioObjectModel::BindArray);
+
+	if (!IsListable(Property))
 	{
 		return false;
 	}
 
 	TUniquePtr<FArrayField> Field = MakeUnique<FArrayField>();
-	Field->Property = &Property;
-	Field->Name = Folio::ToRmlString(Property.GetName());
-
-	if (const FStructProperty* Struct = CastField<FStructProperty>(Inner))
-	{
-		Field->Element = FArrayField::EElement::Struct;
-		CollectMembers(*Struct->Struct, Field->MemberProperties);
-	}
-	else if (const FObjectProperty* Object = CastField<FObjectProperty>(Inner))
-	{
-		// The declared class, not each element's own: a member list resolved per element would change
-		// shape as the array is refilled, and RmlUi resolves a member name against one shape.
-		Field->Element = FArrayField::EElement::Object;
-		CollectMembers(*Object->PropertyClass, Field->MemberProperties);
-	}
-	else
-	{
-		Field->Element = FArrayField::EElement::Scalar;
-		Field->ScalarKind = KindFor(*Inner);
-	}
-
-	if (Field->Element != FArrayField::EElement::Scalar && Field->MemberProperties.IsEmpty())
-	{
-		UE_LOG(LogFolio, Warning,
-			TEXT("'%s' has no property a document can read, so '%s' binds as an array of nothing."),
-			*Inner->GetCPPType(), *Property.GetName());
-	}
+	ConfigureList(*Field, Property, 1);
 
 	Refresh(*Field);
 
@@ -722,27 +860,6 @@ bool FFolioObjectModel::BindArray(Rml::DataModelConstructor& Constructor, FArray
 
 	ArrayFields.Add(MoveTemp(Field));
 	return true;
-}
-
-TUniquePtr<FFolioObjectModel::FRow> FFolioObjectModel::MakeRow(const FArrayField& Field) const
-{
-	TUniquePtr<FRow> Row = MakeUnique<FRow>();
-
-	if (Field.Element == FArrayField::EElement::Scalar)
-	{
-		Row->Scalar = MakeUnique<FLeaf>();
-		Row->Scalar->Property = Field.Property->Inner;
-		Row->Scalar->Value.Kind = Field.ScalarKind;
-		return Row;
-	}
-
-	Row->Members.Reserve(Field.MemberProperties.Num());
-	for (FProperty* Member : Field.MemberProperties)
-	{
-		Row->Members.Add(MakeLeaf(Member, 1));
-	}
-
-	return Row;
 }
 
 bool FFolioObjectModel::BindCommand(Rml::DataModelConstructor& Constructor, UFunction* Function)
@@ -822,6 +939,8 @@ void FFolioObjectModel::Invoke(UFunction* Function, const Rml::VariantList& Argu
 
 bool FFolioObjectModel::Tick()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioObjectModel::Tick);
+
 	// A notification arrived since the last tick, which already dirtied its variable. Reported here
 	// because the canvas asks once a frame rather than being called back.
 	const bool bWasNotified = bNotified;
@@ -886,48 +1005,7 @@ bool FFolioObjectModel::Refresh(FArrayField& Field)
 		return false;
 	}
 
-	FScriptArrayHelper Helper(Field.Property, Field.Property->ContainerPtrToValuePtr<void>(Object));
-	const int32 Num = Helper.Num();
-
-	bool bMoved = false;
-
-	while (Field.Rows.Num() > Num)
-	{
-		Field.Rows.Pop();
-		bMoved = true;
-	}
-
-	while (Field.Rows.Num() < Num)
-	{
-		Field.Rows.Add(MakeRow(Field));
-		bMoved = true;
-	}
-
-	for (int32 Index = 0; Index < Num; ++Index)
-	{
-		FRow& Row = *Field.Rows[Index];
-		const void* Element = Helper.GetRawPtr(Index);
-
-		if (Row.Scalar)
-		{
-			bMoved |= ReadInto(Row.Scalar->Value, *Row.Scalar->Property, Element, Object);
-			continue;
-		}
-
-		if (Field.Element == FArrayField::EElement::Object)
-		{
-			Element = CastFieldChecked<FObjectProperty>(Field.Property->Inner)
-				->GetObjectPropertyValue(Element);
-		}
-
-		for (TUniquePtr<FLeaf>& Leaf : Row.Members)
-		{
-			// A null element still occupies a row, so it blanks rather than reading through nothing.
-			bMoved |= Element ? ReadLeaf(*Leaf, Element, Object) : ResetLeaf(*Leaf);
-		}
-	}
-
-	return bMoved;
+	return RefreshRows(Field, Field.Property->ContainerPtrToValuePtr<void>(Object), Object);
 }
 
 bool FFolioObjectModel::Write(FField& Field, const Rml::Variant& Value)

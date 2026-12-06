@@ -50,6 +50,9 @@ CASES = (
     Case("caret", "folio.NavTest", "/folio/examples/crt_terminal.rml", 20,
          min_updates=10, max_updates=400, expect_delay="timer"),
     # RmlUi asks for nothing here, so only the animated filter keeps the document drawing.
+    # A machine waiting out `after 0.6s` asks for an update when it is due and for nothing in between.
+    Case("state machine", "folio.Show", "/folio/examples/state_machine.rml", 20,
+         min_updates=20, max_updates=200, expect_delay="timer"),
     Case("shader filter", "folio.Filters.RegisterExamples, folio.Show", "/folio/examples/shader_filters.rml", 20,
          min_updates=200, max_updates=10 ** 9, expect_delay="never"),
 )

@@ -1,0 +1,49 @@
+<rml>
+<head>
+	<title>State machine</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<meta name="folio-size" content="640x360"/>
+	<style>
+		/* A hatch that opens on a button and closes itself, and a beacon that blinks on a timer. Both are
+		   state machines: they set folio-state, and these rules do all the moving. */
+		body { width: 100%; height: 100%; padding: 32dp; box-sizing: border-box; background-color: #15171c; color: #d8dce4; font-size: 18dp; }
+		.row { display: flex; flex-direction: row; align-items: center; }
+
+		.hatch { width: 220dp; height: 140dp; border-radius: 6dp; background-color: #2a2f38; }
+		.hatch .door { width: 220dp; height: 140dp; border-radius: 6dp; background-color: #6b8afd; transition: transform 0.35s cubic-out; }
+		.hatch[folio-state=opening] .door, .hatch[folio-state=open] .door { transform: translateY(-110dp) scale(0.9); }
+		.hatch.jammed .door { background-color: #c95454; }
+
+		.beacon { width: 20dp; height: 20dp; margin-left: 24dp; border-radius: 10dp; background-color: #3a3f48; }
+		.beacon[folio-state=on] { background-color: #f0c674; }
+
+		button { margin-top: 20dp; margin-right: 12dp; padding: 8dp 16dp; border-radius: 4dp; background-color: #2f3440; tab-index: auto; }
+		button:hover, button:focus-visible { background-color: #3c4352; }
+	</style>
+</head>
+<body>
+	<div class="row">
+		<div id="hatch" class="hatch" folio-machine="">
+			<machine>
+				input open: trigger;
+				input locked: bool false;
+				state closed { on open -> opening if !locked; when locked -> jammed; }
+				state jammed { class: jammed; announce: "The hatch is locked"; when !locked -> closed; }
+				state opening { on end -> open; }
+				state open { after 3s -> closed; }
+			</machine>
+			<div class="door"></div>
+		</div>
+		<div class="beacon" folio-machine="">
+			<machine>
+				state off { after 0.6s -> on; }
+				state on { after 0.6s -> off; }
+			</machine>
+		</div>
+	</div>
+	<div class="row">
+		<button folio-fire="#hatch open" folio-label="Open the hatch">Open</button>
+		<button folio-set="#hatch locked=toggle" folio-label="Lock or unlock the hatch">Lock</button>
+	</div>
+</body>
+</rml>

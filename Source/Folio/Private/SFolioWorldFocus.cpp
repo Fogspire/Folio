@@ -8,6 +8,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/InputSettings.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/ElementDocument.h>
@@ -124,8 +125,10 @@ bool SFolioWorldFocus::IsTakingText() const
 	return Host && Host->IsTakingText();
 }
 
-bool SFolioWorldFocus::SendNavigation(const Rml::Input::KeyIdentifier Key, const int32 Modifiers)
+bool SFolioWorldFocus::SendNavigation(const Rml::Input::KeyIdentifier Key, const int32 Modifiers, const bool bRelease)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldFocus::SendNavigation);
+
 	Rml::Context* Context = Host ? Host->GetContext() : nullptr;
 	if (!Context)
 	{
@@ -137,7 +140,10 @@ bool SFolioWorldFocus::SendNavigation(const Rml::Input::KeyIdentifier Key, const
 	const Rml::Element* Before = Context->GetFocusElement();
 	bool bConsumed = !Context->ProcessKeyDown(Key, Modifiers);
 	bConsumed |= Folio::WrapNavigation(*Context, Key, Before);
-	Context->ProcessKeyUp(Key, Modifiers);
+	if (bRelease)
+	{
+		Context->ProcessKeyUp(Key, Modifiers);
+	}
 	return bConsumed;
 }
 
@@ -187,6 +193,8 @@ void SFolioWorldFocus::Tick(const FGeometry&, const double, const float DeltaTim
 
 FReply SFolioWorldFocus::OnKeyDown(const FGeometry&, const FKeyEvent& KeyEvent)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldFocus::OnKeyDown);
+
 	// The console owns the keyboard while it is up, whoever holds focus.
 	if (Folio::IsConsoleOpen())
 	{
@@ -245,7 +253,7 @@ FReply SFolioWorldFocus::OnKeyDown(const FGeometry&, const FKeyEvent& KeyEvent)
 		Nav != Rml::Input::KI_UNKNOWN)
 	{
 		Claimed.Add(KeyEvent.GetKey());
-		const bool bConsumed = SendNavigation(Nav, Modifiers | Extra);
+		const bool bConsumed = SendNavigation(Nav, Modifiers | Extra, !Folio::IsHeldNavigationKey(Nav));
 		// The pad's back that nothing in the document acted on is the game's to answer, as on the canvas.
 		if (Nav == Rml::Input::KI_ESCAPE && !bConsumed)
 		{
@@ -265,6 +273,8 @@ FReply SFolioWorldFocus::OnKeyDown(const FGeometry&, const FKeyEvent& KeyEvent)
 
 FReply SFolioWorldFocus::OnKeyUp(const FGeometry&, const FKeyEvent& KeyEvent)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldFocus::OnKeyUp);
+
 	if (RawKeys.Remove(KeyEvent.GetKey()) > 0)
 	{
 		if (Rml::Context* Context = Host ? Host->GetContext() : nullptr)
@@ -282,7 +292,13 @@ FReply SFolioWorldFocus::OnKeyUp(const FGeometry&, const FKeyEvent& KeyEvent)
 	}
 
 	Rml::Context* Context = Host ? Host->GetContext() : nullptr;
-	const Rml::Input::KeyIdentifier Key = Context ? Folio::ToRmlKey(KeyEvent.GetKey()) : Rml::Input::KI_UNKNOWN;
+	Rml::Input::KeyIdentifier Key = Context ? Folio::ToRmlKey(KeyEvent.GetKey()) : Rml::Input::KI_UNKNOWN;
+	if (Key == Rml::Input::KI_UNKNOWN && Context)
+	{
+		// A pad's confirm went down without coming up, and this is its release.
+		const Rml::Input::KeyIdentifier Nav = Folio::ToNavigationKey(KeyEvent.GetKey());
+		Key = Folio::IsHeldNavigationKey(Nav) ? Nav : Rml::Input::KI_UNKNOWN;
+	}
 	if (Key != Rml::Input::KI_UNKNOWN)
 	{
 		Context->ProcessKeyUp(Key, Folio::ToRmlModifiers(KeyEvent.GetModifierKeys()));

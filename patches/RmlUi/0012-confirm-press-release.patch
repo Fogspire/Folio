@@ -1,0 +1,98 @@
+From: Folio
+Subject: [PATCH] Confirm keys press on down and click on up
+
+    Enter, numpad Enter and Space on a focusable element clicked on the keydown, so a keyboard or a
+    gamepad confirm could never hold anything. The keydown now sets :active and sends mousedown to the
+    focused element, and the matching keyup sends mouseup and then clicks, the order a mouse button gives.
+    A repeated keydown from a held key is ignored. Focus moving away while the key is held cancels the
+    click, like dragging the pointer off a button, but the mouseup still arrives so a hold always ends.
+
+    Not upstream.
+diff --git a/Include/RmlUi/Core/ElementDocument.h b/Include/RmlUi/Core/ElementDocument.h
+--- a/Include/RmlUi/Core/ElementDocument.h
++++ b/Include/RmlUi/Core/ElementDocument.h
+@@ -126,6 +126,11 @@
+ 	void SetFocusableFromModal(bool focusable);
+ 
+ private:
++	/// The parameters a mouse press on the element's centre carries, so a keyboard press reads the same to a listener.
++	static Dictionary PressParameters(Element* element);
++	/// Ends a confirm key's press: lifts :active, sends mouseup and, when asked and focus has not moved, clicks.
++	void ReleasePressed(bool click);
++
+ 	/// Searches forwards or backwards for a focusable element in the given subtree.
+ 	Element* SearchFocusSubtree(Element* element, bool forward);
+ 	/// Find the next element to navigate to, starting at the current element.
+@@ -160,6 +165,10 @@
+ 	bool modal;
+ 	bool focusable_from_modal;
+ 
++	/// The element a confirm key pressed, released and clicked when that key comes up, as a mouse button is.
++	ObserverPtr<Element> pressed_element;
++	int pressed_key = 0;
++
+ 	bool layout_dirty;
+ 	bool position_dirty;
+ 
+diff --git a/Source/Core/ElementDocument.cpp b/Source/Core/ElementDocument.cpp
+--- a/Source/Core/ElementDocument.cpp
++++ b/Source/Core/ElementDocument.cpp
+@@ -652,18 +652,56 @@
+ 				}
+ 			}
+ 		}
+-		// Process ENTER being pressed on a focusable object (emulate click)
++		// Process ENTER being pressed on a focusable object: press it now and click it on release, as a mouse button does
+ 		else if (key_identifier == Input::KI_RETURN || key_identifier == Input::KI_NUMPADENTER || key_identifier == Input::KI_SPACE)
+ 		{
+ 			Element* focus_node = GetFocusLeafNode();
+ 
+ 			if (focus_node && focus_node->GetComputedValues().tab_index() == Style::TabIndex::Auto)
+ 			{
+-				focus_node->Click();
++				// A held key repeats its keydown, and a repeat is not a second press.
++				if (pressed_element.get() != focus_node || pressed_key != key_identifier)
++				{
++					ReleasePressed(false);
++					pressed_element = focus_node->GetObserverPtr();
++					pressed_key = key_identifier;
++					focus_node->SetPseudoClass("active", true);
++					focus_node->DispatchEvent(EventId::Mousedown, PressParameters(focus_node));
++				}
+ 				event.StopPropagation();
+ 			}
+ 		}
+ 	}
++	else if (event == EventId::Keyup)
++	{
++		if (pressed_element.get() && event.GetParameter<int>("key_identifier", Input::KI_UNKNOWN) == pressed_key)
++		{
++			ReleasePressed(true);
++			event.StopPropagation();
++		}
++	}
++}
++
++Dictionary ElementDocument::PressParameters(Element* element)
++{
++	const Vector2f centre = element->GetAbsoluteOffset(BoxArea::Border) + element->GetBox().GetSize(BoxArea::Border) * 0.5f;
++	return Dictionary{{"button", Variant(0)}, {"mouse_x", Variant(int(centre.x))}, {"mouse_y", Variant(int(centre.y))}};
++}
++
++void ElementDocument::ReleasePressed(bool click)
++{
++	Element* element = pressed_element.get();
++	pressed_element.reset();
++	pressed_key = 0;
++	if (!element)
++		return;
++
++	element->SetPseudoClass("active", false);
++	element->DispatchEvent(EventId::Mouseup, PressParameters(element));
++
++	// Navigating away while the key is held cancels the click, like dragging the pointer off a button.
++	if (click && element == GetFocusLeafNode())
++		element->Click();
+ }
+ 
+ void ElementDocument::OnResize()

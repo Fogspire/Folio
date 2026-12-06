@@ -352,8 +352,8 @@ public:
 	bool RouteGamepadAnalog(const FAnalogInputEvent& AnalogEvent);
 
 private:
-	/** Sends a navigation key both ways, since RmlUi expects a press to be released. */
-	bool SendNavigation(Rml::Input::KeyIdentifier Key, int32 Modifiers);
+	/** Sends a navigation key down, and up too unless the caller releases it when the button comes up. */
+	bool SendNavigation(Rml::Input::KeyIdentifier Key, int32 Modifiers, bool bRelease = true);
 
 	/** Records the device, which the module then publishes to every document. */
 	void NoteDevice(Folio::EInputDevice Device);
@@ -527,5 +527,8 @@ private:
 
 	/** Keys whose press a raw element took, so their release goes to it too. */
 	TSet<FKey> RawKeys;
+
+	/** Pad buttons sent as a held navigation key, and the key their release sends. */
+	TMap<FKey, Rml::Input::KeyIdentifier> HeldNavigation;
 	int32 LastMouseModifiers = 0;
 };

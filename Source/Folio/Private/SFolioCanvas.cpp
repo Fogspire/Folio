@@ -1087,6 +1087,8 @@ void SFolioCanvas::OnMouseLeave(const FPointerEvent& MouseEvent)
 
 FReply SFolioCanvas::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& KeyEvent)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioCanvas::OnKeyDown);
+
 	// The console owns the keyboard while it is up, whoever holds focus.
 	if (Folio::IsConsoleOpen())
 	{
@@ -1187,7 +1189,12 @@ FReply SFolioCanvas::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& Key
 	if (const Rml::Input::KeyIdentifier Nav = Folio::ToNavigationKey(KeyEvent.GetKey(), Extra);
 		Nav != Rml::Input::KI_UNKNOWN)
 	{
-		SendNavigation(Nav, Modifiers | Extra);
+		const bool bHeld = Folio::IsHeldNavigationKey(Nav);
+		SendNavigation(Nav, Modifiers | Extra, !bHeld);
+		if (bHeld)
+		{
+			HeldNavigation.Add(KeyEvent.GetKey(), Nav);
+		}
 		return FReply::Handled();
 	}
 
@@ -1425,11 +1432,17 @@ void SFolioCanvas::OnFocusLost(const FFocusEvent& FocusEvent)
 
 	// A stick held while focus moves elsewhere would otherwise keep repeating into this document.
 	Analog.Reset();
+
+	// The release goes to whoever has focus now. Dropped rather than sent: a click the player never finished
+	// is not one to make for them.
+	HeldNavigation.Reset();
 	SPanel::OnFocusLost(FocusEvent);
 }
 
-bool SFolioCanvas::SendNavigation(const Rml::Input::KeyIdentifier Key, const int32 Modifiers)
+bool SFolioCanvas::SendNavigation(const Rml::Input::KeyIdentifier Key, const int32 Modifiers, const bool bRelease)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioCanvas::SendNavigation);
+
 	Rml::Context* Context = Host.GetContext();
 	if (!Context)
 	{
@@ -1448,7 +1461,10 @@ bool SFolioCanvas::SendNavigation(const Rml::Input::KeyIdentifier Key, const int
 
 	bool bConsumed = !Context->ProcessKeyDown(Key, Modifiers);
 	bConsumed |= Folio::WrapNavigation(*Context, Key, Before);
-	Context->ProcessKeyUp(Key, Modifiers);
+	if (bRelease)
+	{
+		Context->ProcessKeyUp(Key, Modifiers);
+	}
 
 	static const IConsoleVariable* TraceVar =
 		IConsoleManager::Get().FindConsoleVariable(TEXT("folio.Input.Trace"));
@@ -1497,6 +1513,8 @@ void SFolioCanvas::NoteDevice(const Folio::EInputDevice Device)
 
 FReply SFolioCanvas::OnKeyUp(const FGeometry& MyGeometry, const FKeyEvent& KeyEvent)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioCanvas::OnKeyUp);
+
 	// The console owns the keyboard while it is up, whoever holds focus.
 	if (Folio::IsConsoleOpen())
 	{
@@ -1516,6 +1534,15 @@ FReply SFolioCanvas::OnKeyUp(const FGeometry& MyGeometry, const FKeyEvent& KeyEv
 		if (Context)
 		{
 			Host.GetRawInput().Key(*Context, KeyEvent, /*bDown*/ false);
+		}
+		return FReply::Handled();
+	}
+
+	if (Rml::Input::KeyIdentifier Held; HeldNavigation.RemoveAndCopyValue(KeyEvent.GetKey(), Held))
+	{
+		if (Context)
+		{
+			Context->ProcessKeyUp(Held, Folio::ToRmlModifiers(KeyEvent.GetModifierKeys()));
 		}
 		return FReply::Handled();
 	}

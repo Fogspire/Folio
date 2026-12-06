@@ -532,6 +532,8 @@ The navigator is reset on focus loss: a stick held while focus moves elsewhere w
 
 Navigation keys are sent down **and up** together. RmlUi navigates on the press, but an element left believing a key is still held misbehaves the next time that key arrives.
 
+**Confirm is the exception.** Patch 0012 makes RmlUi press the focused element on `KI_RETURN` down (`mousedown`, `:active`) and click it on the matching up, so a confirm that went down and up at once could never be held. The canvas sends a pad's confirm down on the press and keeps the button in `HeldNavigation` until its release, which sends the up; `Folio::IsHeldNavigationKey` names the key that works this way. RmlUi has no notion of key repeat, so the patch treats a second keydown on the element it already pressed as a repeat. Focus loss drops a held confirm without sending its up, because the up would click.
+
 ## Dev tooling is compiled out of Shipping, except one UCLASS
 
 `FolioConsoleCommands.cpp` and `FolioDebugger.cpp` are wrapped in `#if !UE_BUILD_SHIPPING`, so `folio.Show`, `folio.ShowWindow`, `folio.Gate`, `folio.NavTest`, `folio.Debugger`, `folio.MouseMode`, `folio.ReloadTextures` and `folio.Nav.Bind*` do not exist in a retail build. The `folio.Nav.*` console *variables* are unaffected: they are runtime settings and live in `FolioNavigation.cpp`.

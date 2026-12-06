@@ -7,6 +7,7 @@
 #include "MissingAssets.h"
 #include "Options.h"
 #include "FolioCore/FolioBehaviours.h"
+#include "FolioCore/FolioMachine.h"
 
 #include <memory>
 #include <string>
@@ -73,6 +74,11 @@ public:
 
 	/** Prints the element tree with the attributes that drive focus and navigation. */
 	void DumpTree() const;
+
+	/** The document's state machines, which the input script and Studio poke. */
+	FFolioMachines& GetMachines() { return machines; }
+	/** Every machine as `key=state`, comma separated, in document order. Empty without machines. */
+	std::string MachineStates() const;
 
 	/** Renders options.filmstrip_frames frames and reports how often the whole screen changes brightness. */
 	bool CheckFlashing();
@@ -161,6 +167,9 @@ private:
 
 	// Dragging, dropping and closing: the same listener the Unreal host installs.
 	FFolioBehaviours behaviours;
+	FFolioMachines machines;
+	/** Context update and the machine step after it, which every frame and every stepped moment runs. */
+	void UpdateContext();
 	std::vector<std::string> screenshots;
 	std::vector<FocusReport> focus_reports;
 

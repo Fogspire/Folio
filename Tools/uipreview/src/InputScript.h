@@ -11,13 +11,13 @@ class App;
 class Diagnostics;
 
 struct InputStep {
-	enum class Kind { Key, Wait, Click, Text };
+	enum class Kind { Key, Wait, Click, Text, Fire, Set };
 
 	Kind kind = Kind::Key;
 	std::string token;
 	Rml::Input::KeyIdentifier key = Rml::Input::KI_UNKNOWN;
 	int modifiers = 0;
-	/** Selector for Click, literal text for Text, frame count for Wait. */
+	/** Selector for Click, literal text for Text, `[#id ]trigger` for Fire, `[#id ]name=value` for Set. */
 	std::string argument;
 	int frames = 0;
 };
@@ -32,6 +32,8 @@ struct FocusReport {
 	std::string focus;
 	std::string description;
 	std::string screenshot;
+	/** Every state machine as `key=state` after the step, or empty when the document has none. */
+	std::string machines;
 };
 
 /**

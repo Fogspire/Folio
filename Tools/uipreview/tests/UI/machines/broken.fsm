@@ -1,0 +1,7 @@
+/* Mistakes machine_errors.rml expects to be reported at these lines. */
+input go: trigger;
+
+state idle {
+	on go -> nowhere;
+	on stop -> idle;
+}

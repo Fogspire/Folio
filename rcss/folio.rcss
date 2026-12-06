@@ -60,6 +60,9 @@ tab { display: inline-block; }
 
 .is-disabled, :disabled { color: #7f7f7f; }
 
+/* An inline state machine's definition. Its text is read by the machine, never drawn. */
+machine { display: none; }
+
 /*
  * Scrollbars have no default size, and an auto width on one resolves to the full content
  * width of the container it belongs to. So the first time an overflow: auto container

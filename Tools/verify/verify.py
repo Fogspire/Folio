@@ -140,6 +140,7 @@ def main() -> int:
         "missing_assets": {"expect": 5},
         "effect_edges": {"expect": 5},
         "path_errors": {"expect": 5},
+        "machine_errors": {"expect": 5},
     }
 
     # --- Shader parity ----------------------------------------------------------------------
@@ -458,6 +459,70 @@ def main() -> int:
             harness.ok("reduced motion holds a frame")
         else:
             harness.fail("flipbook still plays under reduced motion")
+
+    # --- State machines ---------------------------------------------------------------------
+
+    # A machine is stepped on the document clock, so a filmstrip names the state each frame was drawn
+    # in and the same command always gives the same sequence. Under reduced motion an `on end` must not
+    # wait for an animation the theme has switched off.
+    print("State machines")
+    lamp = tests_dir / "machine_inline.rml"
+    door = tests_dir / "machine.rml"
+    mistakes = tests_dir / "machine_errors.rml"
+    if not lamp.is_file() or not door.is_file() or not mistakes.is_file():
+        harness.fail("missing machine_inline.rml, machine.rml or machine_errors.rml")
+    else:
+        def lamp_filmstrip(label: str, *flags: str) -> tuple[list[str], list[str]]:
+            directory = out / f"machine.{label}"
+            harness.run([str(lamp), "--no-assets-wanted", "--size", "160x120", "--dp-ratio", "1",
+                         "--filmstrip", str(directory), "--filmstrip-frames", "16", "--dt", "50", *flags])
+            manifest = read_json(directory / "filmstrip.json") if (directory / "filmstrip.json").is_file() else {}
+            states = [entry.split("=", 1)[1] for entry in manifest.get("machines", [])]
+            hashes = [hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(directory.glob("frame-*.png"))]
+            return states, hashes
+
+        states, hashes = lamp_filmstrip("play")
+        expected = ["idle"] * 2 + ["warming"] * 3 + ["on"] * 4 + ["cooling"] * 3 + ["off"] * 4
+        if states != expected:
+            harness.fail(f"the lamp stepped {states}, expected {expected}")
+        elif len(hashes) != 16 or hashes[0] != hashes[1] or hashes[2] == hashes[3] or hashes[6] != hashes[7]:
+            harness.fail("the lamp's frames do not move only while it changes state")
+        else:
+            harness.ok("an inline machine steps through after and on end, frame by frame")
+
+        reduced, _ = lamp_filmstrip("reduced", "--reduced-motion")
+        if reduced[:4] != ["idle", "idle", "warming", "on"] or "off" not in reduced or reduced.index("off") >= expected.index("off"):
+            harness.fail(f"under reduced motion the lamp stepped {reduced}; on end should not wait")
+        else:
+            harness.ok("reduced motion does not hold on end")
+
+        result = harness.run([str(door), "--no-assets-wanted", "--size", "480x320", "--dp-ratio", "1", "--keys",
+                              "wait:2,fire:open,fire:close,wait:6,click:#open-button,set:locked=true,fire:open,set:locked=false"])
+        sequence = [line.split("machines=door=", 1)[1].split()[0] for line in result.stdout.splitlines() if "machines=door=" in line]
+        wanted = ["closed", "closed", "open", "closed", "closed", "open", "jammed", "jammed", "closed"]
+        if sequence != wanted:
+            harness.fail(f"the door went {sequence}, expected {wanted}")
+        elif "I-MACHINE-ANNOUNCE" not in result.stdout + result.stderr:
+            harness.fail("the door's announce line was not said on entering jammed")
+        else:
+            harness.ok("triggers, folio-fire, inputs and announce drive a machine from a file")
+
+        locked_data = out / "door.locked.json"
+        locked_data.write_text('{ "locked": true }\n', encoding="utf-8")
+        bound = harness.run([str(door), "--no-assets-wanted", "--size", "480x320", "--data", str(locked_data),
+                             "--keys", "wait:2"])
+        if "machines=door=jammed" not in bound.stdout:
+            harness.fail("an input bound with data-attr-folio-input-locked did not reach the machine")
+        else:
+            harness.ok("a data-bound input reaches the machine")
+
+        reported = harness.run([str(mistakes), "--no-assets-wanted", "--size", "160x120", "--frames", "1",
+                                "--screenshot", str(out / "machine_errors.png")])
+        text = reported.stdout + reported.stderr
+        if not all(place in text for place in ("broken.fsm:5:", "broken.fsm:6:", "machine_errors.rml:15:")):
+            harness.fail("machine mistakes were not reported at their file and line")
+        else:
+            harness.ok("mistakes are reported at their file and line, inline ones included")
 
     # --- Presentation settings --------------------------------------------------------------
 

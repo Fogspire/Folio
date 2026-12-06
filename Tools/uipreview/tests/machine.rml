@@ -1,0 +1,21 @@
+<rml>
+<head>
+	<title>state machine</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			The door machine from UI/machines/door.fsm. verify.py fires its triggers with --keys, clicks the
+			button carrying folio-fire, and binds `locked` from UI/mock/door.json.
+		*/
+		body { background-color: #16161c; color: #e8e8f0; font-size: 16dp; width: 100%; height: 100%; padding: 16dp; }
+		.door { width: 120dp; height: 160dp; background-color: #6b8afd; transition: transform 0.15s linear-in-out; }
+		.door[folio-state=opening], .door[folio-state=open] { transform: translateX(160dp); }
+		.door.jammed { background-color: #d9534f; }
+		button { margin-top: 12dp; padding: 6dp 12dp; background-color: #33333d; }
+	</style>
+</head>
+<body data-model="door">
+	<div id="door" class="door" folio-machine="UI/machines/door.fsm" data-attr-folio-input-locked="locked"></div>
+	<button id="open-button" folio-fire="#door open">Open</button>
+</body>
+</rml>

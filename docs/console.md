@@ -101,6 +101,8 @@ The engine's counterparts to `uipreview`'s flags, so both renderers can be asked
 |---|---|
 | `folio.Bake <document> <selector> <out.png> [w] [h] [downscale]` | Renders one element alone, on nothing, cropped to its box, as a PNG with alpha, so an effect costing a render target every frame becomes a texture. Only this renderer draws `box-shadow`, `filter`, `backdrop-filter` and `mask-image` as the game does. `downscale` renders at [w]x[h] and writes a fraction of that, for a soft full-screen wash. |
 | `folio.Surface.Shot <document> <out.png> [w] [h]` | Renders a document the way a surface does and writes a PNG: the document alone on a transparent ground. |
+| `folio.Screen.Shot <document> <out.png> [dp] [frames]` | Draws a document on the game viewport over black, as a screen document draws, and writes what reached the backbuffer. The picture is the viewport's size, so launch with `-resx` and `-resy`. Shots queue and run one after another. |
+| `folio.Screen.QuitWhenDone` | Quits once every queued `folio.Screen.Shot` is written, so `-ExecCmds` can end a run with it. |
 | `folio.Metrics.Report <document> <out.json> [w] [h] [dp]` | The same report `uipreview --metrics-report` writes, so where text landed can be diffed between renderers. |
 
 ## Gates

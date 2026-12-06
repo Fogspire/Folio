@@ -15,6 +15,7 @@ namespace {
 const char* const shader_vert = R"(#version 330
 uniform vec2 _translate;
 uniform mat4 _transform;
+uniform vec2 _colourMode;
 
 in vec2 inPosition;
 in vec4 inColor0;
@@ -23,17 +24,26 @@ in vec2 inTexCoord0;
 out vec2 fragTexCoord;
 out vec4 fragColor;
 
+vec3 SrgbToLinear(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
 void main() {
 	fragTexCoord = inTexCoord0;
 	fragColor = inColor0;
+
+	// Slate is handed text colour straight and decodes it, and the material premultiplies in linear.
+	// Decoding the premultiplied colour instead darkens every partly covered pixel.
+	if (_colourMode.x > 0.5 && inColor0.a > 0.0)
+		fragColor.rgb = SrgbToLinear(clamp(inColor0.rgb / inColor0.a, 0.0, 1.0)) * inColor0.a;
+
 	gl_Position = _transform * vec4(inPosition + _translate, 0.0, 1.0);
 }
 )";
 
 // FOLIO_MSDF_GLSL_BEGIN
 // Translation of Shaders/Private/FolioMsdf.ush. Keep the two in step; the parity script diffs
-// them after a fixed token mapping, and it is the only thing that catches drift, because the two
-// renderers' colour pipelines differ enough that a screenshot comparison never would.
+// them after a fixed token mapping, which catches drift in the maths before any screenshot is taken.
 const char* const shader_frag = R"(#version 330
 uniform sampler2D _atlas;
 uniform vec2 _unitRange;
@@ -46,11 +56,20 @@ uniform sampler2D _fill;
 uniform vec2 _fillUvScale;
 uniform float _fillStrength;
 uniform float _viewportHeight;
+uniform vec2 _colourMode;
 
 in vec2 fragTexCoord;
 in vec4 fragColor;
 
 out vec4 finalColor;
+
+// FOLIO_MSDF_HOST_BEGIN
+// The colour pipeline is the host's: Slate encodes the material's output for the backbuffer.
+vec3 LinearToSrgb(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+// FOLIO_MSDF_HOST_END
 
 float FolioMsdfMedian(vec3 Field) {
 	return max(min(Field.r, Field.g), min(max(Field.r, Field.g), Field.b));
@@ -102,6 +121,11 @@ void main() {
 	}
 
 	finalColor = Result;
+
+	// FOLIO_MSDF_HOST_BEGIN
+	if (_colourMode.y > 0.5)
+		finalColor.rgb = LinearToSrgb(finalColor.rgb);
+	// FOLIO_MSDF_HOST_END
 }
 )";
 // FOLIO_MSDF_GLSL_END
@@ -194,15 +218,18 @@ bool MsdfProgram::Initialise(std::string& error)
 	uniform_fill_uv_scale = glGetUniformLocation(program, "_fillUvScale");
 	uniform_fill_strength = glGetUniformLocation(program, "_fillStrength");
 	uniform_viewport_height = glGetUniformLocation(program, "_viewportHeight");
+	uniform_colour_mode = glGetUniformLocation(program, "_colourMode");
 
 	return true;
 }
 
 void MsdfProgram::Bind(const Rml::Matrix4f& transform, Rml::Vector2f translation, unsigned int texture,
 	Rml::Vector2f unit_range, const Folio::FMsdfEffectParams& effect, float sharpen,
-	unsigned int fill, float viewport_height)
+	unsigned int fill, float viewport_height, bool decode, bool encode)
 {
 	glUseProgram(program);
+
+	glUniform2f(uniform_colour_mode, decode ? 1.0f : 0.0f, encode ? 1.0f : 0.0f);
 
 	glUniformMatrix4fv(uniform_transform, 1, GL_FALSE, transform.data());
 	glUniform2fv(uniform_translate, 1, &translation.x);

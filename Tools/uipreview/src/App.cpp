@@ -175,6 +175,7 @@ bool App::Initialise()
 		backend_options,
 		[this]() {
 			auto owned = Rml::MakeUnique<PreviewRenderInterface>(diagnostics, missing_assets);
+			owned->SetSlateColour(!options.after_tonemap);
 			render_interface = owned.get();
 			return Rml::UniquePtr<RenderInterface_GL3>(std::move(owned));
 		},

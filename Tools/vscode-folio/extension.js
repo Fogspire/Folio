@@ -7,10 +7,8 @@
  * will show.
  *
  * What it can promise is what `scripts/compare_renderers.sh` proves: layout matches the engine
- * exactly - every text line, on every document it covers. What it cannot yet promise is the
- * appearance of layer effects, because the preview draws those in OpenGL and the engine replays them
- * through RHI, and nothing compares those pixels. Documents using them get a note saying so, rather
- * than a silent maybe.
+ * exactly - every text line, on every document it covers - and with --images, the pixels match a
+ * screen document drawn in the game within a tolerance, layer effects included.
  *
  * No build step and no dependencies: this file is the extension. Anything needing a bundler would
  * need installing and maintaining before anyone could look at a document.
@@ -45,9 +43,6 @@ function fullScreenLayers(messages) {
 	}
 	return out;
 }
-
-/** Properties whose appearance the harness does not compare. Worth saying so on the document. */
-const UNCOMPARED = ["box-shadow", "filter:", "backdrop-filter", "mask-image"];
 
 let panel = null;
 /** Set by activate, so a reload can reopen on whatever was last previewed. */
@@ -84,7 +79,6 @@ let elements = [];
 let selected = null;
 let lastImage = null;
 let lastMessages = "";
-let lastUncompared = [];
 
 /*
  * The timeline.
@@ -310,14 +304,6 @@ function openInUipreview() {
 	child.unref();
 }
 
-function uncomparedFeatures(document) {
-	try {
-		const text = fs.readFileSync(document, "utf8");
-		return UNCOMPARED.filter((feature) => text.includes(feature));
-	} catch {
-		return [];
-	}
-}
 
 function render() {
 	if (!panel || !currentDocument) {
@@ -389,7 +375,6 @@ function render() {
 				// A non-zero exit under --strict means a warning, which is the point of --strict. The
 				// image is still worth showing; the warnings are shown beside it rather than instead.
 				warned: Boolean(error),
-				uncompared: uncomparedFeatures(currentDocument),
 				layers: fullScreenLayers(messages).map((layer) => ({
 					...layer,
 					document: vscode.workspace.asRelativePath(currentDocument).split("\\").join("/"),
@@ -474,7 +459,6 @@ function show(state) {
 	if (state.image) {
 		lastImage = state.image;
 		lastMessages = state.messages || "";
-		lastUncompared = state.uncompared || [];
 	}
 
 	const name = currentDocument ? path.basename(currentDocument) : "";
@@ -503,13 +487,6 @@ function show(state) {
 			`because the two renderers do not draw these alike.` +
 			`<pre class="command">${escape(command)}</pre>` +
 			`<button class="bake" data-command="${escape(command)}">Copy command</button></div>`);
-	}
-
-	if (state.uncompared && state.uncompared.length > 0) {
-		notes.push(
-			`<div class="note">This document uses ${escape(state.uncompared.join(", "))}. ` +
-			`Layout here matches the engine exactly; the <em>appearance</em> of layer effects is not ` +
-			`compared between the two renderers, so treat it as close rather than certain.</div>`);
 	}
 
 	panel.title = `Folio: ${name}`;

@@ -49,6 +49,11 @@ target_compile_definitions(uipreview_core PUBLIC
 	WIN32_LEAN_AND_MEAN
 )
 
+# No multisampling on layers: the engine has none, and a partly covered antialiasing skirt then
+# resolves to a different colour than Slate draws.
+set_source_files_properties("${rmlui_SOURCE_DIR}/Backends/RmlUi_Renderer_GL3.cpp"
+	PROPERTIES COMPILE_DEFINITIONS RMLUI_NUM_MSAA_SAMPLES=0)
+
 target_link_libraries(uipreview_core PUBLIC
 	RmlUi::Core
 	RmlUi::Debugger

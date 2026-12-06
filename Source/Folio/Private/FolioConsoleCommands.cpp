@@ -1799,11 +1799,9 @@ namespace
 	 *
 	 *   folio.Metrics.Report UI/examples/panel.rml Saved/panel.engine.json 1280 720
 	 *
-	 * The point of the whole exercise: two renderers can only be held to each other by something
-	 * exact, and pixels are not it. The colour pipelines differ by design - the preview does no sRGB
-	 * conversion where Slate linearises vertex colour and applies display gamma - so an image diff
-	 * reports a difference on every document and means nothing. Where text was laid out does not
-	 * differ by design, and a report of it diffs to nothing when the two agree.
+	 * Layout is held to the preview exactly, which a picture cannot do: an image diff needs a tolerance,
+	 * and a report of where text was laid out diffs to nothing when the two agree. folio.Screen.Shot is
+	 * the picture, for what a report cannot see.
 	 *
 	 * The schema is uipreview's, field for field, so one comparison reads both.
 	 */

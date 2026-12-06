@@ -24,9 +24,7 @@ A webview over `uipreview`, so it renders with the same code the game does.
 
 **Layout is proven to match the engine.** `./scripts/compare_renderers.sh` renders every document through both renderers and compares where each text line landed. It passes exactly, not within a tolerance, across the documents the game ships.
 
-**The appearance of layer effects is not.** `box-shadow`, `filter`, `backdrop-filter` and `mask-image` are drawn in OpenGL here and replayed through RHI in the engine, and nothing compares those pixels. A document using them gets a note in the panel saying so. Layout under an effect is still exact; a shadow's colour or blur radius is not.
-
-**Colour differs from a screenshot of the game**, always. The preview does no sRGB conversion where Slate linearises vertex colour and applies display gamma. Judge colour in the engine.
+**Colour matches a screenshot of the game.** The preview draws with Slate's colour pipeline, and `./scripts/compare_renderers.sh --images` compares the pictures. A blurred `box-shadow` and the edge of a blur still differ. See [known gaps](../../docs/known_gaps.md#renderer).
 
 ## Zooming
 

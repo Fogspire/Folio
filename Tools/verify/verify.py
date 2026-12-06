@@ -14,8 +14,8 @@ noticed by eye.
 Images. Screenshots of the scale, weight and typography documents. These are for a person to look at -
 the distance field case is about how text reads at 8x magnification and at 10dp, and neither is a number.
 
-Nothing here asserts against a committed golden image. The two renderers' colour pipelines differ,
-displays differ, and a harness that cries wolf gets ignored.
+Only a few shots are held to a committed reference, pixel for pixel within a driver's rounding. Comparing
+against the engine is compare_renderers.sh --images.
 """
 
 from __future__ import annotations

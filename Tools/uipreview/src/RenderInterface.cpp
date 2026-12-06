@@ -444,7 +444,8 @@ void PreviewRenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry
 		: ResolveFill(binding->second.effect.FillImage);
 
 	msdf_program.Bind(GetTransform(), translation, binding->second.texture, binding->second.unit_range,
-		binding->second.effect, msdf_sharpen, fill, float(viewport.y));
+		binding->second.effect, msdf_sharpen, fill, float(viewport.y), IsSlateColour(),
+		IsSlateColour() && IsTargetEncoded());
 
 	glBindVertexArray(shadow->second.msdf.vao);
 	glDrawElements(GL_TRIANGLES, shadow->second.msdf.index_count, GL_UNSIGNED_INT, nullptr);
@@ -593,12 +594,14 @@ Rml::CompiledFilterHandle PreviewRenderInterface::CompileFilter(const Rml::Strin
 		auto filter = std::make_unique<CustomFilter>();
 		if (name == "glow")
 		{
-			const Rml::ColourbPremultiplied colour = Rml::Get(parameters, "color", Rml::Colourb(255, 255, 255, 255)).ToPremultiplied();
+			// Premultiplied in whichever space the layer holds, as the engine tints its halo.
+			const Rml::Colourb colour = Rml::Get(parameters, "color", Rml::Colourb(255, 255, 255, 255));
+			const float alpha = colour.alpha / 255.0f;
 			filter->halo = true;
-			filter->colour[0] = colour.red / 255.0f;
-			filter->colour[1] = colour.green / 255.0f;
-			filter->colour[2] = colour.blue / 255.0f;
-			filter->colour[3] = colour.alpha / 255.0f;
+			filter->colour[0] = LayerColour(colour.red / 255.0f) * alpha;
+			filter->colour[1] = LayerColour(colour.green / 255.0f) * alpha;
+			filter->colour[2] = LayerColour(colour.blue / 255.0f) * alpha;
+			filter->colour[3] = alpha;
 			filter->sigma = Rml::Get(parameters, "sigma", 0.0f);
 			filter->strength = Rml::Get(parameters, "strength", 1.0f);
 		}
@@ -606,6 +609,16 @@ Rml::CompiledFilterHandle PreviewRenderInterface::CompileFilter(const Rml::Strin
 		{
 			filter->shader = Rml::Get(parameters, "name", Rml::String());
 			Folio::DecodeShaderFilterArgs(Rml::Get(parameters, "args", Rml::String()), filter->args);
+
+			// A colour argument reaches the engine's shader decoded, like every colour on a layer.
+			for (Folio::FShaderFilterArg& arg : filter->args)
+			{
+				if (arg.Kind == Folio::FShaderFilterArg::EKind::Colour)
+				{
+					for (int channel = 0; channel < 3; ++channel)
+						arg.Colour[channel] = LayerColour(arg.Colour[channel]);
+				}
+			}
 		}
 
 		const Rml::CompiledFilterHandle handle = CompileCustomFilter(filter.get());
@@ -631,6 +644,14 @@ void PreviewRenderInterface::ReleaseFilter(Rml::CompiledFilterHandle filter)
 	outside_blurs.erase(filter);
 	RenderInterface_GL3::ReleaseFilter(filter);
 	custom_filters.erase(filter);
+}
+
+float PreviewRenderInterface::LayerColour(const float encoded) const
+{
+	if (!IsSlateColour())
+		return encoded;
+
+	return encoded <= 0.04045f ? encoded / 12.92f : std::pow((encoded + 0.055f) / 1.055f, 2.4f);
 }
 
 void PreviewRenderInterface::RenderCustomFilter(void* user_data, unsigned int source_texture, int width, int height)
@@ -793,6 +814,18 @@ void PreviewRenderInterface::RenderShader(Rml::CompiledShaderHandle shader,
 	const auto found = shader_effects.find(shader);
 	if (found == shader_effects.end())
 	{
+		// The engine bakes a gradient for the box its texture coordinates reach, and draws the bake.
+		if (const auto shadow = shadow_geometry.find(geometry); shadow != shadow_geometry.end() && !shadow->second.vertices.empty())
+		{
+			Rml::Vector2f extent = shadow->second.vertices[0].tex_coord;
+			for (const Rml::Vertex& vertex : shadow->second.vertices)
+			{
+				extent.x = std::max(extent.x, vertex.tex_coord.x);
+				extent.y = std::max(extent.y, vertex.tex_coord.y);
+			}
+			SetGradientBakeBox(Rml::Vector2f(std::max(extent.x, 1.0f), std::max(extent.y, 1.0f)));
+		}
+
 		RenderInterface_GL3::RenderShader(shader, geometry, translation, texture);
 		return;
 	}

@@ -1,0 +1,444 @@
+From: Folio
+Subject: [PATCH] GL3 backend: draw with Unreal's Slate colour pipeline
+
+    Folio's preview exists to show what the engine shows, and upstream's GL3 renderer keeps every value
+    gamma encoded. Slate does not: it decodes vertex colours and sRGB textures to linear, interpolates
+    and filters there, and encodes again on output into an eight bit backbuffer that blends encoded
+    values. Folio's layers are eight bit targets holding linear values, so filters, blurs and blending
+    inside a layer happen in linear light, and compositing a layer to the screen encodes it.
+
+    SetSlateColour turns this on. Vertex colours are decoded in the vertex shader, art is uploaded as
+    SRGB8_ALPHA8, a draw into the base layer encodes its output, and pushed layers hold linear values.
+    A backdrop copied out of the base layer keeps its encoding there and back. Drop shadow colour is
+    premultiplied in linear, as the engine's halo pass tints. Off, nothing changes from upstream.
+
+    Gradients interpolate linearly between stops, as CSS specifies and as the engine bakes them,
+    rather than with smoothstep. SetGradientBakeBox draws the next gradient the way the engine does,
+    from a texture of at most 256 texels a side sampled with bilinear filtering, so a hard stop over a
+    large box is as soft in the preview as on screen.
+
+    Needed by uipreview and Folio Studio so a screenshot matches the engine's. Not upstreamable as is:
+    it is specific to matching Slate.
+---
+diff --git a/Backends/RmlUi_Renderer_GL3.h b/Backends/RmlUi_Renderer_GL3.h
+index f8af824..c9b2c0d 100644
+--- a/Backends/RmlUi_Renderer_GL3.h
++++ b/Backends/RmlUi_Renderer_GL3.h
+@@ -84,6 +84,20 @@ public:
+ 	const Rml::Matrix4f& GetTransform() const;
+ 	void ResetProgram();
+ 
++	// Draws with Unreal's Slate colour pipeline rather than upstream's all-encoded one. Vertex colours and art are
++	// decoded to linear, pushed layers hold linear values and filters run on them, and whatever lands on the base
++	// layer is encoded on the way out, so the base layer blends encoded values as Slate's backbuffer does. Set it
++	// before any texture is created: art is uploaded as sRGB only while it is on.
++	void SetSlateColour(bool enable) { slate_colour = enable; }
++	bool IsSlateColour() const { return slate_colour; }
++
++	// Whether the layer being drawn into holds encoded values, so that a draw into it has to encode its output.
++	bool IsTargetEncoded() const;
++
++	// Draws the next gradient as the engine does, from a texture baked for a box of this size in the gradient's own
++	// pixel space, rather than evaluated exactly. Applies to one RenderShader call.
++	void SetGradientBakeBox(Rml::Vector2f box) { gradient_bake_box = box; }
++
+ protected:
+ 	// A filter drawn by a derived class. The handle is released through ReleaseFilter like any other.
+ 	Rml::CompiledFilterHandle CompileCustomFilter(void* user_data);
+@@ -97,6 +111,7 @@ private:
+ 	void UseProgram(ProgramId program_id);
+ 	int GetUniformLocation(UniformId uniform_id) const;
+ 	void SubmitTransformUniform(Rml::Vector2f translation);
++	void SubmitColourMode(bool decode, bool encode);
+ 
+ 	void BlitLayerToPostprocessPrimary(Rml::LayerHandle layer_handle);
+ 	void RenderFilters(Rml::Span<const Rml::CompiledFilterHandle> filter_handles);
+@@ -118,6 +133,11 @@ private:
+ 	Rml::Rectanglei scissor_state;
+ 
+ 	unsigned int target_framebuffer = 0;
++
++	bool slate_colour = false;
++	// Per layer handle, whether its contents are encoded. Only the base layer and a backdrop copied from it are.
++	Rml::Vector<bool> layer_encoded;
++	Rml::Vector2f gradient_bake_box;
+ 	int viewport_width = 0;
+ 	int viewport_height = 0;
+ 	int viewport_offset_x = 0;
+diff --git a/Backends/RmlUi_Renderer_GL3.cpp b/Backends/RmlUi_Renderer_GL3.cpp
+index aae495c..dc86535 100644
+--- a/Backends/RmlUi_Renderer_GL3.cpp
++++ b/Backends/RmlUi_Renderer_GL3.cpp
+@@ -8,6 +8,7 @@
+ #include <RmlUi/Core/Platform.h>
+ #include <RmlUi/Core/SystemInterface.h>
+ #include <algorithm>
++#include <cmath>
+ #include <string.h>
+ 
+ #if defined RMLUI_PLATFORM_WIN32_NATIVE
+@@ -47,7 +48,14 @@
+ #define RMLUI_SHADER_HEADER \
+ 	RMLUI_SHADER_HEADER_VERSION "#define MAX_NUM_STOPS " RMLUI_STRINGIFY(MAX_NUM_STOPS) "\n#line " RMLUI_STRINGIFY(__LINE__) "\n"
+ 
+-static const char* shader_vert_main = RMLUI_SHADER_HEADER R"(
++// The IEC sRGB transfer curve both ways, for the Slate colour pipeline. _colourMode.x decodes the colour that
++// arrives, _colourMode.y encodes the colour that leaves; both stay zero unless SetSlateColour is on.
++#define RMLUI_SHADER_COLOUR \
++	"uniform vec2 _colourMode;\n" \
++	"vec3 SrgbToLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }\n" \
++	"vec3 LinearToSrgb(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }\n"
++
++static const char* shader_vert_main = RMLUI_SHADER_HEADER RMLUI_SHADER_COLOUR R"(
+ uniform vec2 _translate;
+ uniform mat4 _transform;
+ 
+@@ -61,6 +69,8 @@ out vec4 fragColor;
+ void main() {
+ 	fragTexCoord = inTexCoord0;
+ 	fragColor = inColor0;
++	if (_colourMode.x > 0.5)
++		fragColor.rgb = SrgbToLinear(inColor0.rgb);
+ 
+ 	vec2 translatedPos = inPosition + _translate;
+ 	vec4 outPos = _transform * vec4(translatedPos, 0.0, 1.0);
+@@ -68,7 +78,7 @@ void main() {
+     gl_Position = outPos;
+ }
+ )";
+-static const char* shader_frag_texture = RMLUI_SHADER_HEADER R"(
++static const char* shader_frag_texture = RMLUI_SHADER_HEADER RMLUI_SHADER_COLOUR R"(
+ uniform sampler2D _tex;
+ in vec2 fragTexCoord;
+ in vec4 fragColor;
+@@ -78,9 +88,11 @@ out vec4 finalColor;
+ void main() {
+ 	vec4 texColor = texture(_tex, fragTexCoord);
+ 	finalColor = fragColor * texColor;
++	if (_colourMode.y > 0.5)
++		finalColor.rgb = LinearToSrgb(finalColor.rgb);
+ }
+ )";
+-static const char* shader_frag_color = RMLUI_SHADER_HEADER R"(
++static const char* shader_frag_color = RMLUI_SHADER_HEADER RMLUI_SHADER_COLOUR R"(
+ in vec2 fragTexCoord;
+ in vec4 fragColor;
+ 
+@@ -88,12 +100,14 @@ out vec4 finalColor;
+ 
+ void main() {
+ 	finalColor = fragColor;
++	if (_colourMode.y > 0.5)
++		finalColor.rgb = LinearToSrgb(finalColor.rgb);
+ }
+ )";
+ 
+ enum class ShaderGradientFunction { Linear, Radial, Conic, RepeatingLinear, RepeatingRadial, RepeatingConic }; // Must match shader definitions below.
+ 
+-static const char* shader_frag_gradient = RMLUI_SHADER_HEADER R"(
++static const char* shader_frag_gradient = RMLUI_SHADER_HEADER RMLUI_SHADER_COLOUR R"(
+ #define LINEAR 0
+ #define RADIAL 1
+ #define CONIC 2
+@@ -108,6 +122,10 @@ uniform vec2 _v;   // linear: vector to ending point, radial: 2d curvature (inve
+ uniform vec4 _stop_colors[MAX_NUM_STOPS];
+ uniform float _stop_positions[MAX_NUM_STOPS]; // normalized, 0 -> starting point, 1 -> ending point
+ uniform int _num_stops;
++// The engine evaluates a gradient into a texture of at most 256 texels a side, at texel corners spread over the
++// box, and draws the texture filtered. Zero texels evaluates every fragment exactly instead.
++uniform vec2 _bakeTexels;
++uniform vec2 _bakeBox;
+ 
+ in vec2 fragTexCoord;
+ in vec4 fragColor;
+@@ -116,30 +134,35 @@ out vec4 finalColor;
+ vec4 mix_stop_colors(float t) {
+ 	vec4 color = _stop_colors[0];
+ 
++	// Linear between stops, as CSS specifies and as the engine bakes it. Coincident stops are a hard edge.
+ 	for (int i = 1; i < _num_stops; i++)
+-		color = mix(color, _stop_colors[i], smoothstep(_stop_positions[i-1], _stop_positions[i], t));
++	{
++		float span = _stop_positions[i] - _stop_positions[i-1];
++		float weight = span > 0.0 ? clamp((t - _stop_positions[i-1]) / span, 0.0, 1.0) : step(_stop_positions[i], t);
++		color = mix(color, _stop_colors[i], weight);
++	}
+ 
+ 	return color;
+ }
+ 
+-void main() {
++vec4 stop_colour_at(vec2 position) {
+ 	float t = 0.0;
+ 
+ 	if (_func == LINEAR || _func == REPEATING_LINEAR)
+ 	{
+ 		float dist_square = dot(_v, _v);
+-		vec2 V = fragTexCoord - _p;
++		vec2 V = position - _p;
+ 		t = dot(_v, V) / dist_square;
+ 	}
+ 	else if (_func == RADIAL || _func == REPEATING_RADIAL)
+ 	{
+-		vec2 V = fragTexCoord - _p;
++		vec2 V = position - _p;
+ 		t = length(_v * V);
+ 	}
+ 	else if (_func == CONIC || _func == REPEATING_CONIC)
+ 	{
+ 		mat2 R = mat2(_v.x, -_v.y, _v.y, _v.x);
+-		vec2 V = R * (fragTexCoord - _p);
++		vec2 V = R * (position - _p);
+ 		t = 0.5 + atan(-V.x, V.y) / (2.0 * PI);
+ 	}
+ 
+@@ -150,7 +173,43 @@ void main() {
+ 		t = t0 + mod(t - t0, t1 - t0);
+ 	}
+ 
+-	finalColor = fragColor * mix_stop_colors(t);
++	return mix_stop_colors(t);
++}
++
++vec4 decoded(vec4 colour) {
++	if (_colourMode.x > 0.5)
++		colour.rgb = SrgbToLinear(colour.rgb);
++	return colour;
++}
++
++// One texel of the engine's bake: stored as bytes, and decoded by the sampler before it filters.
++vec4 baked_texel(vec2 texel) {
++	vec2 spacing = vec2(_bakeTexels.x > 1.0 ? _bakeBox.x / (_bakeTexels.x - 1.0) : 0.0,
++		_bakeTexels.y > 1.0 ? _bakeBox.y / (_bakeTexels.y - 1.0) : 0.0);
++	return decoded(floor(stop_colour_at(texel * spacing) * 255.0 + 0.5) / 255.0);
++}
++
++void main() {
++	vec4 stops;
++	if (_bakeTexels.x > 0.0)
++	{
++		vec2 at = fragTexCoord / _bakeBox * _bakeTexels - 0.5;
++		vec2 low = floor(at);
++		vec2 weight = at - low;
++		vec2 last = _bakeTexels - 1.0;
++		vec2 a = clamp(low, vec2(0.0), last);
++		vec2 b = clamp(low + 1.0, vec2(0.0), last);
++		stops = mix(mix(baked_texel(vec2(a.x, a.y)), baked_texel(vec2(b.x, a.y)), weight.x),
++			mix(baked_texel(vec2(a.x, b.y)), baked_texel(vec2(b.x, b.y)), weight.x), weight.y);
++	}
++	else
++	{
++		stops = decoded(stop_colour_at(fragTexCoord));
++	}
++
++	finalColor = fragColor * stops;
++	if (_colourMode.y > 0.5)
++		finalColor.rgb = LinearToSrgb(finalColor.rgb);
+ }
+ )";
+ 
+@@ -192,13 +251,17 @@ void main() {
+     gl_Position = vec4(inPosition, 0.0, 1.0);
+ }
+ )";
+-static const char* shader_frag_passthrough = RMLUI_SHADER_HEADER R"(
++static const char* shader_frag_passthrough = RMLUI_SHADER_HEADER RMLUI_SHADER_COLOUR R"(
+ uniform sampler2D _tex;
+ in vec2 fragTexCoord;
+ out vec4 finalColor;
+ 
+ void main() {
+ 	finalColor = texture(_tex, fragTexCoord);
++	if (_colourMode.x > 0.5)
++		finalColor.rgb = SrgbToLinear(finalColor.rgb);
++	if (_colourMode.y > 0.5)
++		finalColor.rgb = LinearToSrgb(finalColor.rgb);
+ }
+ )";
+ static const char* shader_frag_color_matrix = RMLUI_SHADER_HEADER R"(
+@@ -335,6 +398,9 @@ enum class UniformId {
+ 	NumStops,
+ 	Value,
+ 	Dimensions,
++	ColourMode,
++	BakeTexels,
++	BakeBox,
+ 	Count,
+ };
+ 
+@@ -342,7 +408,7 @@ namespace Gfx {
+ 
+ static const char* const program_uniform_names[(size_t)UniformId::Count] = {"_translate", "_transform", "_tex", "_color", "_color_matrix",
+ 	"_texelOffset", "_texCoordMin", "_texCoordMax", "_texMask", "_weights[0]", "_func", "_p", "_v", "_stop_colors[0]", "_stop_positions[0]",
+-	"_num_stops", "_value", "_dimensions"};
++	"_num_stops", "_value", "_dimensions", "_colourMode", "_bakeTexels", "_bakeBox"};
+ 
+ enum class VertexAttribute { Position, Color0, TexCoord0, Count };
+ static const char* const vertex_attribute_names[(size_t)VertexAttribute::Count] = {"inPosition", "inColor0", "inTexCoord0"};
+@@ -692,7 +758,7 @@ static void DestroyFramebuffer(FramebufferData& fb)
+ 	fb = {};
+ }
+ 
+-static GLuint CreateTexture(Rml::Span<const Rml::byte> source_data, Rml::Vector2i source_dimensions)
++static GLuint CreateTexture(Rml::Span<const Rml::byte> source_data, Rml::Vector2i source_dimensions, bool srgb)
+ {
+ 	GLuint texture_id = 0;
+ 	glGenTextures(1, &texture_id);
+@@ -701,7 +767,8 @@ static GLuint CreateTexture(Rml::Span<const Rml::byte> source_data, Rml::Vector2
+ 
+ 	glBindTexture(GL_TEXTURE_2D, texture_id);
+ 
+-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, source_dimensions.x, source_dimensions.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, source_data.data());
++	glTexImage2D(GL_TEXTURE_2D, 0, srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, source_dimensions.x, source_dimensions.y, 0, GL_RGBA,
++		GL_UNSIGNED_BYTE, source_data.data());
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+ 
+@@ -884,6 +951,8 @@ void RenderInterface_GL3::BeginFrame()
+ 	SetTransform(nullptr);
+ 
+ 	render_layers.BeginFrame(viewport_width, viewport_height);
++	// The base layer stands in for Slate's backbuffer, which holds encoded values. A pushed layer holds linear ones.
++	layer_encoded.assign(1, true);
+ 	glBindFramebuffer(GL_FRAMEBUFFER, render_layers.GetTopLayer().framebuffer);
+ 	glClear(GL_COLOR_BUFFER_BIT);
+ 
+@@ -1271,7 +1340,8 @@ Rml::TextureHandle RenderInterface_GL3::GenerateTexture(Rml::Span<const Rml::byt
+ {
+ 	RMLUI_ASSERT(source_data.data() && source_data.size() == size_t(source_dimensions.x * source_dimensions.y * 4));
+ 
+-	GLuint texture_id = Gfx::CreateTexture(source_data, source_dimensions);
++	// Art is sRGB to the engine, which samples it decoded.
++	GLuint texture_id = Gfx::CreateTexture(source_data, source_dimensions, slate_colour);
+ 	if (texture_id == 0)
+ 	{
+ 		Rml::Log::Message(Rml::Log::LT_ERROR, "Failed to generate texture.");
+@@ -1299,6 +1369,11 @@ void RenderInterface_GL3::DrawFullscreenQuad(Rml::Vector2f uv_offset, Rml::Vecto
+ 	ReleaseGeometry(geometry);
+ }
+ 
++static float SrgbToLinear(float value)
++{
++	return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
++}
++
+ static Rml::Colourf ConvertToColorf(Rml::ColourbPremultiplied c0)
+ {
+ 	Rml::Colourf result;
+@@ -1485,6 +1560,7 @@ struct CompiledFilter {
+ 	// Drop shadow
+ 	Rml::Vector2f offset;
+ 	Rml::ColourbPremultiplied color;
++	Rml::Colourb straight_color;
+ 
+ 	// ColorMatrix
+ 	Rml::Matrix4f color_matrix;
+@@ -1521,7 +1597,8 @@ Rml::CompiledFilterHandle RenderInterface_GL3::CompileFilter(const Rml::String&
+ 	{
+ 		filter.type = FilterType::DropShadow;
+ 		filter.sigma = Rml::Get(parameters, "sigma", 0.f);
+-		filter.color = Rml::Get(parameters, "color", Rml::Colourb()).ToPremultiplied();
++		filter.straight_color = Rml::Get(parameters, "color", Rml::Colourb());
++		filter.color = filter.straight_color.ToPremultiplied();
+ 		filter.offset = Rml::Get(parameters, "offset", Rml::Vector2f(0.f));
+ 	}
+ 	else if (name == "brightness")
+@@ -1724,6 +1801,15 @@ void RenderInterface_GL3::RenderShader(Rml::CompiledShaderHandle shader_handle,
+ 		glUniform1fv(GetUniformLocation(UniformId::StopPositions), num_stops, shader.stop_positions.data());
+ 		glUniform4fv(GetUniformLocation(UniformId::StopColors), num_stops, shader.stop_colors[0]);
+ 
++		// The engine's texture size for the box: one texel a pixel, capped at 256.
++		const Rml::Vector2f bake_texels = gradient_bake_box.x > 0.f
++			? Rml::Vector2f(Rml::Math::Clamp(Rml::Math::RoundUp(gradient_bake_box.x), 1.f, 256.f),
++				  Rml::Math::Clamp(Rml::Math::RoundUp(gradient_bake_box.y), 1.f, 256.f))
++			: Rml::Vector2f(0.f);
++		glUniform2f(GetUniformLocation(UniformId::BakeTexels), bake_texels.x, bake_texels.y);
++		glUniform2f(GetUniformLocation(UniformId::BakeBox), gradient_bake_box.x, gradient_bake_box.y);
++		gradient_bake_box = {};
++
+ 		SubmitTransformUniform(translation);
+ 		glBindVertexArray(geometry.vao);
+ 		glDrawElements(GL_TRIANGLES, geometry.draw_count, GL_UNSIGNED_INT, (const GLvoid*)0);
+@@ -1815,6 +1901,14 @@ void RenderInterface_GL3::RenderFilters(Rml::Span<const Rml::CompiledFilterHandl
+ 			glDisable(GL_BLEND);
+ 
+ 			Rml::Colourf color = ConvertToColorf(filter.color);
++			if (slate_colour)
++			{
++				// Decoded straight and premultiplied in linear, as the engine tints its halo.
++				const float alpha = filter.straight_color.alpha / 255.f;
++				for (int i = 0; i < 3; i++)
++					color[i] = SrgbToLinear(filter.straight_color[i] / 255.f) * alpha;
++				color[3] = alpha;
++			}
+ 			glUniform4fv(GetUniformLocation(UniformId::Color), 1, &color[0]);
+ 
+ 			const Gfx::FramebufferData& primary = render_layers.GetPostprocessPrimary();
+@@ -1920,6 +2014,8 @@ void RenderInterface_GL3::RenderFilters(Rml::Span<const Rml::CompiledFilterHandl
+ Rml::LayerHandle RenderInterface_GL3::PushLayer()
+ {
+ 	const Rml::LayerHandle layer_handle = render_layers.PushLayer();
++	layer_encoded.resize((size_t)layer_handle + 1);
++	layer_encoded[(size_t)layer_handle] = false;
+ 
+ 	glBindFramebuffer(GL_FRAMEBUFFER, render_layers.GetLayer(layer_handle).framebuffer);
+ 	glClear(GL_COLOR_BUFFER_BIT);
+@@ -1946,6 +2042,13 @@ void RenderInterface_GL3::CompositeLayers(Rml::LayerHandle source_handle, Rml::L
+ 
+ 	UseProgram(ProgramId::Passthrough);
+ 
++	// A backdrop copied out of the base layer keeps its encoding, and carries it back when it returns.
++	const bool source_encoded = layer_encoded[(size_t)source_handle];
++	bool destination_encoded = layer_encoded[(size_t)destination_handle];
++	if (blend_mode == BlendMode::Replace)
++		destination_encoded = layer_encoded[(size_t)destination_handle] = source_encoded;
++	SubmitColourMode(slate_colour && source_encoded && !destination_encoded, slate_colour && !source_encoded && destination_encoded);
++
+ 	if (blend_mode == BlendMode::Replace)
+ 		glDisable(GL_BLEND);
+ 
+@@ -1954,6 +2057,8 @@ void RenderInterface_GL3::CompositeLayers(Rml::LayerHandle source_handle, Rml::L
+ 	if (blend_mode == BlendMode::Replace)
+ 		glEnable(GL_BLEND);
+ 
++	SubmitColourMode(false, false);
++
+ 	if (destination_handle != render_layers.GetTopLayerHandle())
+ 		glBindFramebuffer(GL_FRAMEBUFFER, render_layers.GetTopLayer().framebuffer);
+ 
+@@ -1971,7 +2076,8 @@ Rml::TextureHandle RenderInterface_GL3::SaveLayerAsTexture()
+ 	RMLUI_ASSERT(scissor_state.Valid());
+ 	const Rml::Rectanglei bounds = scissor_state;
+ 
+-	GLuint render_texture = Gfx::CreateTexture({}, bounds.Size());
++	// Holds a layer's contents, which are already in the layer's own space.
++	GLuint render_texture = Gfx::CreateTexture({}, bounds.Size(), false);
+ 	if (render_texture == 0)
+ 	{
+ 		Rml::Log::Message(Rml::Log::LT_ERROR, "Failed to create render texture.");
+@@ -2048,6 +2154,17 @@ int RenderInterface_GL3::GetUniformLocation(UniformId uniform_id) const
+ 	return program_data->uniforms.Get(active_program, uniform_id);
+ }
+ 
++void RenderInterface_GL3::SubmitColourMode(bool decode, bool encode)
++{
++	glUniform2f(GetUniformLocation(UniformId::ColourMode), decode ? 1.f : 0.f, encode ? 1.f : 0.f);
++}
++
++bool RenderInterface_GL3::IsTargetEncoded() const
++{
++	const size_t top = (size_t)render_layers.GetTopLayerHandle();
++	return top < layer_encoded.size() && layer_encoded[top];
++}
++
+ void RenderInterface_GL3::SubmitTransformUniform(Rml::Vector2f translation)
+ {
+ 	static_assert((size_t)ProgramId::Count < MaxNumPrograms, "Maximum number of programs exceeded.");
+@@ -2060,6 +2177,7 @@ void RenderInterface_GL3::SubmitTransformUniform(Rml::Vector2f translation)
+ 	}
+ 
+ 	glUniform2fv(GetUniformLocation(UniformId::Translate), 1, &translation.x);
++	SubmitColourMode(slate_colour, slate_colour && IsTargetEncoded());
+ 
+ 	Gfx::CheckGLError("SubmitTransformUniform");
+ }

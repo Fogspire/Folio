@@ -120,6 +120,9 @@ void PrintUsage(std::FILE* stream)
 		"                        certification question\n"
 		"  --simulate <VISION>   Redraw captures, and re-check contrast, as protanopia,\n"
 		"                        deuteranopia, tritanopia or achromatopsia sees them\n"
+		"  --draw-mode <MODE>    The colour pipeline to draw with: screen, as Slate draws a screen\n"
+		"                        document (the default), or after-tonemap, as a world document in\n"
+		"                        that mode draws\n"
 		"  --metrics-report <FILE>  Write where every piece of text laid out, for diffing a\n"
 		"                        change to the text engine against a known good run\n"
 		"  --reload-textures     Release every texture between two renders before capturing,\n"
@@ -339,6 +342,17 @@ ParseResult ParseCommandLine(int argc, char** argv, Options& o, std::string& err
 					"none, got '" + value + "'";
 				return ParseResult::Error;
 			}
+		}
+		else if (arg == "--draw-mode")
+		{
+			if (!TakeValue(argc, argv, i, "--draw-mode", value, error))
+				return ParseResult::Error;
+			if (value != "screen" && value != "after-tonemap")
+			{
+				error = "--draw-mode expects screen or after-tonemap, got '" + value + "'";
+				return ParseResult::Error;
+			}
+			o.after_tonemap = value == "after-tonemap";
 		}
 		else if (arg == "--culture")
 		{

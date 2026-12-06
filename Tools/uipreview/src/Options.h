@@ -92,6 +92,10 @@ struct Options {
 	/** Redraws captures, and re-runs the contrast check, as this colour vision sees them. */
 	ColourVision simulate = ColourVision::Normal;
 
+	/** Colour as a screen document gets it from Slate, or as a world document drawn after the tonemapper
+	    gets it: encoded throughout, with nothing decoded. */
+	bool after_tonemap = false;
+
 	/** Render `filmstrip_frames` and count how often the whole screen changes brightness. */
 	bool flash_check = false;
 

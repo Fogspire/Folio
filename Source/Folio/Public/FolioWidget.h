@@ -306,6 +306,38 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Folio")
 	FOLIO_API bool ScrollElement(const FString& ElementId, float Fraction);
 
+	/**
+	 * Sets a bool input on one of the document's state machines.
+	 *
+	 * A machine is named by the id of the element carrying `folio-machine`, or by its file's name
+	 * (`door` for `machines/door.fsm`) when that element has no id. The machine steps on the next
+	 * frame, exactly as it would for a bound `folio-input-*` attribute changing. See docs/state_machines.md.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Folio|State Machine")
+	FOLIO_API bool SetMachineBool(const FString& Machine, const FString& Input, bool bValue);
+
+	/** Sets a number input on one of the document's state machines. */
+	UFUNCTION(BlueprintCallable, Category = "Folio|State Machine")
+	FOLIO_API bool SetMachineNumber(const FString& Machine, const FString& Input, float Value);
+
+	/** Sets an enum input on one of the document's state machines, by the name of the value. */
+	UFUNCTION(BlueprintCallable, Category = "Folio|State Machine")
+	FOLIO_API bool SetMachineEnum(const FString& Machine, const FString& Input, const FString& Value);
+
+	/** Fires a trigger, as `folio-fire` does from markup. A state not waiting for it ignores it. */
+	UFUNCTION(BlueprintCallable, Category = "Folio|State Machine")
+	FOLIO_API bool FireMachineTrigger(const FString& Machine, const FString& Trigger);
+
+	/** The state a machine is in, or empty when the document has no such machine. */
+	UFUNCTION(BlueprintPure, Category = "Folio|State Machine")
+	FOLIO_API FString GetMachineState(const FString& Machine) const;
+
+	DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FFolioMachineStateChanged, const FString&, Machine, const FString&, FromState, const FString&, ToState);
+
+	/** A state machine in the document entered a state. FromState is empty for the first state it enters. */
+	UPROPERTY(BlueprintAssignable, Category = "Folio|State Machine")
+	FFolioMachineStateChanged OnMachineStateChanged;
+
 	/** A key the document had no meaning for, so a game can bind one while a screen is up. */
 	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFolioUnclaimedKey, FKey, Key);
 

@@ -51,6 +51,15 @@ TSharedRef<SWidget> UFolioWidget::RebuildWidget()
 	Canvas->OnBack.BindWeakLambda(this, [this] { OnBack.Broadcast(); });
 	Canvas->OnUnclaimedKey.BindWeakLambda(this, [this](const FKey Key) { OnUnclaimedKey.Broadcast(Key); });
 
+	TWeakObjectPtr<UFolioWidget> WeakThis(this);
+	Canvas->GetHost().OnMachineStateChanged = [WeakThis](const FString& Machine, const FString& From, const FString& To)
+	{
+		if (UFolioWidget* Widget = WeakThis.Get())
+		{
+			Widget->OnMachineStateChanged.Broadcast(Machine, From, To);
+		}
+	};
+
 	for (const FKey& Key : ClaimedKeys)
 	{
 		Canvas->ClaimKey(Key);
@@ -205,6 +214,31 @@ bool UFolioWidget::SetElementProperty(const FString& ElementId, const FString& P
 	Canvas->MarkDirty(TEXT("element property"));
 
 	return true;
+}
+
+bool UFolioWidget::SetMachineBool(const FString& Machine, const FString& Input, const bool bValue)
+{
+	return Canvas.IsValid() && Canvas->GetHost().SetMachineInput(Machine, Input, bValue ? TEXT("true") : TEXT("false"));
+}
+
+bool UFolioWidget::SetMachineNumber(const FString& Machine, const FString& Input, const float Value)
+{
+	return Canvas.IsValid() && Canvas->GetHost().SetMachineInput(Machine, Input, FString::SanitizeFloat(Value));
+}
+
+bool UFolioWidget::SetMachineEnum(const FString& Machine, const FString& Input, const FString& Value)
+{
+	return Canvas.IsValid() && Canvas->GetHost().SetMachineInput(Machine, Input, Value);
+}
+
+bool UFolioWidget::FireMachineTrigger(const FString& Machine, const FString& Trigger)
+{
+	return Canvas.IsValid() && Canvas->GetHost().FireMachineTrigger(Machine, Trigger);
+}
+
+FString UFolioWidget::GetMachineState(const FString& Machine) const
+{
+	return Canvas.IsValid() ? Canvas->GetHost().GetMachineState(Machine) : FString();
 }
 
 Rml::Element* UFolioWidget::ResolveElement(const FString& ElementId) const

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <limits>
@@ -1920,13 +1921,13 @@ private:
 			Rml::Log::Message(Rml::Log::LT_WARNING, "could not open machine '%s'", Path.c_str());
 			return nullptr;
 		}
-		FDefinitionPtr Definition = Report(std::make_shared<Folio::Machine::FDefinition>(Folio::Machine::Parse(Text)), Path, 0);
+		FDefinitionPtr Definition = LogProblems(std::make_shared<Folio::Machine::FDefinition>(Folio::Machine::Parse(Text)), Path, 0);
 		Files[Path] = Definition;
 		return Definition;
 	}
 
 	/** Logs a definition's problems as `file:line:` warnings, which every host's diagnostics can place. */
-	static FDefinitionPtr Report(std::shared_ptr<Folio::Machine::FDefinition> Definition, const std::string& Path, const int LineOffset)
+	static FDefinitionPtr LogProblems(std::shared_ptr<Folio::Machine::FDefinition> Definition, const std::string& Path, const int LineOffset)
 	{
 		for (const Folio::Machine::FProblem& Problem : Definition->Problems)
 		{
@@ -1981,7 +1982,7 @@ private:
 			// Hidden from the element itself as well, so a document without folio.rcss does not print it.
 			Element->SetProperty("display", "none");
 			const int Line = InlineLine(Occurrence++);
-			FDefinitionPtr Definition = Report(std::make_shared<Folio::Machine::FDefinition>(Folio::Machine::Parse(InlineText(*Element), 1)),
+			FDefinitionPtr Definition = LogProblems(std::make_shared<Folio::Machine::FDefinition>(Folio::Machine::Parse(InlineText(*Element), 1)),
 				DocumentPath, Line > 0 ? Line - 1 : 0);
 			InlineByElement[Element] = Definition;
 			const std::string Name = Element->GetAttribute<Rml::String>("name", "");

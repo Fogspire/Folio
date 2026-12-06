@@ -1,5 +1,7 @@
 #include "FolioDocumentHost.h"
 
+#include "FolioAccessibilityLibrary.h"
+
 #include "FolioDataModel.h"
 #include "FolioDocumentPath.h"
 #include "FolioInsights.h"
@@ -35,7 +37,25 @@ namespace
 	TSet<FName> ActiveThemes;
 }
 
-FFolioDocumentHost::FFolioDocumentHost() = default;
+FFolioDocumentHost::FFolioDocumentHost()
+{
+	// A machine poked from code, or one waiting out a timer, has to bring an idle document back.
+	Machines.OnWake = [this]() { MarkDirty(TEXT("state machine")); };
+
+	Machines.OnStateChanged = [this](const std::string& Machine, const std::string& From, const std::string& To)
+	{
+		if (OnMachineStateChanged)
+		{
+			OnMachineStateChanged(UTF8_TO_TCHAR(Machine.c_str()), UTF8_TO_TCHAR(From.c_str()), UTF8_TO_TCHAR(To.c_str()));
+		}
+	};
+
+	// Only states that ask with `announce:` reach here, so a state change is never read out unasked.
+	Machines.OnAnnounce = [](const std::string& Text, bool)
+	{
+		UFolioAccessibilityLibrary::Announce(UTF8_TO_TCHAR(Text.c_str()));
+	};
+}
 
 FFolioDocumentHost::~FFolioDocumentHost()
 {
@@ -204,6 +224,7 @@ void FFolioDocumentHost::Destroy()
 		// Safe with RmlUi already down: the document is observed, so this drops a null rather than
 		// unregistering from a freed element.
 		Behaviours.Detach();
+		Machines.Detach();
 
 		InputModel.Release();
 		ObjectModels.Empty();
@@ -218,6 +239,7 @@ void FFolioDocumentHost::Destroy()
 	}
 
 	Behaviours.Detach();
+	Machines.Detach();
 
 	// Closing a document is deferred until the next Update, so the context has to outlive the close.
 	// Removing the context destroys everything in it outright, which is what we want.
@@ -283,6 +305,7 @@ void FFolioDocumentHost::LoadDocument(const FString& RelativePath)
 		}
 
 		Behaviours.Detach();
+		Machines.Detach();
 		Document->Close();
 		// Close is deferred to the next update; without this the old document is still alive when the
 		// new one loads and both would render.
@@ -336,6 +359,7 @@ void FFolioDocumentHost::LoadDocument(const FString& RelativePath)
 	Document->Show();
 	InputModel.SetDocument(Document);
 	Behaviours.Attach(Document);
+	Machines.Attach(Document);
 
 	if (OnDocumentLoaded)
 	{
@@ -375,6 +399,35 @@ void FFolioDocumentHost::ReloadDocument()
 	Context->Update();
 	Folio::Reload::RestoreDocumentState(Document, State);
 	Context->Update();
+}
+
+bool FFolioDocumentHost::SetMachineInput(const FString& Machine, const FString& Input, const FString& Value)
+{
+	FOLIO_RML_SCOPE();
+
+	return Machines.SetInput(Folio::ToRmlString(Machine), Folio::ToRmlString(Input), Folio::ToRmlString(Value));
+}
+
+bool FFolioDocumentHost::FireMachineTrigger(const FString& Machine, const FString& Trigger)
+{
+	FOLIO_RML_SCOPE();
+
+	return Machines.Fire(Folio::ToRmlString(Machine), Folio::ToRmlString(Trigger));
+}
+
+FString FFolioDocumentHost::GetMachineState(const FString& Machine) const
+{
+	return UTF8_TO_TCHAR(Machines.GetState(Folio::ToRmlString(Machine)).c_str());
+}
+
+void FFolioDocumentHost::ReloadMachines()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_ReloadMachines);
+
+	FOLIO_RML_SCOPE();
+
+	Machines.Reload();
+	MarkDirty(TEXT("state machines reloaded"));
 }
 
 void FFolioDocumentHost::ReloadStyleSheets()
@@ -647,6 +700,7 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 	ApplySizeToContentStyle();
 
 	Context->Update();
+	Machines.Tick();
 	Behaviours.UpdateScrollState();
 
 	if (bSizeToContent && Document)

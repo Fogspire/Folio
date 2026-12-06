@@ -1,0 +1,71 @@
+<rml>
+<head>
+	<title>grid areas</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			Placement by name. Each grid is 400dp wide.
+			  1. grid-template-areas, items written in reverse order: head across the top, side 100dp wide and 56dp tall under it, main
+			     beside side, foot across the bottom. A '.' leaves its cell empty.
+			  2. Named lines: full spans 0 to 400dp, content 40dp to 360dp (a bare name finds content-start and
+			     content-end), "late" starts at content-start and spans to full-end.
+			  3. grid-area with numbers, 2 / 1 / 4 / 3: rows 2 and 3, columns 1 and 2.
+			  4. Names inside repeat(): "c 2 / span 2 c" starts at the second line named c and spans to the fourth.
+			  5. Sparse and dense: two ones, then 3 wide, then b and c. Sparse leaves two cells empty after 2 and puts b and c
+			     after a; dense fills the hole with them.
+		*/
+		body { font-family: Inter; font-size: 12dp; color: #101018; background-color: #16161c; padding: 16dp; }
+		.grid { display: grid; width: 400dp; gap: 8dp; margin-bottom: 16dp; background-color: #22222c; }
+		.grid > div { background-color: #4fa3ff; height: 24dp; padding: 4dp; box-sizing: border-box; }
+		.grid > .tall { height: 56dp; }
+		.grid > .auto { height: auto; }
+		.grid > .b { background-color: #ff7a1a; }
+		.grid > .c { background-color: #3fd17a; }
+		.grid > .d { background-color: #e040fb; }
+
+		.areas {
+			grid-template-columns: 100dp 1fr;
+			grid-template-areas: "head head" "side main" ". foot";
+		}
+		.head { grid-area: head; }
+		.side { grid-area: side; }
+		.main { grid-area: main; }
+		.foot { grid-area: foot; }
+
+		.lines { grid-template-columns: [full-start] 40dp [content-start] 1fr [content-end] 40dp [full-end]; gap: 0dp; row-gap: 8dp; }
+		.full { grid-column: full-start / full-end; }
+		.content { grid-column: content; }
+		.late { grid-column: content-start / full-end; }
+
+		.numbers { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 24dp; }
+		.numbered { grid-area: 2 / 1 / 4 / 3; }
+
+		.repeat { grid-template-columns: repeat(4, [c] 1fr) [c]; }
+		.named-span { grid-column: c 2 / span 2 c; }
+
+		.flow { grid-template-columns: repeat(4, 1fr); }
+		.dense { grid-auto-flow: row dense; }
+		.three { grid-column: span 3; }
+	</style>
+</head>
+<body>
+	<div class="grid areas">
+		<div class="foot d">foot</div><div class="main b">main</div><div class="side c tall">side</div><div class="head">head</div>
+	</div>
+	<div class="grid lines">
+		<div class="full">full</div><div class="content b">content</div><div class="late c">late</div>
+	</div>
+	<div class="grid numbers">
+		<div class="numbered b auto">numbered</div><div>1</div><div>2</div><div>3</div>
+	</div>
+	<div class="grid repeat">
+		<div class="named-span c">c 2 / span 2 c</div>
+	</div>
+	<div class="grid flow">
+		<div>1</div><div>2</div><div class="three b">a</div><div class="c">b</div><div class="c">c</div>
+	</div>
+	<div class="grid flow dense">
+		<div>1</div><div>2</div><div class="three b">a</div><div class="c">b</div><div class="c">c</div>
+	</div>
+</body>
+</rml>

@@ -156,11 +156,12 @@ describe('checks', () => {
 		expect(checkRcss('.a { display: flex; align-items: flex-start; transition: opacity 0.12s cubic-out; decorator: dashed-border(#fff 1dp); border-radius: 50%; }')).toEqual([]);
 		expect(checkRcss('.a { --accent: #ff8800; color: var(--accent, #fff); width: calc(100% - 12dp); }')).toEqual([]);
 		expect(checkRcss('.a { display: grid; grid-template-columns: repeat(3, 1fr); grid-column: 1 / span 2; justify-items: center; align-items: start; }')).toEqual([]);
+		expect(checkRcss('.a { grid-template-areas: "head head" "side main"; grid-auto-flow: row dense; grid-area: head; }')).toEqual([]);
 		expect(checkRcss('.a { filter: glow(#ff8800 12dp 2) shader("heat 4dp"); }')).toEqual([]);
 	});
 
 	it('checks a document\'s style blocks, style attributes and <text>', () => {
-		const text = '<rml><head><style>.a { outline: none; }</style></head><body><div style="grid-area: x"/><text>{{ Name }}</text></body></rml>';
-		expect(checkRml(text).map((finding) => text.slice(finding.from, finding.to))).toEqual(['outline', 'grid-area', '{{']);
+		const text = '<rml><head><style>.a { outline: none; }</style></head><body><div style="grid-row-start: x"/><text>{{ Name }}</text></body></rml>';
+		expect(checkRml(text).map((finding) => text.slice(finding.from, finding.to))).toEqual(['outline', 'grid-row-start', '{{']);
 	});
 });

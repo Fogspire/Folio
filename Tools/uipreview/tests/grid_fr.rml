@@ -1,0 +1,61 @@
+<rml>
+<head>
+	<title>grid fr</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			fr tracks and their content. Each grid is 400dp wide.
+			  1. 1fr 1fr, a word wider than half in the first: the first column grows to the word, the second takes the rest.
+			  2. minmax(0, 1fr) twice, the same content: two equal halves, the word overflowing its cell.
+			  3. 1fr 1fr with a sentence that wraps: two equal halves, because the longest word fits in half.
+			  4. auto 1fr: the label column as wide as its text, the fraction taking the rest.
+			  5. 1fr 1fr 1fr with a 240dp item in the first: the first column is 240dp, the others share what is left.
+			  6. A 160dp tall grid, rows auto 1fr auto: the middle row takes what the other two leave, and its scrolling list
+			     does not push the grid taller.
+			  7. Shrink-to-fit width, 1fr 2fr: the columns keep their ratio around the widest content.
+		*/
+		body { font-family: Inter; font-size: 14dp; color: #101018; background-color: #16161c; padding: 16dp; }
+		.grid { display: grid; width: 400dp; gap: 8dp; margin-bottom: 16dp; background-color: #22222c; }
+		.grid > div { background-color: #4fa3ff; padding: 4dp; }
+		.grid > .b { background-color: #ff7a1a; }
+		.big { font-size: 28dp; }
+
+		.halves { grid-template-columns: 1fr 1fr; }
+		.zero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+		.label { grid-template-columns: auto 1fr; }
+		.thirds { grid-template-columns: 1fr 1fr 1fr; }
+		.fixed { width: 240dp; }
+
+		.rows { height: 160dp; grid-template-rows: auto 1fr auto; }
+		.rows > .list { overflow-y: auto; background-color: #3fd17a; padding: 0dp; }
+		.list div { height: 30dp; border-bottom: 1dp #22222c; }
+
+		.shrink { position: absolute; top: 16dp; left: 450dp; width: auto; grid-template-columns: 1fr 2fr; }
+	</style>
+</head>
+<body>
+	<div class="grid halves">
+		<div class="big">Supercalifragilistic</div><div class="b">short</div>
+	</div>
+	<div class="grid zero">
+		<div class="big">Supercalifragilistic</div><div class="b">short</div>
+	</div>
+	<div class="grid halves">
+		<div>a sentence long enough to wrap onto lines</div><div class="b">short</div>
+	</div>
+	<div class="grid label">
+		<div>Master volume</div><div class="b">slider</div>
+	</div>
+	<div class="grid thirds">
+		<div class="fixed">fixed</div><div class="b">two</div><div>three</div>
+	</div>
+	<div class="grid rows">
+		<div>header</div>
+		<div class="list"><div>one</div><div>two</div><div>three</div><div>four</div><div>five</div><div>six</div></div>
+		<div class="b">footer</div>
+	</div>
+	<div class="grid shrink">
+		<div>one</div><div class="b">two two</div>
+	</div>
+</body>
+</rml>

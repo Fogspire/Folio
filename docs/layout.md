@@ -69,19 +69,41 @@ A basis of `0` makes the item's hypothetical main size zero, and in a container 
 
 `examples/grid_theme.rml` is this screen.
 
-Items without a `grid-column` or `grid-row` fill the next free cells, row by row (`grid-auto-flow: column` fills down instead). Rows past the template take `grid-auto-rows`.
+Items without a `grid-column` or `grid-row` fill the next free cells, row by row (`grid-auto-flow: column` fills down instead, and `dense` goes back to fill holes an earlier wide item left). Rows past the template take `grid-auto-rows`.
+
+Name the areas and place items by name:
+
+```css
+.screen { display: grid; grid-template-columns: 200dp 1fr; grid-template-areas: "head head" "side main"; }
+.title  { grid-area: head; }
+.menu   { grid-area: side; }
+```
+
+A `.` in `grid-template-areas` leaves that cell empty. Lines can be named too, `grid-template-columns: [full-start] 40dp [content-start] 1fr [content-end] 40dp [full-end]`, and then `grid-column: content` spans from `content-start` to `content-end`. Each area also names its edge lines `<area>-start` and `<area>-end`.
 
 | Property | Takes |
 |---|---|
-| `grid-template-columns`, `grid-template-rows` | lengths, percentages, `calc()`, `fr`, `auto`, `minmax(a, b)`, `repeat(n, tracks)` |
+| `grid-template-columns`, `grid-template-rows` | lengths, percentages, `calc()`, `fr`, `auto`, `min-content`, `max-content`, `minmax(a, b)`, `repeat(n, tracks)`, `[line names]` |
+| `grid-template-areas` | one quoted string per row, one area name or `.` per column |
 | `grid-auto-columns`, `grid-auto-rows` | track sizes for tracks past the template, cycled |
-| `grid-auto-flow` | `row`, `column` |
-| `grid-column`, `grid-row` | `<line>`, `span <n>`, `<start> / <end>`; negative lines count from the end |
+| `grid-auto-flow` | `row`, `column`, either followed by `dense` |
+| `grid-column`, `grid-row` | `<line>`, `<name>`, `<n> <name>`, `span <n>`, `span <name>`, `<start> / <end>`; negative numbers count from the end |
+| `grid-area` | an area name, or `<row-start> / <column-start> / <row-end> / <column-end>` |
 | `justify-items`, `justify-self` | `stretch`, `start`, `end`, `center` |
 | `align-items`, `align-self` | `stretch`, `start`, `end`, `center` (and the flex names) |
 | `gap`, `row-gap`, `column-gap` | as in flexbox |
 
-Differences from CSS: `fr` tracks ignore their content's width, as CSS's `minmax(0, 1fr)` does, so `1fr 1fr` is always two equal halves. No named lines, `grid-template-areas`, `grid-area`, the `-start`/`-end` longhands, `dense`, `subgrid` or `inline-grid`.
+RCSS lacks the `grid-template` and `grid` shorthands, `grid-row-start` and the other `-start`/`-end` longhands, `auto-fill`, `auto-fit`, `fit-content()`, `subgrid` and `inline-grid`. An item placed before the first line starts at the first line instead.
+
+### Equal columns whatever is in them
+
+A `1fr` column is never narrower than its content, as in CSS. A long word or a fixed-width item makes it wider, and the other fractions share what is left. For columns that stay equal regardless, write `minmax(0, 1fr)`, and the content overflows its cell instead:
+
+```css
+.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+```
+
+The same goes for rows. In a grid with a fixed height, `grid-template-rows: auto 1fr auto` gives the middle row whatever the other two leave, and an `overflow: auto` list in it scrolls instead of making the grid taller.
 
 ## Round shapes
 
@@ -145,7 +167,7 @@ The full list is in **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** §2. The layou
 
 | Instead of | Use |
 |---|---|
-| `grid-template-areas`, `grid-area`, `inline-grid` | `grid-column` and `grid-row` |
+| `grid-template`, `inline-grid` | `grid-template-columns` and `-rows`, `display: grid` |
 | `clamp()`, `min()`, `max()` | `calc()`, or flexbox for proportional sizing |
 | `aspect-ratio` | an image's intrinsic size, or fixed dimensions |
 | `position: sticky` | `fixed` or `absolute` |

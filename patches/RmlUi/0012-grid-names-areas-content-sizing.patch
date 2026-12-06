@@ -1,0 +1,1231 @@
+From: Folio
+Subject: [PATCH] Grid: content-sized fr tracks, named lines and areas, dense packing
+
+    Tracks are sized by the CSS Grid track sizing algorithm (12.3 to 12.8): intrinsic minimums and maximums from
+    each item's minimum, min-content and max-content contributions, spanning items by increasing span, then
+    maximising, then finding the size of an fr. 1fr is minmax(auto, 1fr), so a fraction is never narrower than its
+    content's automatic minimum, and items can force a flexible track larger than its share. minmax(0, 1fr) keeps
+    the equal split. min-content and max-content are told apart. An item's min-content width is what overflows it
+    when formatted zero wide.
+
+    grid-template-areas, and grid-area as a shorthand for grid-row and grid-column. Named lines in the track
+    lists, including inside repeat(), and placement by line name, nth named line and span to a name, with the
+    implicit <area>-start and -end names. grid-auto-flow takes dense.
+
+    grid-template-areas is held as written: parsed as a single value it would keep only its first row.
+
+    Removable with 0010, once upstream has grid.
+---
+diff --git a/Include/RmlUi/Core/ID.h b/Include/RmlUi/Core/ID.h
+index f40dcfe..43811d6 100644
+--- a/Include/RmlUi/Core/ID.h
++++ b/Include/RmlUi/Core/ID.h
+@@ -36,6 +36,7 @@ enum class ShorthandId : uint8_t {
+ 	Flex,
+ 	FlexFlow,
+ 	Nav,
++	GridArea,
+ 
+ 	NumDefinedIds,
+ 	FirstCustomId = NumDefinedIds,
+@@ -166,6 +167,7 @@ enum class PropertyId : uint8_t {
+ 	GridRow,
+ 	JustifyItems,
+ 	JustifySelf,
++	GridTemplateAreas,
+ 
+ 	NavUp,
+ 	NavRight,
+diff --git a/Include/RmlUi/Core/PropertySpecification.h b/Include/RmlUi/Core/PropertySpecification.h
+index 6579f3b..c11840f 100644
+--- a/Include/RmlUi/Core/PropertySpecification.h
++++ b/Include/RmlUi/Core/PropertySpecification.h
+@@ -31,7 +31,10 @@ enum class ShorthandType {
+ 	// The 'border-radius' shorthand: up to four horizontal radii, optionally followed by '/' and up to four vertical
+ 	// radii, each list replicated around the corners like 'Box'. Expects the four horizontal properties, then the
+ 	// four vertical ones.
+-	BorderRadius
++	BorderRadius,
++	// The 'grid-area' shorthand: up to four grid lines separated by '/', row-start / column-start / row-end / column-end.
++	// Expects 'grid-row', then 'grid-column'.
++	GridArea
+ };
+ 
+ /**
+diff --git a/Source/Core/PropertySpecification.cpp b/Source/Core/PropertySpecification.cpp
+index 1157340..e71f36d 100644
+--- a/Source/Core/PropertySpecification.cpp
++++ b/Source/Core/PropertySpecification.cpp
+@@ -260,6 +260,13 @@ bool PropertySpecification::ParsePropertyDeclaration(PropertyDictionary& diction
+ 		return true;
+ 	}
+ 
++	// One quoted string per row, read by the grid formatting context. Parsed as a value it would keep only the first row.
++	if (property_map->GetName(property_id) == "grid-template-areas")
++	{
++		dictionary.SetProperty(property_id, Property(StringUtilities::StripWhitespace(property_value), Unit::STRING));
++		return true;
++	}
++
+ 	StringList property_values;
+ 	ParsePropertyValues(property_values, property_value, SplitOption::None);
+ 	if (property_values.empty())
+@@ -307,6 +314,44 @@ static bool ParseBorderRadiusShorthand(PropertyDictionary& dictionary, const Sho
+ 	return true;
+ }
+ 
++/// Parses 'grid-area' into 'grid-row' and 'grid-column'. A line left out repeats the start line of its axis when that is a
++/// name, so 'grid-area: a' places in the area 'a', and is auto otherwise.
++static bool ParseGridAreaShorthand(PropertyDictionary& dictionary, const ShorthandDefinition& definition, const String& value)
++{
++	RMLUI_ASSERT(definition.items.size() == 2);
++
++	StringList lines;
++	size_t begin = 0;
++	for (size_t slash = value.find('/');; slash = value.find('/', begin))
++	{
++		lines.push_back(StringUtilities::StripWhitespace(value.substr(begin, slash == String::npos ? String::npos : slash - begin)));
++		if (lines.back().empty())
++			return false;
++		if (slash == String::npos)
++			break;
++		begin = slash + 1;
++	}
++	if (lines.size() > 4)
++		return false;
++
++	auto IsName = [](const String& line) {
++		const String lower = StringUtilities::ToLower(line);
++		return line.find_first_of(" \t") == String::npos && lower != "auto" && lower != "span" &&
++			line.find_first_not_of("+-0123456789") != String::npos;
++	};
++	auto Line = [&](size_t i, const String& start) { return i < lines.size() ? lines[i] : IsName(start) ? start : String("auto"); };
++
++	const String column_start = Line(1, lines[0]);
++	Property row, column;
++	if (!definition.items[0].property_definition->ParseValue(row, lines[0] + " / " + Line(2, lines[0])) ||
++		!definition.items[1].property_definition->ParseValue(column, column_start + " / " + Line(3, column_start)))
++		return false;
++
++	dictionary.SetProperty(definition.items[0].property_id, row);
++	dictionary.SetProperty(definition.items[1].property_id, column);
++	return true;
++}
++
+ bool PropertySpecification::ParseShorthandDeclaration(PropertyDictionary& dictionary, ShorthandId shorthand_id, const String& property_value) const
+ {
+ 	const ShorthandDefinition* shorthand_definition = GetShorthand(shorthand_id);
+@@ -326,6 +371,9 @@ bool PropertySpecification::ParseShorthandDeclaration(PropertyDictionary& dictio
+ 		return !leaves.empty();
+ 	}
+ 
++	if (shorthand_definition->type == ShorthandType::GridArea)
++		return ParseGridAreaShorthand(dictionary, *shorthand_definition, property_value);
++
+ 	const SplitOption split_option =
+ 		(shorthand_definition->type == ShorthandType::RecursiveCommaSeparated ? SplitOption::Comma : SplitOption::Whitespace);
+ 
+diff --git a/Source/Core/StyleSheetSpecification.cpp b/Source/Core/StyleSheetSpecification.cpp
+index 7da7a07..db1c9cd 100644
+--- a/Source/Core/StyleSheetSpecification.cpp
++++ b/Source/Core/StyleSheetSpecification.cpp
+@@ -445,11 +445,14 @@ void StyleSheetSpecification::RegisterDefaultProperties()
+ 	RegisterProperty(PropertyId::GridTemplateRows, "grid-template-rows", "none", false, true).AddParser("string");
+ 	RegisterProperty(PropertyId::GridAutoColumns, "grid-auto-columns", "auto", false, true).AddParser("string");
+ 	RegisterProperty(PropertyId::GridAutoRows, "grid-auto-rows", "auto", false, true).AddParser("string");
+-	RegisterProperty(PropertyId::GridAutoFlow, "grid-auto-flow", "row", false, true).AddParser("keyword", "row, column");
++	RegisterProperty(PropertyId::GridAutoFlow, "grid-auto-flow", "row", false, true)
++		.AddParser("keyword", "row, column, row dense, column dense, dense=2, dense row=2, dense column=3");
+ 	RegisterProperty(PropertyId::GridColumn, "grid-column", "auto", false, true).AddParser("string");
+ 	RegisterProperty(PropertyId::GridRow, "grid-row", "auto", false, true).AddParser("string");
+ 	RegisterProperty(PropertyId::JustifyItems, "justify-items", "stretch", false, true).AddParser("keyword", "stretch, start, end, center");
+ 	RegisterProperty(PropertyId::JustifySelf, "justify-self", "auto", false, true).AddParser("keyword", "auto, stretch, start, end, center");
++	RegisterProperty(PropertyId::GridTemplateAreas, "grid-template-areas", "none", false, true).AddParser("string");
++	RegisterShorthand(ShorthandId::GridArea, "grid-area", "grid-row, grid-column", ShorthandType::GridArea);
+ 
+ 	// Internationalization properties (internal)
+ 	RegisterProperty(PropertyId::RmlUi_Language, "--rmlui-language", "", true, true).AddParser("string");
+diff --git a/Source/Core/Layout/GridFormattingContext.h b/Source/Core/Layout/GridFormattingContext.h
+index d6cbb62..2ed0b3d 100644
+--- a/Source/Core/Layout/GridFormattingContext.h
++++ b/Source/Core/Layout/GridFormattingContext.h
+@@ -12,9 +12,10 @@ class FlexContainer;
+ /*
+     Formats a grid container and its items.
+ 
+-    Explicit tracks come from grid-template-columns and grid-template-rows, implicit ones from grid-auto-columns and
+-    grid-auto-rows. Items are placed by grid-column and grid-row, and the rest flow into the next free cells along
+-    grid-auto-flow. A subset of CSS grid: no named lines or areas, no dense packing, no subgrid.
++    Explicit tracks come from grid-template-columns and grid-template-rows, with their line names, and from
++    grid-template-areas; implicit ones from grid-auto-columns and grid-auto-rows. Items are placed by grid-column and
++    grid-row, by line or area name, and the rest flow into the next free cells along grid-auto-flow, densely if asked.
++    Tracks are sized by the CSS Grid track sizing algorithm. No subgrid, no implicit tracks before the first line.
+ */
+ class GridFormattingContext final : public FormattingContext {
+ public:
+diff --git a/Source/Core/Layout/GridFormattingContext.cpp b/Source/Core/Layout/GridFormattingContext.cpp
+index fc8f574..28a1190 100644
+--- a/Source/Core/Layout/GridFormattingContext.cpp
++++ b/Source/Core/Layout/GridFormattingContext.cpp
+@@ -10,14 +10,18 @@
+ #include "ContainerBox.h"
+ #include "LayoutDetails.h"
+ #include <algorithm>
++#include <climits>
+ #include <float.h>
++#include <limits>
+ #include <stdlib.h>
+ 
+ namespace Rml {
+ 
+ namespace {
+ 
+-	enum class TrackKind : uint8_t { Length, Fr, Auto };
++	constexpr float Infinity = std::numeric_limits<float>::infinity();
++
++	enum class TrackKind : uint8_t { Length, Fr, Auto, MinContent, MaxContent };
+ 
+ 	struct TrackBound {
+ 		TrackKind kind = TrackKind::Auto;
+@@ -25,16 +29,41 @@ namespace {
+ 		float fr = 0.f;      // Fr
+ 	};
+ 
+-	// A plain size is its own minimum and maximum. fr has a minimum of zero rather than CSS's content minimum, so
+-	// equal fractions stay equal whatever is in them.
++	// minmax(min, max). A plain size is its own minimum and maximum, except that a fraction's minimum is auto: CSS's 1fr
++	// is minmax(auto, 1fr), so a fraction is never narrower than its content. minmax(0, 1fr) ignores the content.
+ 	struct TrackSize {
+ 		TrackBound min, max;
+ 	};
+ 
++	// The explicit tracks of one axis. names[i] are the names of line i + 1, so there is one more entry than tracks.
++	struct TrackList {
++		Vector<TrackSize> tracks;
++		Vector<StringList> names = Vector<StringList>(1);
++	};
++
++	// One side of grid-column or grid-row: a line number, a line name with an optional count, or a span of either.
++	struct LineRef {
++		int number = 0; // Negative counts back from the end of the explicit grid
++		String name;
++		bool span = false;
++		bool IsAuto() const { return !span && number == 0 && name.empty(); }
++	};
++
+ 	struct Placement {
+-		int start = 0; // Line, 1-based; negative counts back from the end of the explicit grid. Zero is auto.
+-		int end = 0;
+-		int span = 1;
++		LineRef start, end;
++	};
++
++	// The lines of one axis that placement resolves against.
++	struct AxisLines {
++		int explicit_count = 0;
++		Vector<StringList> names; // explicit_count + 1 entries
++	};
++
++	// Outer sizes, margins included.
++	struct Contribution {
++		float minimum = 0.f;
++		float min_content = 0.f;
++		float max_content = 0.f;
+ 	};
+ 
+ 	struct GridItem {
+@@ -45,7 +74,7 @@ namespace {
+ 		int span[2] = {1, 1};
+ 		float edges[2] = {0.f, 0.f};    // Margin, border and padding across each axis
+ 		float margin_a[2] = {0.f, 0.f}; // Left and top margins
+-		float contribution[2] = {0.f, 0.f};
++		Contribution contribution[2];
+ 		Style::AlignSelf align = Style::AlignSelf::Stretch;
+ 		int justify = 0; // JustifySelf without auto: stretch, start, end, center
+ 	};
+@@ -53,12 +82,12 @@ namespace {
+ 	struct Track {
+ 		TrackSize size;
+ 		float base = 0.f;
+-		float content = 0.f;
++		float limit = 0.f; // The growth limit, infinite until content or a fixed maximum sets it
+ 	};
+ 
+ 	enum class Justify { Stretch, Start, End, Center };
+ 
+-	// Splits on whitespace and commas outside parentheses.
++	// Splits on whitespace and commas outside parentheses and brackets.
+ 	StringList SplitTopLevel(const String& value, bool on_comma)
+ 	{
+ 		StringList result;
+@@ -66,9 +95,9 @@ namespace {
+ 		int depth = 0;
+ 		for (const char c : value)
+ 		{
+-			if (c == '(')
++			if (c == '(' || c == '[')
+ 				depth++;
+-			else if (c == ')')
++			else if (c == ')' || c == ']')
+ 				depth--;
+ 
+ 			const bool separator = depth == 0 && (on_comma ? c == ',' : StringUtilities::IsWhitespace(c));
+@@ -105,11 +134,16 @@ namespace {
+ 	bool ParseBound(const String& token, TrackBound& bound)
+ 	{
+ 		const String lower = StringUtilities::ToLower(token);
+-		if (lower == "auto" || lower == "min-content" || lower == "max-content")
++		if (lower == "auto")
+ 		{
+ 			bound.kind = TrackKind::Auto;
+ 			return true;
+ 		}
++		if (lower == "min-content" || lower == "max-content")
++		{
++			bound.kind = (lower == "min-content" ? TrackKind::MinContent : TrackKind::MaxContent);
++			return true;
++		}
+ 		if (lower.size() > 2 && lower.compare(lower.size() - 2, 2, "fr") == 0)
+ 		{
+ 			char* end = nullptr;
+@@ -144,73 +178,167 @@ namespace {
+ 		if (!ParseBound(token, bound))
+ 			return false;
+ 		track.max = bound;
+-		track.min = (bound.kind == TrackKind::Fr ? TrackBound{TrackKind::Length, NumericValue(0.f, Unit::PX), 0.f} : bound);
++		track.min = (bound.kind == TrackKind::Fr ? TrackBound{} : bound);
+ 		return true;
+ 	}
+ 
+-	void ParseTrackList(const String& value, Vector<TrackSize>& tracks, Element* element)
++	void AddLineNames(StringList& line, const String& bracketed)
+ 	{
+-		tracks.clear();
+-		const String lower = StringUtilities::ToLower(StringUtilities::StripWhitespace(value));
+-		if (lower.empty() || lower == "none")
+-			return;
++		for (const String& name : SplitTopLevel(bracketed.substr(1, bracketed.size() - 2), false))
++			line.push_back(name);
++	}
++
++	void AppendTracks(TrackList& list, const TrackList& more)
++	{
++		StringList& joint = list.names.back();
++		joint.insert(joint.end(), more.names[0].begin(), more.names[0].end());
++		list.tracks.insert(list.tracks.end(), more.tracks.begin(), more.tracks.end());
++		list.names.insert(list.names.end(), more.names.begin() + 1, more.names.end());
++	}
+ 
+-		for (const String& token : SplitTopLevel(value, false))
++	void ParseTrackTokens(const StringList& tokens, TrackList& list, Element* element)
++	{
++		for (const String& token : tokens)
+ 		{
++			if (token.front() == '[' && token.back() == ']')
++			{
++				AddLineNames(list.names.back(), token);
++				continue;
++			}
++
+ 			if (StartsWith(token, "repeat("))
+ 			{
+ 				const StringList arguments = SplitTopLevel(Arguments(token), true);
+ 				if (arguments.size() != 2)
+ 					continue;
+ 				const int count = Math::Clamp(atoi(arguments[0].c_str()), 0, 1000);
+-				Vector<TrackSize> pattern;
+-				for (const String& item : SplitTopLevel(arguments[1], false))
+-				{
+-					TrackSize track;
+-					if (ParseTrack(item, track))
+-						pattern.push_back(track);
+-				}
++				TrackList pattern;
++				ParseTrackTokens(SplitTopLevel(arguments[1], false), pattern, element);
+ 				for (int i = 0; i < count; i++)
+-					tracks.insert(tracks.end(), pattern.begin(), pattern.end());
++					AppendTracks(list, pattern);
+ 				continue;
+ 			}
+ 
+ 			TrackSize track;
+ 			if (ParseTrack(token, track))
+-				tracks.push_back(track);
++			{
++				list.tracks.push_back(track);
++				list.names.emplace_back();
++			}
+ 			else
+ 				Log::Message(Log::LT_WARNING, "Invalid grid track '%s' in %s", token.c_str(), element->GetAddress().c_str());
+ 		}
+ 	}
+ 
+-	// One side of grid-column or grid-row: auto, a line, or span n.
+-	void ParseLine(const String& value, int& line, int& span)
++	void ParseTrackList(const String& value, TrackList& list, Element* element)
++	{
++		list = TrackList();
++		const String lower = StringUtilities::ToLower(StringUtilities::StripWhitespace(value));
++		if (lower.empty() || lower == "none")
++			return;
++		ParseTrackTokens(SplitTopLevel(value, false), list, element);
++	}
++
++	// A named area of grid-template-areas, as track indices: [start, end) on each axis.
++	struct NamedArea {
++		int start[2] = {INT_MAX, INT_MAX};
++		int end[2] = {0, 0};
++		int cells = 0;
++	};
++
++	// grid-template-areas: one quoted string per row, one name or '.' per column. False when the rows differ in length or
++	// an area is not a filled rectangle, which makes the whole value invalid.
++	bool ParseAreas(const String& value, UnorderedMap<String, NamedArea>& areas, int count[2])
++	{
++		areas.clear();
++		count[0] = count[1] = 0;
++		if (StringUtilities::ToLower(StringUtilities::StripWhitespace(value)) == "none" || StringUtilities::StripWhitespace(value).empty())
++			return true;
++
++		Vector<StringList> rows;
++		for (size_t i = 0; i < value.size(); i++)
++		{
++			const char quote = value[i];
++			if (StringUtilities::IsWhitespace(quote))
++				continue;
++			const size_t close = value.find(quote, i + 1);
++			if ((quote != '"' && quote != '\'') || close == String::npos)
++				return false;
++			rows.push_back(SplitTopLevel(value.substr(i + 1, close - i - 1), false));
++			i = close;
++		}
++		if (rows.empty() || rows[0].empty())
++			return false;
++
++		Vector<Vector<String>> cells;
++		for (int row = 0; row < (int)rows.size(); row++)
++		{
++			if (rows[row].size() != rows[0].size())
++				return false;
++			for (int column = 0; column < (int)rows[row].size(); column++)
++			{
++				const String& name = rows[row][column];
++				if (name.find_first_not_of('.') == String::npos)
++					continue;
++				NamedArea& area = areas[name];
++				area.start[0] = Math::Min(area.start[0], column);
++				area.start[1] = Math::Min(area.start[1], row);
++				area.end[0] = Math::Max(area.end[0], column + 1);
++				area.end[1] = Math::Max(area.end[1], row + 1);
++				area.cells++;
++			}
++		}
++
++		for (const auto& pair : areas)
++		{
++			const NamedArea& area = pair.second;
++			if (area.cells != (area.end[0] - area.start[0]) * (area.end[1] - area.start[1]))
++				return false;
++			for (int row = area.start[1]; row < area.end[1]; row++)
++				for (int column = area.start[0]; column < area.end[0]; column++)
++					if (rows[row][column] != pair.first)
++						return false;
++		}
++
++		count[0] = (int)rows[0].size();
++		count[1] = (int)rows.size();
++		return true;
++	}
++
++	bool IsInteger(const String& word)
++	{
++		size_t i = (!word.empty() && (word[0] == '-' || word[0] == '+') ? 1 : 0);
++		return i < word.size() && word.find_first_not_of("0123456789", i) == String::npos;
++	}
++
++	// One side of grid-column or grid-row: auto, a line number, a line name with an optional count, or span with either.
++	LineRef ParseLine(const String& value)
+ 	{
+-		const StringList words = SplitTopLevel(value, false);
+-		line = 0;
+-		span = 0;
+-		for (size_t i = 0; i < words.size(); i++)
++		LineRef line;
++		for (const String& word : SplitTopLevel(value, false))
+ 		{
+-			const String word = StringUtilities::ToLower(words[i]);
+-			if (word == "span")
+-				span = (i + 1 < words.size() ? Math::Max(1, atoi(words[++i].c_str())) : 1);
+-			else if (word != "auto")
+-				line = atoi(word.c_str());
++			const String lower = StringUtilities::ToLower(word);
++			if (lower == "span")
++				line.span = true;
++			else if (IsInteger(word))
++				line.number = atoi(word.c_str());
++			else if (lower != "auto")
++				line.name = word;
+ 		}
++		if (line.span)
++			line.number = Math::Max(line.number, line.name.empty() ? 1 : 0);
++		return line;
+ 	}
+ 
+ 	Placement ParsePlacement(const String& value)
+ 	{
+ 		Placement placement;
+ 		const size_t slash = value.find('/');
+-		int start_line = 0, start_span = 0, end_line = 0, end_span = 0;
+-		ParseLine(value.substr(0, slash), start_line, start_span);
++		placement.start = ParseLine(value.substr(0, slash));
+ 		if (slash != String::npos)
+-			ParseLine(value.substr(slash + 1), end_line, end_span);
+-
+-		placement.start = start_line;
+-		placement.end = end_line;
+-		placement.span = Math::Max(1, start_span > 0 ? start_span : end_span > 0 ? end_span : 1);
++			placement.end = ParseLine(value.substr(slash + 1));
++		else if (!placement.start.span && placement.start.number == 0 && !placement.start.name.empty())
++			placement.end = placement.start;
+ 		return placement;
+ 	}
+ 
+@@ -220,45 +348,105 @@ namespace {
+ 		return property && property->unit == Unit::STRING ? property->Get<String>() : String();
+ 	}
+ 
+-	float ResolveBound(Element* element, const TrackBound& bound, float base)
++	// The lines named `name`, 1-based and ascending.
++	Vector<int> FindLines(const AxisLines& lines, const String& name)
+ 	{
+-		if (bound.kind != TrackKind::Length)
+-			return 0.f;
+-		if (bound.length.unit == Unit::PERCENT && base < 0.f)
+-			return 0.f;
+-		return Math::Max(0.f, element->ResolveNumericValue(bound.length, Math::Max(base, 0.f)));
++		Vector<int> result;
++		for (int i = 0; i < (int)lines.names.size(); i++)
++			if (std::find(lines.names[i].begin(), lines.names[i].end(), name) != lines.names[i].end())
++				result.push_back(i + 1);
++		return result;
+ 	}
+ 
+-	// Whether a percentage track has nothing to be a percentage of, which makes it auto.
+-	bool IsIndefinite(const TrackBound& bound, float available)
++	// The nth line named `name`, negative n counting from the end. Lines past the explicit grid all carry every name.
++	int NthNamedLine(const AxisLines& lines, const String& name, int n)
+ 	{
+-		return bound.kind == TrackKind::Length && available < 0.f && Any(bound.length.unit & (Unit::PERCENT | Unit::CALC));
++		const Vector<int> named = FindLines(lines, name);
++		const int count = (int)named.size();
++		if (n > 0)
++			return n <= count ? named[n - 1] : lines.explicit_count + 1 + (n - count);
++		return -n <= count ? named[count + n] : 1;
++	}
++
++	int ResolveLine(const AxisLines& lines, const LineRef& line, bool is_start)
++	{
++		if (line.name.empty())
++			return line.number > 0 ? line.number : Math::Max(1, lines.explicit_count + 2 + line.number);
++		if (line.number == 0)
++		{
++			// A bare name finds an area's edge first: 'a' as a start is the line 'a-start'.
++			const Vector<int> edge = FindLines(lines, line.name + (is_start ? "-start" : "-end"));
++			if (!edge.empty())
++				return edge[0];
++			return NthNamedLine(lines, line.name, 1);
++		}
++		return NthNamedLine(lines, line.name, line.number);
+ 	}
+ 
+-	// Resolves an item's lines against an explicit grid of `explicit_count` tracks to a start track and span.
+-	// Returns false when the item has no definite start on this axis.
+-	bool ResolveLines(const Placement& placement, int explicit_count, int& start, int& span)
++	// The line `span` reaches from `from`, forward or back.
++	int SpanFrom(const AxisLines& lines, const LineRef& span, int from, bool forward)
+ 	{
+-		// Line -1 is the last line of the explicit grid, which is line explicit_count + 1.
+-		auto ToTrack = [explicit_count](int line) { return line > 0 ? line - 1 : explicit_count + 1 + line; };
++		const int n = Math::Max(1, span.number);
++		if (span.name.empty())
++			return forward ? from + n : from - n;
+ 
+-		span = placement.span;
+-		if (placement.start != 0 && placement.end != 0)
++		const Vector<int> named = FindLines(lines, span.name);
++		if (forward)
+ 		{
+-			int a = ToTrack(placement.start), b = ToTrack(placement.end);
++			int found = 0;
++			for (int line : named)
++				if (line > from && ++found == n)
++					return line;
++			return Math::Max(from, lines.explicit_count + 1) + (n - found);
++		}
++		int found = 0;
++		for (auto it = named.rbegin(); it != named.rend(); ++it)
++			if (*it < from && ++found == n)
++				return *it;
++		return 1;
++	}
++
++	// Resolves an item's lines to a start track and a span. Returns false when the item has no definite position on this
++	// axis, leaving the span it asks for. Lines before the first are clamped to it: there are no implicit tracks there.
++	bool ResolvePlacement(const Placement& placement, const AxisLines& lines, int& start, int& span)
++	{
++		const LineRef& start_line = placement.start;
++		const LineRef end_line = (start_line.span && placement.end.span ? LineRef() : placement.end);
++		const bool start_definite = !start_line.IsAuto() && !start_line.span;
++		const bool end_definite = !end_line.IsAuto() && !end_line.span;
++
++		int a = 0, b = 0;
++		if (start_definite && end_definite)
++		{
++			a = ResolveLine(lines, start_line, true);
++			b = ResolveLine(lines, end_line, false);
+ 			if (b < a)
+ 				std::swap(a, b);
+-			start = a;
+-			span = Math::Max(1, b - a);
++			if (a == b)
++				b = a + 1;
++		}
++		else if (start_definite)
++		{
++			a = ResolveLine(lines, start_line, true);
++			b = (end_line.span ? SpanFrom(lines, end_line, a, true) : a + 1);
++		}
++		else if (end_definite)
++		{
++			b = ResolveLine(lines, end_line, false);
++			a = (start_line.span ? SpanFrom(lines, start_line, b, false) : b - 1);
+ 		}
+-		else if (placement.start != 0)
+-			start = ToTrack(placement.start);
+-		else if (placement.end != 0)
+-			start = ToTrack(placement.end) - span;
+ 		else
++		{
++			// A span with no definite line to count from counts tracks: a named one is a span of one.
++			const LineRef& spanning = (start_line.span ? start_line : end_line);
++			span = (spanning.span && spanning.name.empty() ? Math::Max(1, spanning.number) : 1);
+ 			return false;
++		}
+ 
+-		start = Math::Max(0, start);
++		a = Math::Max(1, a);
++		b = Math::Max(a + 1, b);
++		start = a - 1;
++		span = b - a;
+ 		return true;
+ 	}
+ 
+@@ -300,19 +488,20 @@ namespace {
+ 	};
+ 
+ 	// Places every item, growing the implicit grid. Axis 0 is columns. The flow axis is the one placement advances
+-	// along, which for row flow is the rows: items fill across the columns, then move down.
+-	void PlaceItems(Vector<GridItem>& items, int explicit_count[2], bool column_flow, int out_count[2])
++	// along, which for row flow is the rows: items fill across the columns, then move down. Dense flow looks for each
++	// auto-placed item's place from the start of the grid, so a later small item fills a hole an earlier large one left.
++	void PlaceItems(Vector<GridItem>& items, const AxisLines lines[2], bool column_flow, bool dense, int out_count[2])
+ 	{
+ 		const int major = column_flow ? 0 : 1;
+ 		const int minor = 1 - major;
+ 
+-		int minor_count = explicit_count[minor];
++		int minor_count = lines[minor].explicit_count;
+ 		for (GridItem& item : items)
+ 		{
+ 			for (int axis = 0; axis < 2; axis++)
+ 			{
+ 				int start = -1, span = 1;
+-				if (ResolveLines(item.placement[axis], explicit_count[axis], start, span))
++				if (ResolvePlacement(item.placement[axis], lines[axis], start, span))
+ 					item.start[axis] = start;
+ 				else
+ 					item.start[axis] = -1;
+@@ -345,6 +534,9 @@ namespace {
+ 			if (item.start[major] >= 0)
+ 				continue;
+ 
++			if (dense)
++				cursor_major = cursor_minor = 0;
++
+ 			if (item.start[minor] >= 0)
+ 			{
+ 				// Fixed across: the next free place at or after the cursor in that position.
+@@ -376,109 +568,332 @@ namespace {
+ 		}
+ 
+ 		out_count[minor] = occupancy.MinorCount();
+-		out_count[major] = Math::Max(explicit_count[major], occupancy.MajorCount());
++		out_count[major] = Math::Max(lines[major].explicit_count, occupancy.MajorCount());
+ 	}
+ 
+-	// Sizes one axis' tracks. available is the content size on this axis, negative when indefinite.
+-	void SizeTracks(Vector<Track>& tracks, const Vector<GridItem>& items, int axis, float available, float gap, Element* element)
++	bool IsIntrinsic(TrackKind kind)
+ 	{
+-		const int count = (int)tracks.size();
+-		for (Track& track : tracks)
++		return kind == TrackKind::Auto || kind == TrackKind::MinContent || kind == TrackKind::MaxContent;
++	}
++
++	bool CrossesFlexible(const GridItem& item, const Vector<Track>& tracks, int axis)
++	{
++		for (int i = item.start[axis]; i < item.start[axis] + item.span[axis]; i++)
++			if (tracks[i].size.max.kind == TrackKind::Fr)
++				return true;
++		return false;
++	}
++
++	bool CrossesIntrinsic(const GridItem& item, const Vector<Track>& tracks, int axis)
++	{
++		for (int i = item.start[axis]; i < item.start[axis] + item.span[axis]; i++)
++			if (IsIntrinsic(tracks[i].size.min.kind) || IsIntrinsic(tracks[i].size.max.kind))
++				return true;
++		return false;
++	}
++
++	float ResolveBound(Element* element, const TrackBound& bound, float base)
++	{
++		if (bound.kind != TrackKind::Length)
++			return 0.f;
++		if (bound.length.unit == Unit::PERCENT && base < 0.f)
++			return 0.f;
++		return Math::Max(0.f, element->ResolveNumericValue(bound.length, Math::Max(base, 0.f)));
++	}
++
++	// Whether a percentage track has nothing to be a percentage of, which makes it auto.
++	bool IsIndefinite(const TrackBound& bound, float available)
++	{
++		return bound.kind == TrackKind::Length && available < 0.f && Any(bound.length.unit & (Unit::PERCENT | Unit::CALC));
++	}
++
++	enum class Need { Minimum, MinContent, MaxContent };
++
++	float Get(const Contribution& contribution, Need need)
++	{
++		return need == Need::Minimum ? contribution.minimum : need == Need::MinContent ? contribution.min_content : contribution.max_content;
++	}
++
++	// CSS Grid 12.5.1: grows the affected tracks each item spans by what the item needs beyond their current sizes, each
++	// track taking the largest increase any one item asks of it. Shares are equal, or by flex factor when `by_fr` and the
++	// factors sum to at least one; tracks stop at their growth limit and any remainder goes to the intrinsic-maximum ones.
++	void DistributeExtraSpace(Vector<Track>& tracks, const Vector<const GridItem*>& items, int axis, float gap,
++		const Function<bool(const Track&)>& affected, Need need, bool grow_limits, bool by_fr)
++	{
++		Vector<float> planned(tracks.size(), 0.f);
++		Vector<int> chosen;
++		Vector<float> increase;
++		Vector<bool> frozen;
++
++		for (const GridItem* item : items)
+ 		{
+-			track.base = track.content = 0.f;
+-			if (!IsIndefinite(track.size.min, available))
+-				track.base = ResolveBound(element, track.size.min, available);
++			chosen.clear();
++			float spanned = gap * float(item->span[axis] - 1);
++			float fr_sum = 0.f;
++			for (int i = item->start[axis]; i < item->start[axis] + item->span[axis]; i++)
++			{
++				const Track& track = tracks[i];
++				spanned += (grow_limits && track.limit < Infinity ? track.limit : track.base);
++				if (affected(track))
++				{
++					chosen.push_back(i);
++					fr_sum += track.size.max.fr;
++				}
++			}
++
++			float extra = Get(item->contribution[axis], need) - spanned;
++			if (chosen.empty() || extra <= 0.f)
++				continue;
++
++			const bool weighted = by_fr && fr_sum >= 1.f;
++			auto Weight = [&](int i) { return weighted ? tracks[i].size.max.fr : 1.f; };
++			auto Room = [&](int i) {
++				const Track& track = tracks[i];
++				if (grow_limits)
++					return track.limit < Infinity ? 0.f : Infinity;
++				return track.limit - track.base;
++			};
++
++			increase.assign(chosen.size(), 0.f);
++			frozen.assign(chosen.size(), false);
++			for (size_t pass = 0; pass < chosen.size() && extra > 0.001f; pass++)
++			{
++				float weights = 0.f;
++				for (size_t j = 0; j < chosen.size(); j++)
++					if (!frozen[j])
++						weights += Weight(chosen[j]);
++				if (weights <= 0.f)
++					break;
++
++				float used = 0.f;
++				bool froze = false;
++				for (size_t j = 0; j < chosen.size(); j++)
++				{
++					if (frozen[j])
++						continue;
++					const float share = extra * Weight(chosen[j]) / weights;
++					const float room = Room(chosen[j]) - increase[j];
++					const float taken = Math::Min(share, Math::Max(room, 0.f));
++					increase[j] += taken;
++					used += taken;
++					if (taken < share)
++						frozen[j] = froze = true;
++				}
++				extra -= used;
++				if (!froze)
++					extra = 0.f;
++			}
++
++			if (extra > 0.001f)
++			{
++				float weights = 0.f;
++				bool any_intrinsic = false;
++				for (int i : chosen)
++					any_intrinsic |= IsIntrinsic(tracks[i].size.max.kind);
++				auto Takes = [&](int i) { return grow_limits || !any_intrinsic || IsIntrinsic(tracks[i].size.max.kind); };
++				for (int i : chosen)
++					if (Takes(i))
++						weights += Weight(i);
++				for (size_t j = 0; j < chosen.size() && weights > 0.f; j++)
++					if (Takes(chosen[j]))
++						increase[j] += extra * Weight(chosen[j]) / weights;
++			}
++
++			for (size_t j = 0; j < chosen.size(); j++)
++				planned[chosen[j]] = Math::Max(planned[chosen[j]], increase[j]);
+ 		}
+ 
+-		// Content first from items in one track, then what wider items still need, shared among the auto tracks they cross.
+-		for (const GridItem& item : items)
++		for (size_t i = 0; i < tracks.size(); i++)
+ 		{
+-			if (item.span[axis] != 1)
++			if (planned[i] <= 0.f)
+ 				continue;
+-			Track& track = tracks[item.start[axis]];
+-			track.content = Math::Max(track.content, item.contribution[axis]);
++			Track& track = tracks[i];
++			if (grow_limits)
++				track.limit = (track.limit < Infinity ? track.limit : track.base) + planned[i];
++			else
++				track.base += planned[i];
+ 		}
+-		for (const GridItem& item : items)
++	}
++
++	// CSS Grid 12.7.1: the size of 1fr that fills `space` across `indices`, treating as fixed any fraction whose content
++	// already makes it larger than its share.
++	float FindFrSize(const Vector<Track>& tracks, const Vector<int>& indices, float space)
++	{
++		Vector<bool> fixed(tracks.size(), false);
++		for (;;)
+ 		{
+-			if (item.span[axis] == 1)
+-				continue;
+-			float covered = gap * float(item.span[axis] - 1);
+-			int autos = 0;
+-			for (int i = item.start[axis]; i < item.start[axis] + item.span[axis]; i++)
++			float leftover = space, flex_sum = 0.f;
++			for (int i : indices)
++			{
++				if (tracks[i].size.max.kind == TrackKind::Fr && !fixed[i])
++					flex_sum += tracks[i].size.max.fr;
++				else
++					leftover -= tracks[i].base;
++			}
++			// Fractions summing to less than one leave the rest of the space empty, as CSS does.
++			const float unit = Math::Max(0.f, leftover) / Math::Max(flex_sum, 1.f);
++
++			bool restart = false;
++			for (int i : indices)
+ 			{
+-				covered += Math::Max(tracks[i].base, tracks[i].content);
+-				autos += (tracks[i].size.max.kind == TrackKind::Auto ? 1 : 0);
++				if (tracks[i].size.max.kind == TrackKind::Fr && !fixed[i] && tracks[i].size.max.fr * unit < tracks[i].base)
++					fixed[i] = restart = true;
+ 			}
+-			const float extra = item.contribution[axis] - covered;
+-			if (extra > 0.f && autos > 0)
+-				for (int i = item.start[axis]; i < item.start[axis] + item.span[axis]; i++)
+-					if (tracks[i].size.max.kind == TrackKind::Auto)
+-						tracks[i].content += extra / float(autos);
++			if (!restart)
++				return unit;
+ 		}
++	}
++
++	// Sizes one axis' tracks, following CSS Grid 12.3 to 12.8. available is the content size on this axis, negative when
++	// indefinite, which sizes as under a max-content constraint.
++	void SizeTracks(Vector<Track>& tracks, const Vector<GridItem>& items, int axis, float available, float gap, Element* element)
++	{
++		const int count = (int)tracks.size();
++		const bool indefinite = available < 0.f;
+ 
+-		float total_fr = 0.f;
+ 		for (Track& track : tracks)
+ 		{
+-			const bool min_auto = track.size.min.kind == TrackKind::Auto || IsIndefinite(track.size.min, available);
+-			const bool max_auto = track.size.max.kind == TrackKind::Auto || IsIndefinite(track.size.max, available);
+-			if (track.size.max.kind == TrackKind::Fr)
+-			{
+-				total_fr += track.size.max.fr;
+-				// With nothing to divide, a fraction is as large as what is in it.
+-				if (available < 0.f)
+-					track.base = Math::Max(track.base, track.content);
+-			}
+-			else if (min_auto || max_auto)
+-				track.base = Math::Max(track.base, track.content);
++			if (IsIndefinite(track.size.min, available))
++				track.size.min.kind = TrackKind::Auto;
++			if (IsIndefinite(track.size.max, available))
++				track.size.max.kind = TrackKind::Auto;
++			track.base = (track.size.min.kind == TrackKind::Length ? ResolveBound(element, track.size.min, available) : 0.f);
++			track.limit = (track.size.max.kind == TrackKind::Length ? ResolveBound(element, track.size.max, available) : Infinity);
++			track.limit = Math::Max(track.limit, track.base);
++		}
++
++		// Items in content-sized tracks by increasing span, then every item crossing a fraction at once.
++		int max_span = 0;
++		Vector<const GridItem*> flexible_items;
++		for (const GridItem& item : items)
++		{
++			if (CrossesFlexible(item, tracks, axis))
++				flexible_items.push_back(&item);
+ 			else
+-				track.base = Math::Max(track.base, ResolveBound(element, track.size.max, available));
++				max_span = Math::Max(max_span, item.span[axis]);
++		}
++
++		auto MinIntrinsic = [](const Track& t) { return IsIntrinsic(t.size.min.kind); };
++		auto MinContentBased = [](const Track& t) { return t.size.min.kind == TrackKind::MinContent || t.size.min.kind == TrackKind::MaxContent; };
++		auto MinMaxContent = [indefinite](const Track& t) {
++			return t.size.min.kind == TrackKind::MaxContent || (indefinite && t.size.min.kind == TrackKind::Auto);
++		};
++		auto MaxIntrinsic = [](const Track& t) { return IsIntrinsic(t.size.max.kind); };
++		auto MaxMaxContent = [](const Track& t) { return t.size.max.kind == TrackKind::Auto || t.size.max.kind == TrackKind::MaxContent; };
++		auto ClampLimits = [&]() {
++			for (Track& track : tracks)
++				track.limit = Math::Max(track.limit, track.base);
++		};
+ 
+-			if (track.size.max.kind == TrackKind::Length && !max_auto)
+-				track.base = Math::Min(Math::Max(track.base, ResolveBound(element, track.size.min, available)),
+-					Math::Max(ResolveBound(element, track.size.max, available), ResolveBound(element, track.size.min, available)));
++		Vector<const GridItem*> group;
++		for (int span = 1; span <= max_span; span++)
++		{
++			group.clear();
++			for (const GridItem& item : items)
++				if (item.span[axis] == span && !CrossesFlexible(item, tracks, axis))
++					group.push_back(&item);
++			if (group.empty())
++				continue;
++
++			DistributeExtraSpace(tracks, group, axis, gap, MinIntrinsic, Need::Minimum, false, false);
++			DistributeExtraSpace(tracks, group, axis, gap, MinContentBased, Need::MinContent, false, false);
++			DistributeExtraSpace(tracks, group, axis, gap, MinMaxContent, Need::MaxContent, false, false);
++			ClampLimits();
++			DistributeExtraSpace(tracks, group, axis, gap, MaxIntrinsic, Need::MinContent, true, false);
++			DistributeExtraSpace(tracks, group, axis, gap, MaxMaxContent, Need::MaxContent, true, false);
+ 		}
+ 
++		if (!flexible_items.empty())
++		{
++			auto Flexible = [](const Track& t) { return t.size.max.kind == TrackKind::Fr; };
++			DistributeExtraSpace(
++				tracks, flexible_items, axis, gap, [&](const Track& t) { return Flexible(t) && MinIntrinsic(t); }, Need::Minimum, false, true);
++			DistributeExtraSpace(
++				tracks, flexible_items, axis, gap, [&](const Track& t) { return Flexible(t) && MinContentBased(t); }, Need::MinContent, false, true);
++			DistributeExtraSpace(
++				tracks, flexible_items, axis, gap, [&](const Track& t) { return Flexible(t) && MinMaxContent(t); }, Need::MaxContent, false, true);
++		}
++
++		for (Track& track : tracks)
++			track.limit = (track.limit < Infinity ? Math::Max(track.limit, track.base) : track.base);
++
+ 		const float gaps = gap * float(Math::Max(0, count - 1));
++		auto FreeSpace = [&]() {
++			float used = gaps;
++			for (const Track& track : tracks)
++				used += track.base;
++			return available - used;
++		};
+ 
+-		if (total_fr > 0.f)
++		// Grow every track toward its growth limit, all the way when the space is indefinite.
++		if (indefinite)
+ 		{
+-			if (available >= 0.f)
++			for (Track& track : tracks)
++				track.base = track.limit;
++		}
++		else
++		{
++			float free = FreeSpace();
++			while (free > 0.001f)
+ 			{
+-				float fixed = gaps;
++				int growable = 0;
+ 				for (const Track& track : tracks)
+-					if (track.size.max.kind != TrackKind::Fr)
+-						fixed += track.base;
+-				// Fractions summing to less than one leave the rest of the space empty, as CSS does.
+-				const float unit = Math::Max(0.f, available - fixed) / Math::Max(total_fr, 1.f);
++					growable += (track.base < track.limit ? 1 : 0);
++				if (growable == 0)
++					break;
++				const float share = free / float(growable);
+ 				for (Track& track : tracks)
+-					if (track.size.max.kind == TrackKind::Fr)
+-						track.base = Math::Max(track.base, track.size.max.fr * unit);
++				{
++					if (track.base >= track.limit)
++						continue;
++					const float taken = Math::Min(share, track.limit - track.base);
++					track.base += taken;
++					free -= taken;
++				}
+ 			}
++		}
++
++		Vector<int> all(count);
++		for (int i = 0; i < count; i++)
++			all[i] = i;
++
++		bool has_fr = false;
++		for (const Track& track : tracks)
++			has_fr |= (track.size.max.kind == TrackKind::Fr);
++
++		if (has_fr)
++		{
++			float unit = 0.f;
++			if (!indefinite)
++				unit = FindFrSize(tracks, all, available - gaps);
+ 			else
+ 			{
+-				// Indefinite: the largest content-per-fraction decides the unit, so the fractions keep their ratio.
+-				float unit = 0.f;
++				// The largest fraction that any flexible track or item crossing one needs, so the fractions keep their ratio.
+ 				for (const Track& track : tracks)
+-					if (track.size.max.kind == TrackKind::Fr && track.size.max.fr > 0.f)
+-						unit = Math::Max(unit, track.base / track.size.max.fr);
+-				for (Track& track : tracks)
+ 					if (track.size.max.kind == TrackKind::Fr)
+-						track.base = track.size.max.fr * unit;
++						unit = Math::Max(unit, track.size.max.fr > 1.f ? track.base / track.size.max.fr : track.base);
++				Vector<int> spanned;
++				for (const GridItem* item : flexible_items)
++				{
++					spanned.clear();
++					for (int i = item->start[axis]; i < item->start[axis] + item->span[axis]; i++)
++						spanned.push_back(i);
++					unit = Math::Max(unit, FindFrSize(tracks, spanned, item->contribution[axis].max_content - gap * float(item->span[axis] - 1)));
++				}
+ 			}
+-			return;
++
++			for (Track& track : tracks)
++				if (track.size.max.kind == TrackKind::Fr)
++					track.base = Math::Max(track.base, track.size.max.fr * unit);
+ 		}
+ 
+-		// No fractions: what is left stretches the auto tracks, as CSS does under the default content alignment.
+-		if (available >= 0.f)
++		// What is left stretches the auto tracks, as CSS does under the default content alignment.
++		if (!indefinite)
+ 		{
+-			float used = gaps;
++			const float free = FreeSpace();
+ 			int autos = 0;
+ 			for (const Track& track : tracks)
+-			{
+-				used += track.base;
+ 				autos += (track.size.max.kind == TrackKind::Auto ? 1 : 0);
+-			}
+-			const float free = available - used;
+ 			if (free > 0.f && autos > 0)
+ 				for (Track& track : tracks)
+ 					if (track.size.max.kind == TrackKind::Auto)
+@@ -492,6 +907,22 @@ namespace {
+ 		return offsets[last] + tracks[last].base - offsets[start];
+ 	}
+ 
++	// The inner width an item needs when its lines break wherever they can: what overflows it formatted zero wide.
++	float GetMinContentWidth(Element* element, const Box& item_box, Vector2f containing_block)
++	{
++		Box box = item_box;
++		box.SetContent(Vector2f(0.f, box.GetSize().y));
++		RootBox root(Math::Max(containing_block, Vector2f(0.f)));
++		UniquePtr<LayoutBox> layout_box = FormattingContext::FormatIndependent(&root, element, &box, FormattingContextType::Block);
++		if (!layout_box)
++			return 0.f;
++
++		const float overflow = layout_box->GetVisibleOverflowSize().x;
++		if (overflow <= box.GetSizeAcross(BoxDirection::Horizontal, BoxArea::Border))
++			return 0.f;
++		return overflow - box.GetEdge(BoxArea::Border, BoxEdge::Left) - box.GetEdge(BoxArea::Padding, BoxEdge::Left);
++	}
++
+ } // namespace
+ 
+ UniquePtr<LayoutBox> GridFormattingContext::Format(ContainerBox* parent_container, Element* element, const Box* override_initial_box)
+@@ -588,14 +1019,41 @@ void GridFormattingContext::Format(Vector2f& resulting_content_size, Vector2f& c
+ 		ResolveValue(computed_grid.row_gap(), base_height),
+ 	};
+ 
+-	Vector<TrackSize> templates[2], autos[2];
++	TrackList templates[2], autos[2];
+ 	ParseTrackList(GetStringProperty(element_grid, PropertyId::GridTemplateColumns), templates[0], element_grid);
+ 	ParseTrackList(GetStringProperty(element_grid, PropertyId::GridTemplateRows), templates[1], element_grid);
+ 	ParseTrackList(GetStringProperty(element_grid, PropertyId::GridAutoColumns), autos[0], element_grid);
+ 	ParseTrackList(GetStringProperty(element_grid, PropertyId::GridAutoRows), autos[1], element_grid);
+ 
++	UnorderedMap<String, NamedArea> areas;
++	int area_count[2] = {0, 0};
++	const String areas_value = GetStringProperty(element_grid, PropertyId::GridTemplateAreas);
++	if (!ParseAreas(areas_value, areas, area_count))
++	{
++		Log::Message(Log::LT_WARNING, "Invalid grid-template-areas '%s' in %s", areas_value.c_str(), element_grid->GetAddress().c_str());
++		areas.clear();
++		area_count[0] = area_count[1] = 0;
++	}
++
++	// The explicit grid is as large as the template or the areas, whichever is larger, and areas name their edges.
++	AxisLines lines[2];
++	for (int axis = 0; axis < 2; axis++)
++	{
++		lines[axis].explicit_count = Math::Max((int)templates[axis].tracks.size(), area_count[axis]);
++		lines[axis].names = templates[axis].names;
++		lines[axis].names.resize(lines[axis].explicit_count + 1);
++		for (const auto& pair : areas)
++		{
++			lines[axis].names[pair.second.start[axis]].push_back(pair.first + "-start");
++			lines[axis].names[pair.second.end[axis]].push_back(pair.first + "-end");
++		}
++	}
++
++	// row, column, row dense, column dense.
+ 	const Property* flow = element_grid->GetProperty(PropertyId::GridAutoFlow);
+-	const bool column_flow = flow && flow->unit == Unit::KEYWORD && flow->Get<int>() == 1;
++	const int flow_value = (flow && flow->unit == Unit::KEYWORD ? flow->Get<int>() : 0);
++	const bool column_flow = (flow_value == 1 || flow_value == 3);
++	const bool dense = (flow_value >= 2);
+ 
+ 	const Property* justify_items_property = element_grid->GetProperty(PropertyId::JustifyItems);
+ 	const int justify_items = justify_items_property && justify_items_property->unit == Unit::KEYWORD ? justify_items_property->Get<int>() : 0;
+@@ -637,20 +1095,23 @@ void GridFormattingContext::Format(Vector2f& resulting_content_size, Vector2f& c
+ 		items.push_back(std::move(item));
+ 	}
+ 
+-	int explicit_count[2] = {(int)templates[0].size(), (int)templates[1].size()};
+ 	int track_count[2] = {0, 0};
+-	PlaceItems(items, explicit_count, column_flow, track_count);
++	PlaceItems(items, lines, column_flow, dense, track_count);
+ 
+ 	Vector<Track> tracks[2];
+ 	for (int axis = 0; axis < 2; axis++)
+ 	{
++		const int template_count = (int)templates[axis].tracks.size();
++		const int explicit_count = lines[axis].explicit_count;
++		const Vector<TrackSize>& auto_sizes = autos[axis].tracks;
+ 		tracks[axis].resize(track_count[axis]);
+ 		for (int i = 0; i < track_count[axis]; i++)
+ 		{
+-			if (i < explicit_count[axis])
+-				tracks[axis][i].size = templates[axis][i];
+-			else if (!autos[axis].empty())
+-				tracks[axis][i].size = autos[axis][(i - explicit_count[axis]) % autos[axis].size()];
++			// Tracks only the areas made explicit take grid-auto sizes as well, their cycle starting at the first of them.
++			if (i < template_count)
++				tracks[axis][i].size = templates[axis].tracks[i];
++			else if (!auto_sizes.empty())
++				tracks[axis][i].size = auto_sizes[(i < explicit_count ? i - template_count : i - explicit_count) % auto_sizes.size()];
+ 			// Otherwise auto, which a value-initialised TrackSize already is.
+ 		}
+ 	}
+@@ -670,8 +1131,32 @@ void GridFormattingContext::Format(Vector2f& resulting_content_size, Vector2f& c
+ 		item.margin_a[0] = b.GetEdge(BoxArea::Margin, BoxEdge::Left);
+ 		item.margin_a[1] = b.GetEdge(BoxArea::Margin, BoxEdge::Top);
+ 
++		Contribution& c = item.contribution[0];
+ 		const float width = b.GetSize().x;
+-		item.contribution[0] = (width >= 0.f ? width : LayoutDetails::GetShrinkToFitWidth(item.element, content_containing_block)) + item.edges[0];
++		if (width >= 0.f)
++		{
++			c.minimum = c.min_content = c.max_content = width + item.edges[0];
++			continue;
++		}
++
++		c.max_content = LayoutDetails::GetShrinkToFitWidth(item.element, content_containing_block) + item.edges[0];
++		if (!CrossesIntrinsic(item, tracks[0], 0))
++		{
++			c.minimum = c.min_content = item.edges[0];
++			continue;
++		}
++
++		const ComputedValues& computed = item.element->GetComputedValues();
++		float min_width, max_width;
++		LayoutDetails::GetMinMaxWidth(min_width, max_width, computed, b, content_containing_block.x);
++		const float min_content = Math::Min(GetMinContentWidth(item.element, b, content_containing_block), max_width);
++		c.min_content = min_content + item.edges[0];
++		c.max_content = Math::Max(c.max_content, c.min_content);
++
++		// The automatic minimum is the content's, except in a scroll container or across several tracks with a fraction.
++		const bool no_automatic_minimum =
++			computed.overflow_x() != Style::Overflow::Visible || (item.span[0] > 1 && CrossesFlexible(item, tracks[0], 0));
++		c.minimum = (min_width > 0.f ? min_width : no_automatic_minimum ? 0.f : min_content) + item.edges[0];
+ 	}
+ 
+ 	// -- Columns, then rows from heights formatted at the column widths --
+@@ -695,23 +1180,31 @@ void GridFormattingContext::Format(Vector2f& resulting_content_size, Vector2f& c
+ 			return own;
+ 		if (item.justify == int(Justify::Stretch))
+ 			return Math::Max(0.f, cell_width - item.edges[0]);
+-		return Math::Max(0.f, Math::Min(item.contribution[0], cell_width) - item.edges[0]);
++		return Math::Max(0.f, Math::Min(item.contribution[0].max_content, cell_width) - item.edges[0]);
+ 	};
+ 
+ 	for (GridItem& item : items)
+ 	{
+-		const float cell_width = SpanSize(offsets[0], tracks[0], item.start[0], item.span[0]);
++		Contribution& c = item.contribution[1];
+ 		const float own_height = item.box.GetSize().y;
+ 		if (own_height >= 0.f)
+ 		{
+-			item.contribution[1] = own_height + item.edges[1];
++			c.minimum = c.min_content = c.max_content = own_height + item.edges[1];
+ 			continue;
+ 		}
+ 
++		const float cell_width = SpanSize(offsets[0], tracks[0], item.start[0], item.span[0]);
+ 		Box format_box = item.box;
+ 		format_box.SetContent(Vector2f(InnerWidthIn(item, cell_width), -1.f));
+ 		FormattingContext::FormatIndependent(container_box, item.element, &format_box, FormattingContextType::Block);
+-		item.contribution[1] = item.element->GetBox().GetSize().y + item.edges[1];
++		c.min_content = c.max_content = item.element->GetBox().GetSize().y + item.edges[1];
++
++		const ComputedValues& computed = item.element->GetComputedValues();
++		float min_height, max_height;
++		LayoutDetails::GetMinMaxHeight(min_height, max_height, computed, item.box, content_containing_block.y);
++		const bool no_automatic_minimum =
++			computed.overflow_y() != Style::Overflow::Visible || (item.span[1] > 1 && CrossesFlexible(item, tracks[1], 1));
++		c.minimum = (min_height > 0.f ? min_height + item.edges[1] : no_automatic_minimum ? item.edges[1] : c.min_content);
+ 	}
+ 
+ 	SizeTracks(tracks[1], items, 1, available_content_size.y, gap[1], element_grid);
+@@ -735,7 +1228,7 @@ void GridFormattingContext::Format(Vector2f& resulting_content_size, Vector2f& c
+ 		if (inner_height < 0.f)
+ 		{
+ 			inner_height = (item.align == Style::AlignSelf::Stretch ? Math::Max(0.f, cell_height - item.edges[1])
+-																	: Math::Max(0.f, item.contribution[1] - item.edges[1]));
++																	: Math::Max(0.f, item.contribution[1].max_content - item.edges[1]));
+ 		}
+ 		inner_height = Math::Clamp(inner_height, min_height, max_height);
+ 

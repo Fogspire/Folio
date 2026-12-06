@@ -213,6 +213,20 @@ public:
 	static void Announce(const FString& Text);
 
 	/**
+	 * Queues a line for a platform screen reader through MakeAccessibleAnnouncement, held back until
+	 * the one before should have been read so neither cuts the other off. Dropped when no platform
+	 * reader is listening. See Folio::FAnnouncementQueue.
+	 */
+	static void AnnounceToPlatform(const FString& Text, Folio::ESpeechPriority Priority, FName Channel = NAME_None);
+
+	/** Sends the next line if it is due. The core ticker calls this while lines wait. */
+	static void PumpPlatformAnnouncements(double Now);
+	static int32 NumPendingPlatformAnnouncements();
+
+	/** Receives what would go to MakeAccessibleAnnouncement instead, for a test. Empty puts it back. */
+	static void SetPlatformAnnouncementSink(TFunction<void(const FString&)> Sink);
+
+	/**
 	 * Says one line and remembers it, so the review cursor's repeat has something to repeat.
 	 *
 	 * Everything the reader says goes through here rather than straight to the voice, including the

@@ -6,7 +6,7 @@ A Folio menu reads itself out as the player moves through it ("Audio, master vol
 
 **Someone running a screen reader** (NVDA or JAWS on Windows, a narrator on a console) needs nothing switched on. The platform asks for the accessibility tree, Folio builds one, and that software reads it with the player's own settings. This route matters most.
 
-**Someone with no screen reader** gets nothing from that. On a console there is often nothing to run; on Windows many players who need menus read do not run one. `SetScreenReader(true)` builds the same tree and speaks the focused control through the platform's own voice. One back end ships, SAPI, which is part of Windows: no library and no voice data to ship. See [speaking on other platforms](#speaking-on-other-platforms).
+**Someone with no screen reader** gets nothing from that. On a console there is often nothing to run; on Windows many players who need menus read do not run one. `SetScreenReader(true)` builds the same tree and speaks the focused control through the platform's own voice: SAPI on Windows, AVSpeechSynthesizer on macOS, and speech-dispatcher on Linux. None of them needs a library or voice data shipped with the game. See [speaking on other platforms](#speaking-on-other-platforms).
 
 Put that setting in your options menu, off by default, saved and applied before the first menu opens. `UFolioAccessibilityLibrary` has it, along with speech rate and volume, and `IsSpeechAvailable` so a platform with no voice hides the row. `folio.Accessibility.Reader 1` turns it on from the console without an options menu.
 
@@ -276,6 +276,8 @@ Use it for a value nobody can navigate to. In a stepper row (a label, a minus, a
 
 Game code with no element to hang it on calls `UFolioAccessibilityLibrary::Announce`, the same path. `folio.Accessibility.Say <text>` is that from the console.
 
+A platform screen reader hears announcements too, through Unreal's `MakeAccessibleAnnouncement`. NVDA and VoiceOver cut off whatever they are saying for a new one, so Folio holds each line back until the one before should have been read, judged from its length. Two announcements in the same frame both arrive, one after the other. `folio.Accessibility.AnnounceRate` sets the reading speed that estimate assumes (15 characters a second). Raise it for a player who runs their reader fast. Assertive lines go at once and drop anything still waiting.
+
 ## What ends up in the tree
 
 - Controls, always: anything with a control tag, an `onclick`, a `folio-drag`, a `folio-close`, or a `tab-index: auto`.
@@ -310,7 +312,9 @@ Nothing is assembled by concatenation: "deleted a" is a format string with an ar
 
 ## Speaking on other platforms
 
-`Folio::FSpeech` takes a back end. SAPI ships because it is part of Windows; every other platform's speech API sits behind an SDK this plugin cannot see, so install one from a module that can:
+`Folio::FSpeech` takes a back end, and three ship. SAPI is the default on Windows and AVSpeechSynthesizer on macOS. On Linux it is speech-dispatcher, which Orca also uses. Folio opens `libspeechd.so.2` when the reader turns on, so a machine without it reports speech unavailable and the game still runs. On Debian and Ubuntu it is the `speech-dispatcher` package.
+
+A console's speech API sits behind an SDK this plugin cannot see, so install one from a module that can:
 
 ```cpp
 // From your platform module's StartupModule, before the reader is ever turned on.

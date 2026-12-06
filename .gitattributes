@@ -2,6 +2,7 @@
 # differ between machines.
 *.rml   text eol=lf
 *.rcss  text eol=lf
+*.fsm   text eol=lf
 *.json  text eol=lf
 *.md    text eol=lf
 

@@ -40,6 +40,7 @@ Two habits cover it:
 | **[Web pages](web.md)** | `<web>`: a live web page players can click, type into and right-click, with a mouse or a gamepad. |
 | **[Flipbooks](flipbook.md)** | `<flipbook>`: an image that plays its frames, on its own or paused, seeked and driven from game data. |
 | **[Animation](animation.md)** | Transitions, keyframes, and what is cheap to animate. |
+| **[State machines](state_machines.md)** | Named states for an element, with triggers and inputs from markup or game code, and the stylesheet animating each state. |
 | **[The shader decorator](shader_decorator.md)** | Additive blending, scanlines and sweeps: the effects RCSS has no syntax for. |
 | **[Glow and shader filters](shader_filters.md)** | A halo of any size, drop shadows, and your own GPU pass over an element or what is behind it. |
 | **[Drifting motes](motes.md)** | Atmosphere behind a menu, in six quads and no particle system. |

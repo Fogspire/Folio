@@ -178,6 +178,9 @@ run_tests() {
 	scratch="$(mktemp -d)"
 	mkdir -p "$scratch/edit/UI/screens" "$scratch/shell/UI/screens" "$scratch/data" "$scratch/activity/UI/screens" "$scratch/sprites/UI/screens"
 	mkdir -p "$scratch/player/UI/screens" "$scratch/player/UI/mock" "$scratch/colour/UI/screens" "$scratch/images/UI/screens" "$scratch/images/UI/art"
+	mkdir -p "$scratch/machine/UI/screens" "$scratch/machine/UI/machines" "$scratch/timeline/UI/screens"
+	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/timeline/UI/screens/test.rml"
+	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/machine/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/skill_tree.rml" "$scratch/player/UI/screens/skill_tree.rml"
 	cp "$repo_root/UI/mock/skill_tree.json" "$scratch/player/UI/mock/skill_tree.json"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/edit/UI/screens/test.rml"
@@ -214,6 +217,10 @@ run_tests() {
 	run_scripted colour "$scratch/colour" UI/screens/test.rml
 	echo "Large images"
 	run_scripted images "$scratch/images" UI/screens/test.rml
+	echo "State machines"
+	run_scripted machine "$scratch/machine" UI/screens/test.rml
+	echo "Timeline"
+	run_scripted timeline "$scratch/timeline" UI/screens/test.rml
 	echo "Renderer crash"
 	run_scripted crash "$scratch/activity" UI/screens/test.rml
 

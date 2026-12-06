@@ -31,6 +31,7 @@ namespace
 		Markup,
 		Style,
 		Terms,
+		Machine,
 		Asset,
 	};
 
@@ -49,6 +50,10 @@ namespace
 		if (Extension == TEXT("terms"))
 		{
 			return EChangeKind::Terms;
+		}
+		if (Extension == TEXT("fsm"))
+		{
+			return EChangeKind::Machine;
 		}
 
 		// Anything else RmlUi opened is art, and there is no list of image extensions to keep in
@@ -208,6 +213,7 @@ bool FFolioHotReload::Flush(float)
 	bool bMarkup = false;
 	bool bStyle = false;
 	bool bTerms = false;
+	bool bMachine = false;
 	bool bAsset = false;
 
 	for (const FString& Path : Changed)
@@ -224,14 +230,25 @@ bool FFolioHotReload::Flush(float)
 		case EChangeKind::Markup: bMarkup = true; break;
 		case EChangeKind::Style:  bStyle = true; break;
 		case EChangeKind::Terms:  bTerms = true; break;
+		case EChangeKind::Machine: bMachine = true; break;
 		case EChangeKind::Asset:  bAsset = true; break;
 		default: break;
 		}
 	}
 
-	if (!bMarkup && !bStyle && !bTerms && !bAsset)
+	if (!bMarkup && !bStyle && !bTerms && !bMachine && !bAsset)
 	{
 		return false;
+	}
+
+	// A machine keeps the state it is in across its own reload, so this is cheap and needs no rebuild.
+	// A markup rebuild below re-reads the machines anyway.
+	if (bMachine && !bMarkup)
+	{
+		for (FFolioDocumentHost* Host : TArray<FFolioDocumentHost*>(FFolioDocumentHost::GetLiveHosts()))
+		{
+			Host->ReloadMachines();
+		}
 	}
 
 	// A term is substituted while a document's runs are built, so changing one means rebuilding
@@ -287,7 +304,7 @@ bool FFolioHotReload::Flush(float)
 	}
 
 	UE_LOG(LogFolio, Log, TEXT("hot reload: %s"),
-		bMarkup ? TEXT("rebuilt the open documents") : bStyle ? TEXT("reloaded stylesheets") : TEXT("released changed art"));
+		bMarkup ? TEXT("rebuilt the open documents") : bStyle ? TEXT("reloaded stylesheets") : bMachine ? TEXT("reloaded state machines") : TEXT("released changed art"));
 
 	return false;
 }

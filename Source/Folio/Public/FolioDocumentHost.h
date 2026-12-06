@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FolioCore/FolioBehaviours.h"
+#include "FolioCore/FolioMachine.h"
 #include "FolioInputState.h"
 #include "FolioRawInput.h"
 
@@ -175,6 +176,27 @@ public:
 	/** Called when the document is marked dirty, so an owner can invalidate its own cached output. */
 	TFunction<void()> OnDirty;
 
+	/**
+	 * Sets an input on one of the document's state machines, named by its element's id (or the machine
+	 * file's name when the element has none). The value is text, as a `folio-input-*` attribute is:
+	 * `true`, `0.5`, or an enum's value. False when there is no such machine or input.
+	 */
+	bool SetMachineInput(const FString& Machine, const FString& Input, const FString& Value);
+
+	/** Fires a trigger on one of the document's state machines. Taken on the next update. */
+	bool FireMachineTrigger(const FString& Machine, const FString& Trigger);
+
+	/** The state a machine is in, or empty when the document has no such machine. */
+	FString GetMachineState(const FString& Machine) const;
+
+	/** Re-reads every machine's definition, keeping the state each one is in. What a changed `.fsm` needs. */
+	void ReloadMachines();
+
+	/** Called after a machine changes state: its name, the state it left and the state it entered. */
+	TFunction<void(const FString& Machine, const FString& From, const FString& To)> OnMachineStateChanged;
+
+	FFolioMachines& GetMachines() { return Machines; }
+
 	FFolioInputModel& GetInputModel() { return InputModel; }
 
 	/** Hands input to elements that take it raw, such as `<web>`. Every host's input path consults it. */
@@ -199,6 +221,9 @@ private:
 
 	/** Dragging, dropping and closing, which every document gets whatever hosts it. */
 	FFolioBehaviours Behaviours;
+
+	/** The document's state machines, stepped after each context update. */
+	FFolioMachines Machines;
 
 	/** Rebuilt with the context: a model cannot be added once a document is loaded. */
 	TMap<FString, TUniquePtr<class FFolioDataModel>> DataModels;

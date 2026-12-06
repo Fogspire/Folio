@@ -9,6 +9,7 @@ import { languageFor, monaco } from './monaco';
 import { basename, dirname, extension, isUnder, join, relativeTo, stem } from './paths';
 import { loadSettings, saveSettings, Settings } from './settings';
 import { createStore } from './store';
+import { blankMachine } from './edit/fsm';
 
 export interface Reveal {
 	path: string;
@@ -204,11 +205,11 @@ export const INSPECTED_PROPERTIES = [
 	'overflow-x', 'overflow-y', 'transform', 'filter', 'box-shadow', 'decorator', 'font-effect', 'transition',
 ];
 
-const TEXT_EXTENSIONS = new Set(['.rml', '.rcss', '.json', '.terms', '.md', '.txt']);
+const TEXT_EXTENSIONS = new Set(['.rml', '.rcss', '.fsm', '.json', '.terms', '.md', '.txt']);
 /** Files a tab shows a picture of, or a specimen of, rather than their text. */
 export const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.svg']);
 export const FONT_EXTENSIONS = new Set(['.ttf', '.otf']);
-const LISTED_EXTENSIONS = new Set(['.rml', '.rcss', '.json', '.terms', '.png', '.jpg', '.tga', '.svg', '.ttf', '.otf']);
+const LISTED_EXTENSIONS = new Set(['.rml', '.rcss', '.fsm', '.json', '.terms', '.png', '.jpg', '.tga', '.svg', '.ttf', '.otf']);
 /** Folio directories the renderer reads from: stylesheets and recipes, fonts, examples and the plugin's mocks. */
 const FOLIO_DIRECTORIES = ['rcss', 'fonts', 'examples', 'UI'];
 
@@ -1091,6 +1092,26 @@ export async function writeText(path: string, text: string) {
 	model.pushStackElement();
 }
 
+/**
+ * Replaces a file's text with an edited copy, as one edit covering only what changed, so undo, the
+ * cursor in Code and the dirty mark behave as they do for typing. What the graph and Timeline write through.
+ */
+export async function replaceText(path: string, next: string) {
+	const model = await getModel(path);
+	if (!model) return;
+	const current = model.getValue();
+	if (current === next) return;
+	let start = 0;
+	while (start < current.length && start < next.length && current[start] === next[start]) start += 1;
+	let end = 0;
+	while (end < current.length - start && end < next.length - start && current[current.length - 1 - end] === next[next.length - 1 - end]) end += 1;
+	const from = model.getPositionAt(start);
+	const to = model.getPositionAt(current.length - end);
+	model.pushStackElement();
+	model.pushEditOperations(null, [{ range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: next.slice(start, next.length - end) }], () => null);
+	model.pushStackElement();
+}
+
 export function peekModel(path: string): monaco.editor.ITextModel | null {
 	return models.get(key(path)) ?? null;
 }
@@ -1332,9 +1353,9 @@ const BLANK_DOCUMENT = `<rml>
 `;
 
 /** Creates an empty document or stylesheet in a directory of the project, and opens it. */
-export async function createFile(directory: string, name: string, kind: '.rml' | '.rcss'): Promise<string | null> {
+export async function createFile(directory: string, name: string, kind: '.rml' | '.rcss' | '.fsm'): Promise<string | null> {
 	const { project } = store.get();
-	const bare = name.trim().replace(/\.(rml|rcss)$/i, '');
+	const bare = name.trim().replace(/\.(rml|rcss|fsm)$/i, '');
 	if (!project || !bare) return null;
 
 	const target = join(directory, bare + kind);
@@ -1342,7 +1363,7 @@ export async function createFile(directory: string, name: string, kind: '.rml' |
 		setStatus(basename(target) + ' already exists');
 		return null;
 	}
-	await host.writeFile(target, kind === '.rml' ? BLANK_DOCUMENT.replace('TITLE', basename(bare)) : '');
+	await host.writeFile(target, kind === '.rml' ? BLANK_DOCUMENT.replace('TITLE', basename(bare)) : kind === '.fsm' ? blankMachine() : '');
 
 	// The watcher would deliver this too, but not before the file is opened below.
 	await onFilesChanged([target]);

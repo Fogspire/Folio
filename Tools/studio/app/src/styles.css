@@ -2465,3 +2465,406 @@ select {
 	color: var(--text-faint);
 	font-size: 11px;
 }
+
+/* State machine */
+
+.machine-panel {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.machine-panel .toolbar select {
+	max-width: 260px;
+}
+
+.machine-new {
+	display: flex;
+	gap: 6px;
+}
+
+.machine-new input {
+	width: 140px;
+}
+
+.machine-body {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.machine-canvas {
+	flex: 1;
+	min-width: 0;
+	overflow: auto;
+	background: var(--bg-window);
+	outline: none;
+}
+
+.machine-graph {
+	display: block;
+	user-select: none;
+}
+
+.machine-node rect {
+	fill: var(--bg-raised);
+	stroke: var(--line);
+	stroke-width: 1;
+}
+
+.machine-node:hover rect {
+	fill: var(--bg-hover);
+}
+
+.machine-node.selected rect {
+	fill: var(--bg-selected);
+	stroke: #56606b;
+}
+
+/* The state it is in now: the one accent, and a heavier edge so it reads without colour too. */
+.machine-node.current rect {
+	stroke: var(--accent);
+	stroke-width: 2.5;
+}
+
+.machine-node .name {
+	fill: var(--text);
+	font: 12.5px 'Inter', system-ui, sans-serif;
+}
+
+.machine-node.current .name {
+	font-weight: 600;
+	fill: #f0f0f0;
+}
+
+.machine-node .classes {
+	fill: var(--text-faint);
+	font: 11px var(--mono);
+}
+
+.machine-node .initial {
+	fill: var(--text-dim);
+}
+
+.machine-node .connector {
+	fill: var(--bg-panel);
+	stroke: var(--text-faint);
+	opacity: 0;
+	cursor: crosshair;
+}
+
+.machine-node:hover .connector,
+.machine-node.selected .connector {
+	opacity: 1;
+}
+
+.machine-edge .line {
+	fill: none;
+	stroke: var(--text-faint);
+	stroke-width: 1.5;
+}
+
+.machine-edge .hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 12;
+	cursor: pointer;
+}
+
+.machine-edge text {
+	fill: var(--text-dim);
+	font: 11px var(--mono);
+	paint-order: stroke;
+	stroke: var(--bg-window);
+	stroke-width: 4px;
+	cursor: pointer;
+}
+
+.machine-edge:hover .line,
+.machine-edge.selected .line {
+	stroke: var(--text);
+}
+
+.machine-edge.selected text {
+	fill: var(--text);
+}
+
+.machine-arrowhead {
+	fill: var(--text-faint);
+}
+
+.machine-arrowhead.selected {
+	fill: var(--text);
+}
+
+.machine-link {
+	stroke: var(--text);
+	stroke-width: 1.5;
+	stroke-dasharray: 4 3;
+	fill: none;
+}
+
+.machine-side {
+	width: 300px;
+	flex: none;
+	overflow: auto;
+	border-left: 1px solid var(--line);
+	padding: 10px 12px;
+}
+
+.machine-side section + section {
+	margin-top: 18px;
+}
+
+.machine-side .subhead {
+	margin-top: 12px;
+}
+
+.machine-field {
+	display: grid;
+	grid-template-columns: 72px 1fr;
+	align-items: center;
+	gap: 8px;
+	min-height: 26px;
+}
+
+.machine-field > span {
+	color: var(--text-dim);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.machine-field input:not([type='checkbox']),
+.machine-field select {
+	width: 100%;
+	min-width: 0;
+}
+
+.machine-field input[type='checkbox'],
+.machine-field .button {
+	justify-self: start;
+}
+
+.machine-field .current {
+	justify-self: start;
+	font-weight: 600;
+	color: #f0f0f0;
+}
+
+.machine-applies {
+	color: var(--text-dim);
+	word-break: break-all;
+	user-select: text;
+}
+
+.machine-check {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 26px;
+}
+
+.machine-side input.mono,
+.machine-side .mono {
+	font-family: var(--mono);
+	font-size: 11.5px;
+}
+
+.machine-transition {
+	padding: 4px 6px;
+	margin: 0 -6px 2px;
+	border-radius: 4px;
+}
+
+.machine-transition.selected {
+	background: var(--bg-selected);
+}
+
+.machine-transition .row,
+.machine-input {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 26px;
+}
+
+.machine-transition .row > input,
+.machine-input > input {
+	flex: 1;
+	min-width: 0;
+}
+
+.machine-transition select {
+	max-width: 92px;
+	padding: 0 2px;
+}
+
+.machine-transition .if {
+	width: 22px;
+	text-align: right;
+}
+
+.machine-input select {
+	width: 78px;
+	flex: none;
+}
+
+.machine-input > span {
+	flex: 1;
+}
+
+.icon-button {
+	font: inherit;
+	width: 22px;
+	height: 22px;
+	flex: none;
+	color: var(--text-dim);
+	background: none;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.icon-button:hover {
+	color: var(--text);
+	background: var(--bg-hover);
+}
+
+.machine-actions {
+	display: flex;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.machine-none {
+	padding: 2px 0 4px;
+}
+
+/* Timeline tracks */
+
+.timeline-tracks {
+	flex: none;
+	max-height: 200px;
+	overflow-y: auto;
+	padding: 4px 10px 6px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg-panel);
+}
+
+.timeline-tracks.empty {
+	padding: 8px 10px;
+}
+
+.timeline-track {
+	display: grid;
+	grid-template-columns: 220px 108px 1fr;
+	align-items: center;
+	gap: 8px;
+	height: 26px;
+}
+
+.timeline-label {
+	display: flex;
+	gap: 8px;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.timeline-label code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.timeline-label:hover code {
+	color: #f0f0f0;
+}
+
+.timeline-track select {
+	height: 22px;
+	width: 100%;
+}
+
+.timeline-lane {
+	position: relative;
+	height: 18px;
+	border-radius: 3px;
+	background: var(--bg-window);
+}
+
+.timeline-span {
+	position: absolute;
+	top: 5px;
+	height: 8px;
+	min-width: 2px;
+	border-radius: 2px;
+	background: #3e4650;
+	cursor: ew-resize;
+}
+
+/* A transition starts when its property changes, not at zero, so it is drawn hollow. */
+.timeline-span.transition {
+	background: none;
+	border: 1px dashed #5a6672;
+}
+
+.timeline-span-end {
+	position: absolute;
+	right: -3px;
+	top: -3px;
+	width: 6px;
+	height: 14px;
+	cursor: col-resize;
+}
+
+.timeline-key {
+	position: absolute;
+	top: 4px;
+	width: 10px;
+	height: 10px;
+	margin-left: -5px;
+	transform: rotate(45deg);
+	background: var(--text-dim);
+	border: 1px solid var(--bg-window);
+	cursor: grab;
+}
+
+.timeline-key:hover {
+	background: var(--text);
+}
+
+.timeline-key.selected {
+	background: #f0f0f0;
+	box-shadow: 0 0 0 2px var(--accent);
+}
+
+.timeline-playhead {
+	position: absolute;
+	top: -2px;
+	bottom: -2px;
+	width: 1px;
+	background: var(--accent);
+	pointer-events: none;
+}
+
+.timeline-key-values {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	padding: 6px 0 2px;
+}
+
+.timeline-key-values label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-dim);
+}
+
+.timeline-key-values input {
+	width: 200px;
+	font-family: var(--mono);
+	font-size: 11.5px;
+}

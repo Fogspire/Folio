@@ -60,6 +60,7 @@ export const COMMANDS: CommandInfo[] = [
 	command('View', 'panel:problems', 'Show Problems', 'app'),
 	command('View', 'panel:activity', 'Show Activity', 'app'),
 	command('View', 'panel:reader', 'Show Screen Reader', 'app'),
+	command('View', 'panel:machine', 'Show State Machine', 'app'),
 	command('View', 'panel:docs', 'Show Docs', 'app', 'F1'),
 	command('View', 'panel:terminal', 'Show Terminal', 'app'),
 	command('View', 'show-messages', 'Messages', 'app'),

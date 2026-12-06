@@ -324,6 +324,14 @@ namespace FolioDocSamples
 		FFolioDocumentTreeRequest Request(TEXT("automation"));
 	}
 
+	// docs/state_machines.md#0
+	inline void Sample_docs_state_machines_md_0()
+	{
+		Widget->FireMachineTrigger(TEXT("door"), TEXT("open"));
+		Widget->SetMachineBool(TEXT("door"), TEXT("locked"), true);
+		FString State = Widget->GetMachineState(TEXT("door"));
+	}
+
 	// docs/supersampling.md#0
 	inline void Sample_docs_supersampling_md_0()
 	{

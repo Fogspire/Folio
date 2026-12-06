@@ -13,6 +13,7 @@ import { DocsPanel } from './panels/Docs';
 import { FilesPanel } from './panels/Files';
 import { InspectorPanel } from './panels/Inspector';
 import { LibraryPanel } from './panels/Library';
+import { MachinePanel } from './panels/Machine';
 import { OutlinePanel } from './panels/Outline';
 import { ProblemsPanel } from './panels/Problems';
 import { ScreenReaderPanel } from './panels/ScreenReader';
@@ -30,6 +31,7 @@ const components = {
 	files: FilesPanel,
 	inspector: InspectorPanel,
 	library: LibraryPanel,
+	machine: MachinePanel,
 	outline: OutlinePanel,
 	problems: ProblemsPanel,
 	reader: ScreenReaderPanel,

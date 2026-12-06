@@ -658,6 +658,10 @@ bool App::LoadDocumentFromDisk()
 	}
 	document->Show();
 	behaviours.Attach(document);
+	machines.OnAnnounce = [this](const std::string& text, bool assertive) {
+		diagnostics.Report(Severity::Info, "I-MACHINE-ANNOUNCE", std::string(assertive ? "assertive: " : "") + text);
+	};
+	machines.Attach(document);
 	ApplyInputClasses();
 	context->Update();
 	localizer.ApplyToDocument(document, options.strict);
@@ -752,10 +756,24 @@ void App::WriteAssetsWanted()
 		diagnostics.Report(Severity::Warning, "W-ASSETS-WRITE", "could not update ASSETS_WANTED.md: " + error);
 }
 
+void App::UpdateContext()
+{
+	context->Update();
+	machines.Tick();
+}
+
+std::string App::MachineStates() const
+{
+	std::string out;
+	for (const Folio::Machine::FReport& report : machines.Describe())
+		out += (out.empty() ? "" : ",") + report.Key + "=" + report.State;
+	return out;
+}
+
 void App::RenderFrame()
 {
 	system_interface->AdvanceTime(options.dt_ms / 1000.0);
-	context->Update();
+	UpdateContext();
 	behaviours.UpdateScrollState();
 	Backend::BeginFrame();
 	context->Render();
@@ -773,7 +791,7 @@ void App::KeepAnimatedFiltersDrawing()
 void App::Advance(double time_seconds)
 {
 	system_interface->SetTime(time_seconds);
-	context->Update();
+	UpdateContext();
 	behaviours.UpdateScrollState();
 }
 
@@ -949,6 +967,7 @@ bool App::CaptureFilmstrip()
 	manifest["dt_ms"] = options.dt_ms;
 	manifest["count"] = options.filmstrip_frames;
 	manifest["frames"] = nlohmann::ordered_json::array();
+	nlohmann::ordered_json states = nlohmann::ordered_json::array();
 
 	for (int i = 0; i < options.filmstrip_frames; ++i)
 	{
@@ -960,11 +979,17 @@ bool App::CaptureFilmstrip()
 			return false;
 
 		manifest["frames"].push_back(name);
+		if (!machines.IsEmpty())
+			states.push_back(MachineStates());
 
 		// The last frame stays unswapped, so whatever RunOneShot captures next is that frame.
 		if (i + 1 < options.filmstrip_frames)
 			Backend::SwapBuffers();
 	}
+
+	// The state each frame was drawn in, so a test can follow a machine through time without reading pixels.
+	if (!states.empty())
+		manifest["machines"] = std::move(states);
 
 	// Written last, so a reader that finds it knows every frame it names is on disk.
 	std::ofstream out(directory / "filmstrip.json");
@@ -1124,6 +1149,8 @@ int App::RunOneShot()
 		for (const FocusReport& report : focus_reports)
 		{
 			std::printf("step=%d key=%s focus=%s", report.step, report.token.c_str(), report.description.c_str());
+			if (!report.machines.empty())
+				std::printf(" machines=%s", report.machines.c_str());
 			if (!report.screenshot.empty())
 				std::printf(" shot=%s", report.screenshot.c_str());
 			std::printf("\n");
@@ -1162,6 +1189,7 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 	bool reload_styles = false;
 	bool reload_data = false;
 	bool reload_textures = false;
+	bool reload_machines = false;
 
 	std::string data_absolute;
 	if (!data_path.empty())
@@ -1192,12 +1220,14 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 		 * be in it. Every one of those is a change the author expects to see, and a reload of a
 		 * document that did not need one costs a frame.
 		 */
-		const bool markup = extension == ".rml" || extension == ".rcss";
+		const bool markup = extension == ".rml" || extension == ".rcss" || extension == ".fsm";
 
 		if (!markup && dependencies.find(path) == dependencies.end())
 			continue;
 
-		if (extension == ".rml")
+		if (extension == ".fsm")
+			reload_machines = true;
+		else if (extension == ".rml")
 			rebuild_document = true;
 		else if (extension == ".rcss")
 			reload_styles = true;
@@ -1207,7 +1237,7 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 			reload_textures = true;
 	}
 
-	if (!rebuild_document && !reload_styles && !reload_data && !reload_textures)
+	if (!rebuild_document && !reload_styles && !reload_data && !reload_textures && !reload_machines)
 		return;
 
 	diagnostics.Reset();
@@ -1229,6 +1259,12 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 		render_interface->SweepImages();
 		Rml::ReleaseCompiledGeometry();
 		std::printf("reloaded textures\n");
+	}
+
+	if (reload_machines && !rebuild_document)
+	{
+		machines.Reload();
+		std::printf("reloaded state machines\n");
 	}
 
 	if (reload_data && !rebuild_document)
@@ -1253,6 +1289,7 @@ void App::RebuildDocument()
 	const DocumentState state = CaptureDocumentState(context, document);
 
 	behaviours.Detach();
+	machines.Detach();
 	document->Close();
 	// Close is deferred: without this the old document is still alive during the reload.
 	context->Update();
@@ -1274,6 +1311,7 @@ void App::RebuildDocument()
 
 	document->Show();
 	behaviours.Attach(document);
+	machines.Attach(document);
 	ApplyInputClasses();
 	// Layout has to exist before focus and scroll can be put back.
 	context->Update();

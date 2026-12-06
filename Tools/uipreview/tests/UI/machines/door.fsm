@@ -1,0 +1,36 @@
+/*
+	A door for machine.rml: a trigger opens it unless it is locked, it closes itself after a while,
+	and the stylesheet does all the moving.
+*/
+
+initial: closed;
+
+input open: trigger;
+input close: trigger;
+input locked: bool false;
+
+state closed {
+	on open -> opening if !locked;
+	when locked -> jammed;
+}
+
+state jammed {
+	class: jammed;
+	announce: "The door is locked";
+	when !locked -> closed;
+}
+
+state opening {
+	class: moving;
+	on end -> open;
+}
+
+state open {
+	after 0.5s -> closing;
+	on close -> closing;
+}
+
+state closing {
+	class: moving;
+	on end -> closed;
+}

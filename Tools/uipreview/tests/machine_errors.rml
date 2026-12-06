@@ -1,0 +1,20 @@
+<rml>
+<head>
+	<title>state machine mistakes</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/* Each machine here holds a mistake verify.py expects to see reported at its file and line. */
+		body { width: 100%; height: 100%; }
+	</style>
+</head>
+<body>
+	<div folio-machine="UI/machines/broken.fsm"></div>
+	<div folio-machine="">
+		<machine>
+			state idle {
+				after soon -> idle;
+			}
+		</machine>
+	</div>
+</body>
+</rml>

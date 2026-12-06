@@ -5,6 +5,7 @@
 
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Internationalization/Regex.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -37,30 +38,38 @@ namespace Folio
 }
 
 /**
- * One definition per JSON kind, shared by every node of that kind. The node pointer carries all
- * the state, so children handed back from Child need no registration of their own.
+ * One definition per JSON kind, shared by every node of that kind. The pointer RmlUi holds is the slot
+ * the node lives in, inside its parent or in Slots, so a write can replace the value and children
+ * handed back from Child need no registration of their own.
  */
 class FFolioDataModel::FDefinitions
 {
 public:
-	Rml::DataVariable For(FJsonValue* Node)
+	using FSlot = TSharedPtr<FJsonValue>;
+
+	Rml::DataVariable For(FSlot* Slot)
 	{
-		if (!Node)
+		if (!Slot || !Slot->IsValid())
 		{
 			return Rml::DataVariable();
 		}
 
-		if (Node->Type == EJson::Object)
+		if ((*Slot)->Type == EJson::Object)
 		{
-			return Rml::DataVariable(&Structure, Node);
+			return Rml::DataVariable(&Structure, Slot);
 		}
 
-		if (Node->Type == EJson::Array)
+		if ((*Slot)->Type == EJson::Array)
 		{
-			return Rml::DataVariable(&Array, Node);
+			return Rml::DataVariable(&Array, Slot);
 		}
 
-		return Rml::DataVariable(&Scalar, Node);
+		return Rml::DataVariable(&Scalar, Slot);
+	}
+
+	static FJsonValue& Node(void* Ptr)
+	{
+		return **static_cast<FSlot*>(Ptr);
 	}
 
 	class FScalar final : public Rml::VariableDefinition
@@ -70,7 +79,7 @@ public:
 
 		bool Get(void* Ptr, Rml::Variant& Variant) override
 		{
-			const FJsonValue& Node = *static_cast<FJsonValue*>(Ptr);
+			const FJsonValue& Node = FDefinitions::Node(Ptr);
 			switch (Node.Type)
 			{
 			case EJson::String:
@@ -104,10 +113,60 @@ public:
 			return true;
 		}
 
-		bool Set(void*, const Rml::Variant&) override
+		bool Set(void* Ptr, const Rml::Variant& Variant) override
 		{
-			// Mock data is read-only: nothing in the editor owns it to write back to.
-			return false;
+			FSlot& Slot = *static_cast<FSlot*>(Ptr);
+			Slot = Written(*Slot, Variant);
+			return true;
+		}
+
+		/**
+		 * The value a write leaves, in the JSON type the file already gave it.
+		 *
+		 * A checkbox writes a bool and a number field may write text, and stored as text either one comes back
+		 * wrong: a "false" string is truthy, and `+` joins strings rather than adding them. Matches the preview
+		 * tool's JsonDataModel, so a document behaves the same in both.
+		 */
+		static FSlot Written(const FJsonValue& Old, const Rml::Variant& Variant)
+		{
+			switch (Old.Type)
+			{
+			case EJson::Boolean:
+				return MakeShared<FJsonValueBoolean>(Variant.Get<bool>());
+
+			case EJson::Number:
+			{
+				double Number = 0.0;
+				// Text that does not read as a number is kept as typed rather than becoming 0.
+				if (Variant.GetInto(Number))
+				{
+					return MakeShared<FJsonValueNumber>(Number);
+				}
+				return MakeShared<FJsonValueString>(Folio::ToFString(Variant.Get<Rml::String>()));
+			}
+
+			case EJson::String:
+				return MakeShared<FJsonValueString>(Folio::ToFString(Variant.Get<Rml::String>()));
+
+			default:
+				break;
+			}
+
+			switch (Variant.GetType())
+			{
+			case Rml::Variant::BOOL:
+				return MakeShared<FJsonValueBoolean>(Variant.Get<bool>());
+			case Rml::Variant::BYTE:
+			case Rml::Variant::INT:
+			case Rml::Variant::INT64:
+			case Rml::Variant::UINT:
+			case Rml::Variant::UINT64:
+			case Rml::Variant::FLOAT:
+			case Rml::Variant::DOUBLE:
+				return MakeShared<FJsonValueNumber>(Variant.Get<double>());
+			default:
+				return MakeShared<FJsonValueString>(Folio::ToFString(Variant.Get<Rml::String>()));
+			}
 		}
 	};
 
@@ -129,7 +188,7 @@ public:
 
 		bool Get(void* Ptr, Rml::Variant& Variant) override
 		{
-			Variant = static_cast<FJsonValue*>(Ptr)->AsArray().Num();
+			Variant = FDefinitions::Node(Ptr).AsArray().Num();
 			return true;
 		}
 	};
@@ -141,7 +200,7 @@ public:
 
 		int Size(void* Ptr) override
 		{
-			return static_cast<FJsonValue*>(Ptr)->AsArray().Num();
+			return FDefinitions::Node(Ptr).AsArray().Num();
 		}
 
 		Rml::DataVariable Child(void* Ptr, const Rml::DataAddressEntry& Address) override
@@ -152,13 +211,15 @@ public:
 				return Rml::DataVariable(&Owner.Count, Ptr);
 			}
 
-			const TArray<TSharedPtr<FJsonValue>>& Values = static_cast<FJsonValue*>(Ptr)->AsArray();
+			const TArray<FSlot>& Values = FDefinitions::Node(Ptr).AsArray();
 			if (!Values.IsValidIndex(Address.index))
 			{
 				return Rml::DataVariable();
 			}
 
-			return Owner.For(Values[Address.index].Get());
+			// FJsonValueArray hands out its elements read-only, but the tree is this model's own and a write
+			// replaces one element in place without changing the array's length.
+			return Owner.For(const_cast<FSlot*>(&Values[Address.index]));
 		}
 
 	private:
@@ -172,14 +233,14 @@ public:
 
 		Rml::DataVariable Child(void* Ptr, const Rml::DataAddressEntry& Address) override
 		{
-			const TSharedPtr<FJsonObject>& Object = static_cast<FJsonValue*>(Ptr)->AsObject();
+			const TSharedPtr<FJsonObject>& Object = FDefinitions::Node(Ptr).AsObject();
 			if (!Object.IsValid())
 			{
 				return Rml::DataVariable();
 			}
 
-			const TSharedPtr<FJsonValue> Found = Object->TryGetField(Folio::ToFString(Address.name));
-			return Found.IsValid() ? Owner.For(Found.Get()) : Rml::DataVariable();
+			const FString Name = Folio::ToFString(Address.name);
+			return Owner.For(Object->Values.Find(FJsonObject::FStringType(FStringView(Name))));
 		}
 
 	private:
@@ -235,6 +296,8 @@ FString FFolioDataModel::FindMockFile(const FString& ModelName)
 bool FFolioDataModel::Mount(Rml::Context* Context, const FString& ModelName, const FString& JsonPath,
 	const TArray<FString>& EventNames)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioDataModel::Mount);
+
 	if (!Context || ModelName.IsEmpty())
 	{
 		return false;
@@ -277,9 +340,9 @@ bool FFolioDataModel::Mount(Rml::Context* Context, const FString& ModelName, con
 			continue;
 		}
 
-		// Held before binding: RmlUi keeps the address, so the value has to outlive this loop.
-		Slots.Add(FString(Entry.Key), Entry.Value);
-		Constructor.BindCustomDataVariable(Folio::ToRmlString(*Entry.Key), Definitions->For(Entry.Value.Get()));
+		// Held before binding: RmlUi keeps the address, so the slot has to outlive this loop.
+		TSharedPtr<FJsonValue>& Slot = *Slots.Add_GetRef(MakeUnique<TSharedPtr<FJsonValue>>(Entry.Value));
+		Constructor.BindCustomDataVariable(Folio::ToRmlString(*Entry.Key), Definitions->For(&Slot));
 	}
 
 	for (const FString& Name : EventNames)

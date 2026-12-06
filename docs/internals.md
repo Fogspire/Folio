@@ -204,6 +204,8 @@ Each top-level key therefore gets its own heap slot (`map<string, unique_ptr<ord
 
 **Keys that appear only after the model is constructed cannot be bound**, since the constructor is gone. A reload that introduces a new top-level key needs a document rebuild.
 
+**A write keeps the value's JSON type.** A checkbox writes a bool and a text field writes a string, and stored as text a `false` reads as truthy and `+` joins numbers as strings. Both JSON models write a bool into a bool, a number into a number, and anything into a string as a string. Text written into a number that does not parse stays text, and a value with no type yet takes the written one. The two are the preview's `JsonDataModel`, which Studio's WebAssembly build shares, and the engine's `FFolioDataModel`. The engine model binds each node by the slot that holds it, so a write replaces the value in its parent rather than mutating an immutable `FJsonValue`.
+
 `VariableDefinition::ReflectMemberNames()` takes no node pointer, so member names cannot be reflected per node. The debugger's data-model viewer will not list JSON object members.
 
 ## Screenshots from a hidden window

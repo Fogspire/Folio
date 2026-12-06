@@ -326,6 +326,33 @@ def main() -> int:
             else:
                 harness.fail(f"a click on #{target} should land on #{expected}")
 
+    # --- Data written back and confirm presses ----------------------------------------------
+
+    # A two-way binding writes into the mock in the type the mock gave it, and confirm presses on the way
+    # down and clicks on the way up. Both are read off the text the document lays out afterwards.
+    print("Data written back")
+    write_doc = tests_dir / "data_write.rml"
+    if not write_doc.is_file():
+        harness.fail("missing data_write.rml")
+    else:
+        cases = (
+            ("a checkbox writes a bool", "click:#check", "state=on"),
+            ("and unchecks again", "click:#check,click:#check", "state=off"),
+            ("a number stays a number", "click:#add", "sum=3"),
+            ("confirm presses, releases, then clicks", "enter", "log=down up click"),
+        )
+        for index, (label, keys, expected) in enumerate(cases):
+            report = out / f"data_write.{index}.json"
+            result = harness.run([str(write_doc), "--strict", "--no-assets-wanted", "--keys", keys,
+                                  "--metrics-report", str(report)])
+            shown = laid_out_text(report) if report.is_file() else []
+            if result.returncode != 0:
+                harness.fail(f"{label}: exited {result.returncode}")
+            elif expected not in shown:
+                harness.fail(f"{label}: expected '{expected}', laid out {shown}")
+            else:
+                harness.ok(label)
+
     # --- Stylesheets -------------------------------------------------------------------------
 
     # @import, @font-face and :disabled come from RmlUi patches, so a pin moved without them would

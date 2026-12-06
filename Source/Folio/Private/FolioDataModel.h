@@ -29,8 +29,11 @@ namespace Folio
  * commands use to fill a screen from the same UI/mock file the preview tool reads.
  *
  * RmlUi re-walks a data address from its bound variable on every update, so each bound name
- * needs an address that outlives the model. Every top-level key therefore keeps its own shared
- * value rather than pointing into one root that a reload would replace.
+ * needs an address that outlives the model. Every top-level key therefore keeps its own slot
+ * rather than pointing into one root that a reload would replace.
+ *
+ * A two-way binding writes into the slot holding the value, in the type the file gave it, so a
+ * checkbox stays a bool and a number stays a number. Nothing is written back to the file.
  */
 class FFolioDataModel
 {
@@ -61,8 +64,8 @@ private:
 	class FDefinitions;
 
 	TUniquePtr<FDefinitions> Definitions;
-	/** One allocation per bound name, because RmlUi holds the address. */
-	TMap<FString, TSharedPtr<FJsonValue>> Slots;
+	/** One allocation per bound name, because RmlUi holds the address and a write replaces the value inside it. */
+	TArray<TUniquePtr<TSharedPtr<FJsonValue>>> Slots;
 	Rml::DataModelHandle Handle;
 	bool bMounted = false;
 };

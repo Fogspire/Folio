@@ -5,6 +5,7 @@
 
 #include <RmlUi/Core/Context.h>
 
+#include <cmath>
 #include <fstream>
 
 using ordered_json = nlohmann::ordered_json;
@@ -101,8 +102,55 @@ public:
 
 		bool Set(void* ptr, const Rml::Variant& variant) override
 		{
-			*static_cast<ordered_json*>(ptr) = variant.Get<Rml::String>();
+			ordered_json& node = *static_cast<ordered_json*>(ptr);
+			node = Written(node, variant);
 			return true;
+		}
+
+		/**
+		 * The value a write leaves, in the JSON type the mock already gave it.
+		 *
+		 * A checkbox writes a bool and a number field may write text, and stored as text either one comes back
+		 * wrong: a "false" string is truthy, and `+` joins strings rather than adding them. A node with no type
+		 * yet takes the variant's.
+		 */
+		static ordered_json Written(const ordered_json& node, const Rml::Variant& variant)
+		{
+			if (node.is_boolean())
+				return variant.Get<bool>();
+
+			if (node.is_number())
+			{
+				double number = 0.0;
+				// Text that does not read as a number is kept as typed rather than becoming 0.
+				if (variant.GetInto(number))
+					return Number(number);
+				return variant.Get<Rml::String>();
+			}
+
+			if (node.is_string())
+				return variant.Get<Rml::String>();
+
+			switch (variant.GetType())
+			{
+			case Rml::Variant::BOOL: return variant.Get<bool>();
+			case Rml::Variant::BYTE:
+			case Rml::Variant::INT:
+			case Rml::Variant::INT64:
+			case Rml::Variant::UINT:
+			case Rml::Variant::UINT64:
+			case Rml::Variant::FLOAT:
+			case Rml::Variant::DOUBLE: return Number(variant.Get<double>());
+			default: return variant.Get<Rml::String>();
+			}
+		}
+
+		/** A whole number stays an integer, so a count still reads "3" rather than "3.000000". */
+		static ordered_json Number(const double number)
+		{
+			if (std::floor(number) == number && std::fabs(number) < 9.0e15)
+				return (long long)number;
+			return number;
 		}
 	};
 

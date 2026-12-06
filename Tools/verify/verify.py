@@ -326,6 +326,23 @@ def main() -> int:
             else:
                 harness.fail(f"a click on #{target} should land on #{expected}")
 
+    # --- Navigation into a scroll container ---------------------------------------------------
+
+    # From outside, a direction press enters a scroll container on its nearest visible item, rather than skipping it.
+    print("Scroll container navigation")
+    scroll_doc = tests_dir / "nav_scroll.rml"
+    if not scroll_doc.is_file():
+        harness.fail("missing nav_scroll.rml")
+    else:
+        for label, keys, expected in (("down from above enters on the first item", "down", "focus-sequence: #one"),
+                                      ("up from below enters on the nearest visible item", "click:#foot,up",
+                                       "focus-sequence: #foot,#three")):
+            result = harness.run([str(scroll_doc), "--no-assets-wanted", "--keys", keys])
+            if expected in result.stdout:
+                harness.ok(label)
+            else:
+                harness.fail(f"{label}: expected '{expected}'")
+
     # --- Data written back and confirm presses ----------------------------------------------
 
     # A two-way binding writes into the mock in the type the mock gave it, and confirm presses on the way

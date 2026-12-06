@@ -37,15 +37,19 @@ scrollbarvertical sliderarrowdec,
 scrollbarvertical sliderarrowinc { width: 10dp; height: 10dp; }
 ```
 
-## The consequence: focus gets confined
+## Entering and leaving
 
-**Any element whose `overflow` is not `visible` on either axis is a scroll container**, and the spatial focus search starts from the focused element's *nearest* one.
+**Any element whose `overflow` is not `visible` on either axis is a scroll container.** Directional navigation treats it as a region you can enter but not leave:
 
-So an incidental `overflow: hidden` on a layout wrapper (added to clip a corner, or to stop a decorator bleeding) silently confines focus to that wrapper, and nothing warns.
-
-**If focus refuses to leave somewhere, look for `overflow` first.**
+- **Entering.** From outside, the container is one target, ranked by its own box, so rows scrolled out of view neither hide it nor make it win. Pressing towards it focuses the nearest focusable element in its visible part. A row cut off at the edge counts, and is scrolled fully into view. If nothing visible lies that way, focus goes to the first focusable element that way in document order (the first for down and right, the last for up and left), scrolled into view.
+- **Moving inside.** The search starts from the focused element's *nearest* scroll container and stays in it, scrolling each row into view as it is reached.
+- **Leaving.** A direction press never takes focus out. At the end of a list it [wraps](input_and_navigation.md#wrapping) to the other end. Leave with Tab, a shoulder button, an explicit `nav-down: #id` on the last row, or the back action.
 
 The same rule makes a modal trap focus. See **[modals and focus trapping](modals.md)**.
+
+**Focus refuses to leave somewhere.** An incidental `overflow: hidden` on a layout wrapper (added to clip a corner, or to stop a decorator bleeding) confines focus to that wrapper without a warning. Look for `overflow` first.
+
+**A list is skipped by a direction press.** Its rows have no `tab-index: auto`, or are hidden or `focus: none`, so it has nothing to enter on.
 
 ## Keeping the focused item in view
 

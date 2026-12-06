@@ -67,6 +67,8 @@ A held key's repeats are not more presses. Moving focus away while the key is do
 
 **Focus will not leave a region.** The spatial search starts from the focused element's **nearest scroll container**, and any element whose `overflow` is not `visible` on either axis is one. An incidental `overflow: hidden` on a layout wrapper confines focus, and it reads as a navigation bug. **Look for `overflow` first.**
 
+**Focus does enter a region.** From outside, a scroll container is one target, measured by its own box. Pressing towards it focuses the nearest focusable element in its visible part, or the first one that way when none is in view, and scrolls it into view. See [scrolling](scrolling.md#entering-and-leaving).
+
 **A modal is only half-trapped by that.** `overflow: hidden` keeps navigation inside the dialog once focus is there, but nothing puts it there. A fresh document has nothing focused, and the first direction press runs the *document's* `nav`, which takes the first tabbable element in document order: the content behind the dialog.
 
 Make the background inert for as long as the dialog is up:

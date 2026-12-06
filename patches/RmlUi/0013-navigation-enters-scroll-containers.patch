@@ -1,0 +1,108 @@
+From: Folio
+Subject: [PATCH] Directional navigation enters scroll containers
+
+    The spatial search skipped every scroll container it met, so nothing inside a scrolling list or an
+    overflow: hidden panel could be reached by a direction press from outside it. A scroll container is now
+    one candidate, ranked by its own border box. Choosing it focuses the nearest focusable element in its
+    visible part in the direction pressed, or the first one that way in tree order when none is in view that
+    way, and the existing focus call scrolls it into view. A search that starts inside a scroll container
+    still stays inside it.
+
+    Not upstream.
+diff --git a/Source/Core/ElementDocument.cpp b/Source/Core/ElementDocument.cpp
+--- a/Source/Core/ElementDocument.cpp
++++ b/Source/Core/ElementDocument.cpp
+@@ -106,9 +106,34 @@
+ 		int heuristic = Infinite;
+ 	};
+ 
+-	// Search all descendents to determine which element minimizes the navigation heuristic.
++	// The first focusable element inside the given one in tree order, or the last when searching backwards.
++	Element* FindFocusableDescendant(Element* element, bool forward)
++	{
++		const int num_children = element->GetNumChildren();
++		for (int i = 0; i < num_children; i++)
++		{
++			Element* child = element->GetChild(forward ? i : num_children - 1 - i);
++			const CanFocus can_focus = CanFocusElement(child);
++			if (can_focus == CanFocus::Yes)
++				return child;
++			if (can_focus == CanFocus::NoAndNoChildren)
++				continue;
++			if (Element* found = FindFocusableDescendant(child, forward))
++				return found;
++		}
++		return nullptr;
++	}
++
++	BoundingBox BorderBox(Element* element)
++	{
++		const Vector2f position = element->GetAbsoluteOffset(BoxArea::Border);
++		return {position, position + element->GetBox().GetSize(BoxArea::Border)};
++	}
++
++	// Search all descendents to determine which element minimizes the navigation heuristic. With a clip, only the part of
++	// each candidate inside it counts, and a candidate wholly outside it is skipped.
+ 	void SearchNavigationTarget(SearchNavigationResult& best_result, Element* element, NavigationSearchDirection direction,
+-		const BoundingBox& bounding_box, Element* exclude_element)
++		const BoundingBox& bounding_box, Element* exclude_element, const BoundingBox* clip = nullptr)
+ 	{
+ 		const int num_children = element->GetNumChildren();
+ 		for (int child_index = 0; child_index < num_children; child_index++)
+@@ -120,8 +145,13 @@
+ 			const CanFocus can_focus = CanFocusElement(child);
+ 			if (can_focus == CanFocus::Yes)
+ 			{
+-				const Vector2f position = child->GetAbsoluteOffset(BoxArea::Border);
+-				const BoundingBox target_box = {position, position + child->GetBox().GetSize(BoxArea::Border)};
++				BoundingBox target_box = BorderBox(child);
++				if (clip)
++				{
++					target_box = BoundingBox(Math::Max(target_box.min, clip->min), Math::Min(target_box.max, clip->max));
++					if (target_box.min.x > target_box.max.x || target_box.min.y > target_box.max.y)
++						continue;
++				}
+ 
+ 				const int heuristic = GetNavigationHeuristic(bounding_box, target_box, direction);
+ 				if (heuristic < best_result.heuristic)
+@@ -130,12 +160,38 @@
+ 					best_result.heuristic = heuristic;
+ 				}
+ 			}
+-			else if (can_focus == CanFocus::NoAndNoChildren || IsScrollContainer(child))
++			else if (can_focus == CanFocus::NoAndNoChildren)
++			{
++				continue;
++			}
++			else if (IsScrollContainer(child))
+ 			{
++				// From outside, a scroll container is one target ranked by its own box. Entering it lands on the nearest
++				// focusable element in its visible part, or on the first one that way when none is in view that way.
++				BoundingBox container_box = BorderBox(child);
++				if (clip)
++					container_box = BoundingBox(Math::Max(container_box.min, clip->min), Math::Min(container_box.max, clip->max));
++
++				const int heuristic = container_box.IsValid() ? GetNavigationHeuristic(bounding_box, container_box, direction) : Infinite;
++				if (heuristic < best_result.heuristic)
++				{
++					SearchNavigationResult inner;
++					SearchNavigationTarget(inner, child, direction, bounding_box, exclude_element, &container_box);
++					if (!inner.element)
++					{
++						const bool forward = (direction == NavigationSearchDirection::Down || direction == NavigationSearchDirection::Right);
++						inner.element = FindFocusableDescendant(child, forward);
++					}
++					if (inner.element)
++					{
++						best_result.element = inner.element;
++						best_result.heuristic = heuristic;
++					}
++				}
+ 				continue;
+ 			}
+ 
+-			SearchNavigationTarget(best_result, child, direction, bounding_box, exclude_element);
++			SearchNavigationTarget(best_result, child, direction, bounding_box, exclude_element, clip);
+ 		}
+ 	}
+ 

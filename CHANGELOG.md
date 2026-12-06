@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.21.0
 * `<web>` shows a live web page in a document, on screen or on a world surface. Players can use it with a mouse, keyboard or gamepad, and right-clicking shows a menu. A page's `alert`, `confirm` and `prompt` appear as Folio dialogs. Your game needs to depend on the `WebBrowser` module. See [docs/web.md](docs/web.md)
 
 ## 1.20.0

@@ -6,6 +6,8 @@
 
 #include "CoreMinimal.h"
 
+#include <atomic>
+
 namespace Rml
 {
 	class Context;
@@ -112,7 +114,12 @@ public:
 	/** True while a text field has focus, so letters are text rather than directions. */
 	bool IsTakingText() const;
 
-	/** Says the document changed. The reason is what folio.Invalidation.Trace prints. */
+	/**
+	 * Says the document changed. The reason is what folio.Invalidation.Trace prints.
+	 *
+	 * Safe from any thread and takes no lock, so it never waits on a worker update. A mark made while one
+	 * runs is kept for the next.
+	 */
 	void MarkDirty(const TCHAR* Reason);
 
 	/**
@@ -125,6 +132,20 @@ public:
 	 * to be disturbed yet - so a caller that caches its output can keep the cache.
 	 */
 	bool Update(float DeltaSeconds, float DpRatio, float RenderScale);
+
+	/**
+	 * Asks for Update to run on the worker before Slate next ticks. See Folio::Async.
+	 *
+	 * Deltas from frames the worker has not run yet add up, so a skipped frame still counts down
+	 * RmlUi's requested delay.
+	 */
+	void RequestUpdate(float DeltaSeconds, float DpRatio, float RenderScale);
+
+	/** Runs the requested update, if there is one. Called by the worker with Folio::RmlLock held. */
+	void RunRequestedUpdate();
+
+	/** Whether a requested update has run and changed the document since the last call. */
+	bool TakeRequestedUpdate();
 
 	/**
 	 * Whether the document has been laid out at least once.
@@ -194,7 +215,20 @@ private:
 	 */
 	double NextUpdateIn = 0.0;
 
-	bool bDirty = true;
+	/**
+	 * The document is dirty while these differ. A count rather than a flag, so a mark made on another
+	 * thread during an update is not cleared by that update finishing.
+	 */
+	std::atomic<uint32> DirtySerial{1};
+	uint32 CleanSerial = 0;
+
+	bool IsDirty() const { return DirtySerial.load() != CleanSerial; }
+
+	bool bUpdateRequested = false;
+	bool bRequestedUpdateRan = false;
+	float RequestedDelta = 0.0f;
+	float RequestedDpRatio = 1.0f;
+	float RequestedRenderScale = 1.0f;
 
 	/**
 	 * The root font size the document's own stylesheet asked for, in dp, or zero before it is known.
@@ -212,7 +246,7 @@ private:
 
 	/** The dp ratio the last update laid out with, so a scale change alone still forces a layout. */
 	float AppliedDpRatio = 0.0f;
-	const TCHAR* DirtyReason = TEXT("first frame");
+	std::atomic<const TCHAR*> DirtyReason{TEXT("first frame")};
 
 	bool bSizeToContent = false;
 	FVector2f ContentSize = FVector2f::ZeroVector;

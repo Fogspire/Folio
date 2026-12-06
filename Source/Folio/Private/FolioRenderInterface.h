@@ -218,6 +218,12 @@ public:
 	//
 	virtual Folio::FMsdfHandle CreateAtlasPage(Folio::FMsdfPoint Size, const Folio::FMsdfAtlasParams& Params) override;
 	virtual void UploadAtlasRegion(Folio::FMsdfHandle Page, Folio::FMsdfRect Region, const unsigned char* Rgba, int Stride) override;
+
+	/** A cleared distance-field page texture. Game thread. */
+	static UTexture2D* MakeAtlasTexture(FIntPoint Size);
+
+	/** Writes BGRA texels into a page and its mip, and takes ownership of Bgra. Game thread. */
+	static void WriteAtlasRegion(UTexture2D* Texture, Folio::FMsdfRect Region, uint8* Bgra);
 	virtual Folio::FMsdfHandle CreateEffectAlias(Folio::FMsdfHandle Page, const Folio::FMsdfEffectParams& Effect) override;
 	virtual void ReleaseAtlasHandle(Folio::FMsdfHandle Handle) override;
 

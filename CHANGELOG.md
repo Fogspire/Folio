@@ -1,7 +1,9 @@
 # Changelog
 
 ## Unreleased
+* Folio's gamepad input pre-processor registers in a standalone or packaged game too. There the module loads before Slate starts, and the pre-processor was skipped.
 * A text outline, glow or shadow now fades with the element's `opacity`. Before, it stayed at full strength after the text had faded out
+* A Folio widget can update on a worker thread while the world ticks, so what it shows is one frame behind the game. Set **Update Thread** per widget, or **Update Off Game Thread** in the project settings for the rest. Off by default. See [docs/performance_profiling.md](docs/performance_profiling.md#update-screens-off-the-game-thread)
 * A `damage_numbers.rml` recipe and a tutorial for floating damage numbers that pop out of a hit, rise and fade. Crits are larger, and heals, damage taken and misses each have their own look. See [docs/tutorials/damage_numbers.md](docs/tutorials/damage_numbers.md)
 
 ## 1.23.0

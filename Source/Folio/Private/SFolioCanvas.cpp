@@ -1,6 +1,7 @@
 #include "SFolioCanvas.h"
 
 #include "FolioAccessibility.h"
+#include "FolioAsyncUpdate.h"
 #include "FolioDocumentPath.h"
 #include "FolioInsights.h"
 
@@ -87,6 +88,7 @@ void SFolioCanvas::Construct(const FArguments& InArgs)
 	SetScale(InArgs._ScaleFollow, InArgs._Scale, InArgs._MinScale, InArgs._MaxScale);
 
 	SetSupersample(InArgs._Supersample);
+	UpdateThread = InArgs._UpdateThread;
 
 	// A player who swaps between the pad and the keyboard expects the document to be ready for
 	// whichever they just picked up, without a press that only serves to wake it.
@@ -438,6 +440,8 @@ void SFolioCanvas::UpdateContextSize(const FGeometry& AllottedGeometry)
 
 void SFolioCanvas::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_CanvasTick);
+
 	SPanel::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 
 	FOLIO_RML_SCOPE();
@@ -489,8 +493,28 @@ void SFolioCanvas::Tick(const FGeometry& AllottedGeometry, const double InCurren
 	// the document's geometry, so keeping it a screen pixel wide is what makes the geometry identical
 	// however densely it is rasterised - and it is what stops supersampling ever looking harder than
 	// not supersampling, since the samples then add to the skirt rather than replacing it.
-	const bool bUpdated = Host.Update(InDeltaTime, ScaleFor(AllottedGeometry),
-		RenderScale * ContextToLocal(AllottedGeometry));
+	const float DpRatio = ScaleFor(AllottedGeometry);
+	const float DocumentRenderScale = RenderScale * ContextToLocal(AllottedGeometry);
+
+	// Off the game thread, the update this tick draws ran on the worker during the world tick, and this
+	// frame's is asked for to run during the next. Not until the document has laid out once, so it never
+	// opens on a blank frame.
+	bool bUpdated;
+	if (bGameThread && Folio::Async::UsesWorker(UpdateThread) && Host.IsLaidOut())
+	{
+		bUpdated = Host.TakeRequestedUpdate();
+		Host.RequestUpdate(InDeltaTime, DpRatio, DocumentRenderScale);
+		Folio::Async::NoteRequest();
+
+		if (bUpdated)
+		{
+			Invalidate(EInvalidateWidgetReason::Paint);
+		}
+	}
+	else
+	{
+		bUpdated = Host.Update(InDeltaTime, DpRatio, DocumentRenderScale);
+	}
 
 	if (bSizeToContent)
 	{
@@ -1291,6 +1315,8 @@ FCursorReply SFolioCanvas::OnCursorQuery(const FGeometry& MyGeometry, const FPoi
 
 FReply SFolioCanvas::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& FocusEvent)
 {
+	FOLIO_RML_SCOPE();
+
 	MarkDirty(TEXT("focus received"));
 	FocusFirstElement();
 

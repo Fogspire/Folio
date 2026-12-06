@@ -1,5 +1,6 @@
 #include "FolioRenderInterface.h"
 
+#include "FolioAsyncUpdate.h"
 #include "FolioInsights.h"
 
 #include "Engine/Texture2D.h"
@@ -2561,10 +2562,33 @@ Folio::FMsdfHandle FFolioRenderInterface::CreateAtlasPage(const Folio::FMsdfPoin
 		return Folio::InvalidMsdfHandle;
 	}
 
+	TSharedPtr<FMsdfPage> Page = MakeShared<FMsdfPage>();
+	Page->Params = Params;
+
+	// A glyph first measured during a worker update lands here off the game thread, where a texture
+	// cannot be made. The page exists at once and its texture arrives before anything draws it.
+	Folio::Async::RunOnGameThread([Page, Size]
+	{
+		Page->Texture = TStrongObjectPtr<UTexture2D>(MakeAtlasTexture(FIntPoint(Size.X, Size.Y)));
+	});
+
+	TUniquePtr<FMsdfBinding> Binding = MakeUnique<FMsdfBinding>();
+	Binding->Page = Page;
+
+	const Rml::TextureHandle Handle = NextHandle++;
+	MsdfBindings.Add(Handle, MoveTemp(Binding));
+	return Folio::FMsdfHandle(Handle);
+}
+
+UTexture2D* FFolioRenderInterface::MakeAtlasTexture(const FIntPoint Size)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_MakeAtlasTexture);
+	LLM_SCOPE_BYTAG(Folio);
+
 	UTexture2D* Texture = UTexture2D::CreateTransient(Size.X, Size.Y, PF_B8G8R8A8);
 	if (!Texture)
 	{
-		return Folio::InvalidMsdfHandle;
+		return nullptr;
 	}
 
 	// Emphatically not sRGB. These channels are distances, not colour, and decoding them as
@@ -2587,17 +2611,7 @@ Folio::FMsdfHandle FFolioRenderInterface::CreateAtlasPage(const Folio::FMsdfPoin
 		Mip.BulkData.Unlock();
 	}
 	Texture->UpdateResource();
-
-	TSharedPtr<FMsdfPage> Page = MakeShared<FMsdfPage>();
-	Page->Texture = TStrongObjectPtr<UTexture2D>(Texture);
-	Page->Params = Params;
-
-	TUniquePtr<FMsdfBinding> Binding = MakeUnique<FMsdfBinding>();
-	Binding->Page = Page;
-
-	const Rml::TextureHandle Handle = NextHandle++;
-	MsdfBindings.Add(Handle, MoveTemp(Binding));
-	return Folio::FMsdfHandle(Handle);
+	return Texture;
 }
 
 void FFolioRenderInterface::UploadAtlasRegion(const Folio::FMsdfHandle Page, const Folio::FMsdfRect Region,
@@ -2606,13 +2620,8 @@ void FFolioRenderInterface::UploadAtlasRegion(const Folio::FMsdfHandle Page, con
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_UploadAtlasRegion);
 
 	const TUniquePtr<FMsdfBinding>* Found = MsdfBindings.Find(Rml::TextureHandle(Page));
-	if (!Found || !Found->IsValid() || !(*Found)->Page.IsValid() || Rgba == nullptr)
-	{
-		return;
-	}
-
-	UTexture2D* Texture = (*Found)->Page->Texture.Get();
-	if (!Texture || Region.Width <= 0 || Region.Height <= 0)
+	if (!Found || !Found->IsValid() || !(*Found)->Page.IsValid() || Rgba == nullptr
+		|| Region.Width <= 0 || Region.Height <= 0)
 	{
 		return;
 	}
@@ -2637,6 +2646,28 @@ void FFolioRenderInterface::UploadAtlasRegion(const Folio::FMsdfHandle Page, con
 			DestRow[X * 4 + 3] = SourceRow[X * 4 + 3];
 		}
 	}
+
+	// Through the same queue as the page's texture, so off the game thread it is written after the
+	// texture is made and still before the next draw.
+	Folio::Async::RunOnGameThread([Weak = TWeakPtr<FMsdfPage>((*Found)->Page), Region, Bgra]
+	{
+		const TSharedPtr<FMsdfPage> Alive = Weak.Pin();
+		UTexture2D* Texture = Alive.IsValid() ? Alive->Texture.Get() : nullptr;
+		if (!Texture)
+		{
+			FMemory::Free(Bgra);
+			return;
+		}
+		WriteAtlasRegion(Texture, Region, Bgra);
+	});
+}
+
+void FFolioRenderInterface::WriteAtlasRegion(UTexture2D* Texture, const Folio::FMsdfRect Region, uint8* Bgra)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_WriteAtlasRegion);
+
+	const int32 Width = Region.Width;
+	const int32 Height = Region.Height;
 
 	// Written into the texture's own mip as well as uploaded, because UpdateTextureRegions touches
 	// the RHI texture and nothing else. Anything that reinitialises the resource rebuilds it from

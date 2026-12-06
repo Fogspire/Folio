@@ -55,4 +55,15 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Authoring")
 	bool bShowPluginDocumentsInPicker = true;
+
+	/**
+	 * Updates documents drawn on Slate (style, layout, animation) on a worker thread while the world ticks,
+	 * which frees that time on the game thread. What is drawn is then one frame behind the game. Applies to
+	 * widgets whose Update Thread is Project Default.
+	 *
+	 * Game code that calls into a document while the worker runs waits for it. World-space and marker
+	 * documents still update on the game thread. `folio.UpdateOffGameThread` overrides this.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Performance")
+	bool bUpdateOffGameThread = false;
 };

@@ -19,6 +19,7 @@
 #include "FolioCoreHost.h"
 #include "FolioFontCache.h"
 #include "FolioHotReload.h"
+#include "FolioAsyncUpdate.h"
 #include "FolioInputPreprocessor.h"
 #include "FolioWorldPass.h"
 #include "FolioNavigation.h"
@@ -30,6 +31,8 @@
 #include "ShaderCore.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+
+#include <RmlUi/Core/Element.h>
 
 DEFINE_LOG_CATEGORY(LogFolio);
 
@@ -123,14 +126,24 @@ void FFolioModule::StartupModule()
 
 	// Folio owns no sound assets, so a revealed character is reported and nothing is played. The
 	// callback is a plain function pointer, which is what keeps the element free of Unreal.
+	// A reveal advances during the document's update, which can be on the worker.
 	Folio::Text::SetSoundCallback([](Rml::Element*, const Rml::String& Sound, int)
 	{
-		FFolioModule::Get().OnTextRevealSound().Broadcast(Folio::ToFString(Sound));
+		Folio::Async::RunOnGameThread([Name = Folio::ToFString(Sound)]
+		{
+			FFolioModule::Get().OnTextRevealSound().Broadcast(Name);
+		});
 	});
 
 	Folio::Text::SetCompleteCallback([](Rml::Element* Element)
 	{
-		FFolioModule::Get().OnTextRevealed().Broadcast(Element);
+		Folio::Async::RunOnGameThread([Watched = Element->GetObserverPtr()]
+		{
+			if (Rml::Element* Alive = Watched.get())
+			{
+				FFolioModule::Get().OnTextRevealed().Broadcast(Alive);
+			}
+		});
 	});
 
 	RegisterFonts();
@@ -138,6 +151,7 @@ void FFolioModule::StartupModule()
 
 	// Ahead of CommonUI's, so a focused document actually receives the gamepad.
 	FFolioInputPreprocessor::Register();
+	Folio::Async::Startup();
 
 #if WITH_EDITOR
 	// Deferred: this module loads at PostConfigInit and DirectoryWatcher is not reliably loadable
@@ -151,6 +165,10 @@ void FFolioModule::StartupModule()
 	FCoreDelegates::GetOnPostEngineInit().AddLambda([this]
 	{
 		WorldPass = FSceneViewExtensions::NewExtension<FFolioWorldPass>();
+
+		// Again, for a start where Slate was not up yet when the module loaded, which is a game build.
+		FFolioInputPreprocessor::Register();
+		Folio::Async::Startup();
 
 #if WITH_EDITOR
 		HotReload->Start();
@@ -174,6 +192,7 @@ void FFolioModule::ShutdownModule()
 	HotReload.Reset();
 #endif
 
+	Folio::Async::Shutdown();
 	FFolioInputPreprocessor::Unregister();
 
 	FFolioWebElement::CloseAll();

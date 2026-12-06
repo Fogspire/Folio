@@ -1,9 +1,11 @@
 #include "FolioObjectModel.h"
 #include "FolioCore/FolioPath.h"
 
+#include "FolioAsyncUpdate.h"
 #include "FolioModule.h"
 
 #include "INotifyFieldValueChanged.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "UObject/UnrealType.h"
 
 #include <RmlUi/Core/Context.h>
@@ -611,16 +613,11 @@ bool FFolioObjectModel::Mount(Rml::Context* Context, const FString& InModelName,
 			FField* Raw = Field.Get();
 			Field->Notification = Notifier->AddFieldValueChangedDelegate(Id,
 				INotifyFieldValueChanged::FFieldValueChangedDelegate::CreateLambda(
-					[this, Raw](UObject*, UE::FieldNotification::FFieldId)
+					[Raw](UObject*, UE::FieldNotification::FFieldId)
 					{
-						if (Refresh(*Raw) && Handle)
-						{
-							Handle.DirtyVariable(Raw->Name);
-
-							// Recorded rather than acted on: this fires whenever the source chooses,
-							// and the canvas asks once a frame.
-							bNotified = true;
-						}
+						// Read in Tick rather than here: this fires whenever the source chooses, which
+						// can be while the document updates on the worker.
+						Raw->bPending = true;
 					}));
 		}
 
@@ -639,13 +636,9 @@ bool FFolioObjectModel::Mount(Rml::Context* Context, const FString& InModelName,
 			FArrayField* Raw = Array.Get();
 			Array->Notification = Notifier->AddFieldValueChangedDelegate(Id,
 				INotifyFieldValueChanged::FFieldValueChangedDelegate::CreateLambda(
-					[this, Raw](UObject*, UE::FieldNotification::FFieldId)
+					[Raw](UObject*, UE::FieldNotification::FFieldId)
 					{
-						if (Refresh(*Raw) && Handle)
-						{
-							Handle.DirtyVariable(Raw->Name);
-							bNotified = true;
-						}
+						Raw->bPending = true;
 					}));
 		}
 	}
@@ -769,10 +762,15 @@ bool FFolioObjectModel::BindCommand(Rml::DataModelConstructor& Constructor, UFun
 	if (!Constructor.BindEventCallback(Folio::ToRmlString(Function->GetName()),
 		[this, Weak](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& Arguments)
 		{
-			if (UFunction* Target = Weak.Get())
+			// An event the update raises, such as transitionend, arrives on the worker when documents
+			// update there, and game code only runs on the game thread.
+			Folio::Async::RunOnGameThread([Object = Source, Weak, Arguments]
 			{
-				Invoke(Target, Arguments);
-			}
+				if (UFunction* Target = Weak.Get())
+				{
+					Invoke(Object.Get(), Target, Arguments);
+				}
+			});
 		}))
 	{
 		return false;
@@ -782,9 +780,8 @@ bool FFolioObjectModel::BindCommand(Rml::DataModelConstructor& Constructor, UFun
 	return true;
 }
 
-void FFolioObjectModel::Invoke(UFunction* Function, const Rml::VariantList& Arguments) const
+void FFolioObjectModel::Invoke(UObject* Object, UFunction* Function, const Rml::VariantList& Arguments)
 {
-	UObject* Object = Source.Get();
 	if (!Object)
 	{
 		return;
@@ -822,10 +819,34 @@ void FFolioObjectModel::Invoke(UFunction* Function, const Rml::VariantList& Argu
 
 bool FFolioObjectModel::Tick()
 {
-	// A notification arrived since the last tick, which already dirtied its variable. Reported here
-	// because the canvas asks once a frame rather than being called back.
-	const bool bWasNotified = bNotified;
-	bNotified = false;
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_ObjectModelTick);
+
+	bool bWasNotified = false;
+	for (TUniquePtr<FField>& Field : Fields)
+	{
+		if (Field->bPending)
+		{
+			Field->bPending = false;
+			if (Refresh(*Field) && Handle)
+			{
+				Handle.DirtyVariable(Field->Name);
+				bWasNotified = true;
+			}
+		}
+	}
+
+	for (TUniquePtr<FArrayField>& Field : ArrayFields)
+	{
+		if (Field->bPending)
+		{
+			Field->bPending = false;
+			if (Refresh(*Field) && Handle)
+			{
+				Handle.DirtyVariable(Field->Name);
+				bWasNotified = true;
+			}
+		}
+	}
 
 	if (!bPolling || !Handle)
 	{

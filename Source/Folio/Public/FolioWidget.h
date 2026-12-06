@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 
 #include "FolioScale.h"
+#include "FolioUpdateThread.h"
 
 #include "FolioWidget.generated.h"
 
@@ -152,6 +153,19 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Folio|Scale", meta = (ClampMin = "1", ClampMax = "4"))
 	int32 Supersample = 1;
+
+	/**
+	 * Where this document runs its update (style, layout and animation).
+	 *
+	 * Worker frees that time on the game thread, and what is drawn is then one frame behind the game. Project
+	 * Default follows Update Off Game Thread in the project settings. See docs/performance_profiling.md.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Folio|Performance")
+	EFolioUpdateThread UpdateThread = EFolioUpdateThread::ProjectDefault;
+
+	/** Changes where this document runs its update, from the next frame. */
+	UFUNCTION(BlueprintCallable, Category = "Folio|Performance")
+	FOLIO_API void SetUpdateThread(EFolioUpdateThread InUpdateThread);
 
 	/** Loads a different document, replacing whatever is up. */
 	UFUNCTION(BlueprintCallable, Category = "Folio")

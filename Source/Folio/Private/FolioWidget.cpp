@@ -39,7 +39,8 @@ TSharedRef<SWidget> UFolioWidget::RebuildWidget()
 		.MaxScale(MaxScale)
 		.Supersample(Supersample)
 		.SizeToContent(bSizeToContent)
-		.MaxContentWidth(MaxContentWidth);
+		.MaxContentWidth(MaxContentWidth)
+		.UpdateThread(UpdateThread);
 
 	// Once a canvas exists there is something to filter against. Dropped in ReleaseSlateResources,
 	// which is also where the canvas goes.
@@ -220,6 +221,8 @@ Rml::Element* UFolioWidget::ResolveElement(const FString& ElementId) const
 
 bool UFolioWidget::SetElementMarkup(const FString& ElementId, const FString& Markup)
 {
+	FOLIO_RML_SCOPE();
+
 	Folio::Text::FElementRichText* Text = Folio::Text::AsRichText(ResolveElement(ElementId));
 	if (!Text)
 	{
@@ -238,6 +241,8 @@ bool UFolioWidget::SetElementMarkup(const FString& ElementId, const FString& Mar
 
 bool UFolioWidget::SkipElementReveal(const FString& ElementId)
 {
+	FOLIO_RML_SCOPE();
+
 	Folio::Text::FElementRichText* Text = Folio::Text::AsRichText(ResolveElement(ElementId));
 	if (!Text)
 	{
@@ -251,12 +256,16 @@ bool UFolioWidget::SkipElementReveal(const FString& ElementId)
 
 bool UFolioWidget::IsElementRevealing(const FString& ElementId) const
 {
+	FOLIO_RML_SCOPE();
+
 	const Folio::Text::FElementRichText* Text = Folio::Text::AsRichText(ResolveElement(ElementId));
 	return Text != nullptr && Text->IsRevealing();
 }
 
 float UFolioWidget::GetElementRevealDuration(const FString& ElementId) const
 {
+	FOLIO_RML_SCOPE();
+
 	const Folio::Text::FElementRichText* Text = Folio::Text::AsRichText(ResolveElement(ElementId));
 	return Text ? Text->GetDuration() : 0.f;
 }
@@ -296,11 +305,24 @@ void UFolioWidget::ApplyScale()
 	{
 		Canvas->SetScale(ScaleFollow, Scale, MinScale, MaxScale);
 		Canvas->SetSupersample(Supersample);
+		Canvas->SetUpdateThread(UpdateThread);
+	}
+}
+
+void UFolioWidget::SetUpdateThread(const EFolioUpdateThread InUpdateThread)
+{
+	UpdateThread = InUpdateThread;
+
+	if (Canvas.IsValid())
+	{
+		Canvas->SetUpdateThread(InUpdateThread);
 	}
 }
 
 void UFolioWidget::SetInteractive(const bool bInInteractive)
 {
+	FOLIO_RML_SCOPE();
+
 	bInteractive = bInInteractive;
 
 	if (Canvas.IsValid())
@@ -362,6 +384,8 @@ void UFolioWidget::SetSizeToContent(const bool bInSizeToContent, const float InM
 
 bool UFolioWidget::GetElementRect(const FString& ElementId, FVector2D& TopLeft, FVector2D& RectSize) const
 {
+	FOLIO_RML_SCOPE();
+
 	TopLeft = FVector2D::ZeroVector;
 	RectSize = FVector2D::ZeroVector;
 

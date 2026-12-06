@@ -1,5 +1,6 @@
 #include "FolioInputPreprocessor.h"
 
+#include "FolioAsyncUpdate.h"
 #include "FolioInput.h"
 #include "FolioModule.h"
 #include "SFolioCanvas.h"
@@ -132,8 +133,47 @@ void FFolioInputPreprocessor::Unregister()
 	Processor.Reset();
 }
 
+void FFolioInputPreprocessor::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor)
+{
+	Folio::Async::Kick();
+}
+
+bool FFolioInputPreprocessor::HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
+{
+	Folio::Async::Wait();
+	return false;
+}
+
+bool FFolioInputPreprocessor::HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
+{
+	Folio::Async::Wait();
+	return false;
+}
+
+bool FFolioInputPreprocessor::HandleMouseButtonUpEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
+{
+	Folio::Async::Wait();
+	return false;
+}
+
+bool FFolioInputPreprocessor::HandleMouseButtonDoubleClickEvent(FSlateApplication& SlateApp,
+	const FPointerEvent& MouseEvent)
+{
+	Folio::Async::Wait();
+	return false;
+}
+
+bool FFolioInputPreprocessor::HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp,
+	const FPointerEvent& InWheelEvent, const FPointerEvent* InGestureEvent)
+{
+	Folio::Async::Wait();
+	return false;
+}
+
 bool FFolioInputPreprocessor::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
+	Folio::Async::Wait();
+
 	// The console reads the keyboard through the viewport widget it focused for itself. Reclaiming
 	// that on the next key is what leaves it open with nothing able to be typed into it.
 	if (Folio::IsConsoleOpen())
@@ -192,6 +232,8 @@ bool FFolioInputPreprocessor::HandleKeyDownEvent(FSlateApplication& SlateApp, co
 
 bool FFolioInputPreprocessor::HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
+	Folio::Async::Wait();
+
 	if (Folio::IsConsoleOpen())
 	{
 		return false;
@@ -222,6 +264,8 @@ bool FFolioInputPreprocessor::HandleKeyUpEvent(FSlateApplication& SlateApp, cons
 bool FFolioInputPreprocessor::HandleAnalogInputEvent(FSlateApplication& SlateApp,
 	const FAnalogInputEvent& InAnalogInputEvent)
 {
+	Folio::Async::Wait();
+
 	if (Folio::IsConsoleOpen())
 	{
 		return false;

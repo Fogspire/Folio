@@ -82,6 +82,9 @@ public:
 		/** Kept so a write can announce itself, not only so the subscription can be removed. */
 		UE::FieldNotification::FFieldId FieldId;
 
+		/** Notified since the last Tick, which is where it is read. */
+		bool bPending = false;
+
 		/** Whose property this is. RmlUi hands Set the field, and the write needs the object. */
 		FFolioObjectModel* Owner = nullptr;
 
@@ -136,6 +139,9 @@ public:
 
 		FDelegateHandle Notification;
 		UE::FieldNotification::FFieldId FieldId;
+
+		/** Notified since the last Tick, which is where it is read. */
+		bool bPending = false;
 	};
 
 private:
@@ -157,8 +163,8 @@ private:
 	 */
 	bool BindArray(Rml::DataModelConstructor& Constructor, FArrayProperty& Property);
 
-	/** Calls the function with whatever the expression supplied, defaulting anything it did not. */
-	void Invoke(UFunction* Function, const Rml::VariantList& Arguments) const;
+	/** Calls the function on Object with whatever the expression supplied, defaulting anything it did not. */
+	static void Invoke(UObject* Object, UFunction* Function, const Rml::VariantList& Arguments);
 
 	/** Reads the property into the mirror. Returns true when the value actually moved. */
 	bool Refresh(FField& Field);
@@ -197,7 +203,4 @@ private:
 
 	int32 Commands = 0;
 	bool bPolling = false;
-
-	/** Set by the notification path, read and cleared by Tick, so a notified change reaches the canvas. */
-	bool bNotified = false;
 };

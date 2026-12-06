@@ -1,0 +1,170 @@
+#include "FolioAsyncUpdate.h"
+
+#include "FolioDocumentHost.h"
+#include "FolioSettings.h"
+#include "FolioThreading.h"
+
+#include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Tasks/Task.h"
+#include "UObject/GarbageCollection.h"
+
+namespace Folio::Async
+{
+	namespace
+	{
+		TAutoConsoleVariable<int32> CVarOffGameThread(
+			TEXT("folio.UpdateOffGameThread"),
+			-1,
+			TEXT("Update documents drawn on Slate on a worker thread, a frame behind. 1 all of them, 0 none, "
+				"-1 what each document and the project setting (Project Settings > Plugins > Folio) say."),
+			ECVF_Default);
+
+		UE::Tasks::FTask Running;
+
+		/** Whether Kick ran since Slate last ticked. Game thread. */
+		bool bKicked = false;
+
+		/** Whether any document asked for a worker update since the last Kick. Game thread. */
+		bool bRequested = false;
+
+		FCriticalSection DeferredLock;
+		TArray<TFunction<void()>> Deferred;
+
+		FDelegateHandle PreTickHandle;
+
+		void UpdateRequested()
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(Folio_AsyncUpdate);
+
+			// GC first, then the lock, the order SFolioMirror takes them in. A custom element may reach a
+			// texture during layout, and a collection on the game thread would race it.
+			TOptional<FGCScopeGuard> GC;
+			if (!IsInGameThread())
+			{
+				GC.Emplace();
+			}
+
+			FOLIO_RML_SCOPE();
+
+			for (FFolioDocumentHost* Host : FFolioDocumentHost::GetLiveHosts())
+			{
+				Host->RunRequestedUpdate();
+			}
+		}
+
+		void RunDeferred()
+		{
+			TArray<TFunction<void()>> Calls;
+			{
+				FScopeLock Lock(&DeferredLock);
+				Calls = MoveTemp(Deferred);
+			}
+
+			for (TFunction<void()>& Call : Calls)
+			{
+				Call();
+			}
+		}
+
+		void OnSlatePreTick(float)
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(Folio_AsyncFinish);
+
+			Wait();
+
+			// Nothing kicked this frame (a platform with no cursor never ticks input pre-processors), so
+			// the requests are run here instead of being left to pile up.
+			if (!bKicked && bRequested)
+			{
+				UpdateRequested();
+			}
+			bKicked = false;
+			bRequested = false;
+
+			RunDeferred();
+		}
+	}
+
+	bool UsesWorker(const EFolioUpdateThread Choice)
+	{
+		const int32 Value = CVarOffGameThread.GetValueOnGameThread();
+		if (Value >= 0)
+		{
+			return Value > 0;
+		}
+
+		switch (Choice)
+		{
+		case EFolioUpdateThread::GameThread:
+			return false;
+		case EFolioUpdateThread::Worker:
+			return true;
+		default:
+			return GetDefault<UFolioSettings>()->bUpdateOffGameThread;
+		}
+	}
+
+	void NoteRequest()
+	{
+		bRequested = true;
+	}
+
+	void Startup()
+	{
+		if (FSlateApplication::IsInitialized() && !PreTickHandle.IsValid())
+		{
+			PreTickHandle = FSlateApplication::Get().OnPreTick().AddStatic(&OnSlatePreTick);
+		}
+	}
+
+	void Shutdown()
+	{
+		Wait();
+		RunDeferred();
+
+		if (PreTickHandle.IsValid() && FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().OnPreTick().Remove(PreTickHandle);
+		}
+		PreTickHandle.Reset();
+	}
+
+	void Kick()
+	{
+		check(IsInGameThread());
+
+		if (!PreTickHandle.IsValid() || !bRequested)
+		{
+			return;
+		}
+
+		Wait();
+		bKicked = true;
+		bRequested = false;
+		Running = UE::Tasks::Launch(TEXT("Folio.Update"), [] { UpdateRequested(); });
+	}
+
+	void Wait()
+	{
+		if (Running.IsValid())
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(Folio_AsyncWait);
+			Running.Wait();
+			Running = UE::Tasks::FTask();
+		}
+	}
+
+	void RunOnGameThread(TFunction<void()> Fn)
+	{
+		if (IsInGameThread())
+		{
+			Fn();
+			return;
+		}
+
+		FScopeLock Lock(&DeferredLock);
+		Deferred.Add(MoveTemp(Fn));
+	}
+}

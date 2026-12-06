@@ -59,6 +59,7 @@ See **[documents in the world](world_documents.md)**.
 | `stat Folio` | What the UI costs per frame. Start here. |
 | `folio.Invalidation` | Whether the skip-if-unchanged path is on. Turn it off to tell whether a bug is the invalidation or the document. |
 | `folio.Invalidation.Trace` | Why a document is not idling. A screen that never settles is usually one element still transitioning something invisible. |
+| `folio.UpdateOffGameThread` | `1` updates every screen on a worker thread, a frame behind, and `0` updates them all on the game thread. `-1` uses each widget's **Update Thread** and the project setting. See [updating off the game thread](performance_profiling.md#update-screens-off-the-game-thread). |
 | `folio.Layers.Cache` | Whether a layer whose content has not changed reuses its picture from an earlier frame. On by default; turn it off to tell whether a stale effect is the cache. |
 | `folio.Layers.CacheStats` | Logs how many layers were drawn and how many reused since the last call. |
 | `folio.Layers.HalfFloat [0\|1\|2]` | Which layers are 16-bit float rather than 8-bit: none, all, or (the default) those carrying a glow, drop shadow or shader filter. 8 bits band in a soft, dark gradient; float costs twice the memory. |

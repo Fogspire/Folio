@@ -32,6 +32,16 @@ In order of likelihood:
 
 Text is rarely the cost. Glyphs are size-independent distance fields, so text at a new size costs no atlas work and `transform: scale` on text costs nothing. Generating a glyph the first time shows up under **Load texture**.
 
+## Update screens off the game thread
+
+If layout and animation show up under `Folio_Update` on the game thread, you can move a screen's update to a worker thread. Set **Update Thread** on the Folio widget to **Worker**, or turn on **Update Off Game Thread** in Project Settings > Plugins > Folio for every widget left on **Project Default**. Those screens then update on a worker while the world ticks, and Slate waits for the worker before it draws. The game thread still draws them and reads their data models.
+
+The cost is a frame of latency. What a screen shows, including the response to a click or a key, is one frame behind the game. That is why it is off by default. A HUD that only reports state is usually fine a frame behind, and a menu the player drives with the cursor may not be, so you can choose per widget. `SetUpdateThread` changes it at runtime.
+
+- World-space and marker documents still update on the game thread.
+- Game code that calls into a document while the worker is running waits for it to finish. Calls through `UFolioWidget` and the document host take the lock for you. Code that reaches into the RmlUi DOM directly has to take `FOLIO_RML_SCOPE()` itself.
+- `folio.UpdateOffGameThread 1` or `0` puts every screen on the worker or on the game thread while you compare the two in Insights. `-1` goes back to what each widget and the project setting say.
+
 ## What a layer effect costs
 
 `box-shadow`, `filter`, `backdrop-filter` and `mask-image` each render the element into an offscreen target and read it back. None of this is visible in a screenshot.

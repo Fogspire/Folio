@@ -1,5 +1,6 @@
 #include "FolioUiSounds.h"
 
+#include "FolioAsyncUpdate.h"
 #include "FolioModule.h"
 
 #include <RmlUi/Core/Element.h>
@@ -75,9 +76,10 @@ namespace Folio
 			return;
 		}
 
+		// A focus move can come out of the document's update, which can be on the worker.
 		const auto Report = [](const EUiSound Sound)
 		{
-			FFolioModule::Get().OnUiSound().Broadcast(Sound);
+			Folio::Async::RunOnGameThread([Sound] { FFolioModule::Get().OnUiSound().Broadcast(Sound); });
 		};
 
 		switch (Event.GetId())

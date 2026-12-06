@@ -524,17 +524,57 @@ bool FFolioDocumentHost::IsTakingText() const
 void FFolioDocumentHost::MarkDirty(const TCHAR* Reason)
 {
 	// First reason of the frame wins, since it is the one that actually caused the update.
-	if (!bDirty)
+	if (!IsDirty())
 	{
 		DirtyReason = Reason;
 	}
 
-	bDirty = true;
+	DirtySerial.fetch_add(1);
 
-	if (OnDirty)
+	// Owners invalidate Slate here, which only the game thread may do. A worker update that changed
+	// anything is reported to the owner by TakeRequestedUpdate instead.
+	if (OnDirty && IsInGameThread())
 	{
 		OnDirty();
 	}
+}
+
+void FFolioDocumentHost::RequestUpdate(const float DeltaSeconds, const float DpRatio, const float RenderScale)
+{
+	FOLIO_RML_SCOPE();
+
+	bUpdateRequested = true;
+	RequestedDelta += DeltaSeconds;
+	RequestedDpRatio = DpRatio;
+	RequestedRenderScale = RenderScale;
+}
+
+void FFolioDocumentHost::RunRequestedUpdate()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_RunRequestedUpdate);
+
+	if (!bUpdateRequested)
+	{
+		return;
+	}
+
+	bUpdateRequested = false;
+	const float Delta = RequestedDelta;
+	RequestedDelta = 0.0f;
+
+	if (Update(Delta, RequestedDpRatio, RequestedRenderScale))
+	{
+		bRequestedUpdateRan = true;
+	}
+}
+
+bool FFolioDocumentHost::TakeRequestedUpdate()
+{
+	FOLIO_RML_SCOPE();
+
+	const bool bRan = bRequestedUpdateRan;
+	bRequestedUpdateRan = false;
+	return bRan;
 }
 
 void FFolioDocumentHost::TickDataModels()
@@ -615,7 +655,7 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 
 	// Nothing on our side changed and RmlUi asked not to be updated yet, so the frame is skipped
 	// entirely. The clock still runs, because what RmlUi asked for is a delay rather than a signal.
-	if (Folio::InvalidationEnabled() && !bDirty && NextUpdateIn > 0.0)
+	if (Folio::InvalidationEnabled() && !IsDirty() && NextUpdateIn > 0.0)
 	{
 		NextUpdateIn -= DeltaSeconds;
 		if (NextUpdateIn > 0.0)
@@ -642,9 +682,13 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 	Rml::MeshUtilities::SetBackgroundAntialiasWidth(
 		RenderScale > KINDA_SMALL_NUMBER ? Widen / RenderScale : Widen);
 
-	const TCHAR* const Reason = bDirty ? DirtyReason : TEXT("RmlUi asked");
+	const TCHAR* const Reason = IsDirty() ? DirtyReason.load() : TEXT("RmlUi asked");
 
 	ApplySizeToContentStyle();
+
+	// Taken after this update's own marks above and before the context runs, so only what changes
+	// during the context update, or on another thread meanwhile, carries over to the next frame.
+	const uint32 Seen = DirtySerial.load();
 
 	Context->Update();
 	Behaviours.UpdateScrollState();
@@ -661,7 +705,7 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 	// Read after the update, not before: RmlUi resets the request to infinity as Update starts and fills
 	// it in as elements ask, so before the call it says nothing about this frame.
 	NextUpdateIn = Context->GetNextUpdateDelay();
-	bDirty = false;
+	CleanSerial = Seen;
 
 	if (Folio::InvalidationTracing())
 	{

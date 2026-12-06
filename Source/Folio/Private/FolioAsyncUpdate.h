@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+#include "FolioUpdateThread.h"
+
+/**
+ * Updating documents on a worker thread, a frame behind.
+ *
+ * Opt-in, per document or from the project setting, and `folio.UpdateOffGameThread` overrides both. A
+ * document drawn on Slate then asks for its update during its widget tick, and the update (style,
+ * layout, animation) runs on a worker while the world ticks the next frame. Slate waits for it before
+ * ticking widgets, and the document is drawn on the game thread as before. What the player sees is one
+ * frame older than the game state.
+ *
+ * World-space and marker documents still update on the game thread.
+ */
+namespace Folio::Async
+{
+	/** Whether a document with this choice updates on the worker this frame. Game thread. */
+	bool UsesWorker(EFolioUpdateThread Choice);
+
+	/** Says a document asked for a worker update, so the next Kick starts one. Game thread. */
+	void NoteRequest();
+
+	/** Hooks Slate's frame. Called once RmlUi is up. */
+	void Startup();
+	void Shutdown();
+
+	/** Starts the worker on every document that asked for an update. Game thread, before the world ticks. */
+	void Kick();
+
+	/** Waits for the worker, if it is running. Game thread. */
+	void Wait();
+
+	/**
+	 * Runs Fn on the game thread: at once when called there, otherwise after the worker finishes and
+	 * before Slate ticks. For game callbacks an update can raise, such as a data event or a sound.
+	 */
+	void RunOnGameThread(TFunction<void()> Fn);
+}

@@ -4,6 +4,7 @@
 #include "FolioScale.h"
 #include "FolioNavigation.h"
 #include "FolioUiSounds.h"
+#include "FolioUpdateThread.h"
 
 #include "CoreMinimal.h"
 #include "Layout/Children.h"
@@ -45,6 +46,7 @@ public:
 		, _Supersample(1)
 		, _SizeToContent(false)
 		, _MaxContentWidth(0.0f)
+		, _UpdateThread(EFolioUpdateThread::ProjectDefault)
 	{}
 		/** Document to load, relative to the project directory. */
 		SLATE_ARGUMENT(FString, DocumentPath)
@@ -76,6 +78,9 @@ public:
 
 		/** In dp. The width text wraps at while sizing to content; zero for no limit. */
 		SLATE_ARGUMENT(float, MaxContentWidth)
+
+		/** Where the document runs its update. See EFolioUpdateThread. */
+		SLATE_ARGUMENT(EFolioUpdateThread, UpdateThread)
 	SLATE_END_ARGS()
 
 	SFolioCanvas();
@@ -113,6 +118,9 @@ public:
 	 * the resample.
 	 */
 	void SetSupersample(int32 InSamples);
+
+	/** Where the document runs its update. Takes effect on the next tick. */
+	void SetUpdateThread(EFolioUpdateThread InUpdateThread) { UpdateThread = InUpdateThread; }
 
 	/**
 	 * Reports the document's content as the desired size, the way UMG's text and auto-sized boxes do.
@@ -457,6 +465,8 @@ private:
 
 	/** One to draw straight to the screen. */
 	int32 Supersample = 1;
+
+	EFolioUpdateThread UpdateThread = EFolioUpdateThread::ProjectDefault;
 
 	/** What the last paint drew natively, for the report. Mutable: painting is const. */
 	mutable int32 NativeTextRuns = 0;

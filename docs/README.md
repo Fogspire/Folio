@@ -102,6 +102,7 @@ Two habits cover it:
 | **[A loading screen that keeps moving](tutorials/loading_screen.md)** | Handing a Folio document to the movie player through `SFolioMirror`, so it animates while a map load blocks the game thread. Not in Play In Editor, where the movie player is off. |
 | **[A skill tree](tutorials/skill_tree.md)** | Skills joined by lines that light as they are learned, a pane for the focused skill, and the rules that unlock the next tier. |
 | **[A sprite that copies the player](tutorials/sprite_hud.md)** | A pixel-art character on an angled HUD panel that walks, runs, jumps, ducks and skids with the player: packing frames, a bound `<flipbook>`, and picking the clip from character movement. |
+| **[A web browser on an in-game computer](tutorials/web_terminal.md)** | A `<web>` page on a world surface, with bookmarks, a title and address bar the page fills in, and a message when a page fails to load. |
 
 ## Reference
 

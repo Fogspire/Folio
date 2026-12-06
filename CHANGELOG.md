@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* A tutorial puts a web page on a computer in the level, with bookmarks and a title bar. See [docs/tutorials/web_terminal.md](docs/tutorials/web_terminal.md)
+
 ## 1.22.0
 * A loading screen can show changing values from the game during a load. `SFolioMirror` calls `OnTick` before each frame it draws, and with `TickDataModels` the document reads its bound models on that thread too. See [docs/tutorials/loading_screen.md](docs/tutorials/loading_screen.md#4-feed-it-data-during-the-load-optional)
 

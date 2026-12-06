@@ -1092,6 +1092,26 @@ export async function writeText(path: string, text: string) {
 	model.pushStackElement();
 }
 
+/**
+ * Replaces a file's text with an edited copy, as one edit covering only what changed, so undo, the
+ * cursor in Code and the dirty mark behave as they do for typing. What the graph and Timeline write through.
+ */
+export async function replaceText(path: string, next: string) {
+	const model = await getModel(path);
+	if (!model) return;
+	const current = model.getValue();
+	if (current === next) return;
+	let start = 0;
+	while (start < current.length && start < next.length && current[start] === next[start]) start += 1;
+	let end = 0;
+	while (end < current.length - start && end < next.length - start && current[current.length - 1 - end] === next[next.length - 1 - end]) end += 1;
+	const from = model.getPositionAt(start);
+	const to = model.getPositionAt(current.length - end);
+	model.pushStackElement();
+	model.pushEditOperations(null, [{ range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: next.slice(start, next.length - end) }], () => null);
+	model.pushStackElement();
+}
+
 export function peekModel(path: string): monaco.editor.ITextModel | null {
 	return models.get(key(path)) ?? null;
 }

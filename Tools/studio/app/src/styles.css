@@ -2739,3 +2739,132 @@ select {
 .machine-none {
 	padding: 2px 0 4px;
 }
+
+/* Timeline tracks */
+
+.timeline-tracks {
+	flex: none;
+	max-height: 200px;
+	overflow-y: auto;
+	padding: 4px 10px 6px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg-panel);
+}
+
+.timeline-tracks.empty {
+	padding: 8px 10px;
+}
+
+.timeline-track {
+	display: grid;
+	grid-template-columns: 220px 108px 1fr;
+	align-items: center;
+	gap: 8px;
+	height: 26px;
+}
+
+.timeline-label {
+	display: flex;
+	gap: 8px;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.timeline-label code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.timeline-label:hover code {
+	color: #f0f0f0;
+}
+
+.timeline-track select {
+	height: 22px;
+	width: 100%;
+}
+
+.timeline-lane {
+	position: relative;
+	height: 18px;
+	border-radius: 3px;
+	background: var(--bg-window);
+}
+
+.timeline-span {
+	position: absolute;
+	top: 5px;
+	height: 8px;
+	min-width: 2px;
+	border-radius: 2px;
+	background: #3e4650;
+	cursor: ew-resize;
+}
+
+/* A transition starts when its property changes, not at zero, so it is drawn hollow. */
+.timeline-span.transition {
+	background: none;
+	border: 1px dashed #5a6672;
+}
+
+.timeline-span-end {
+	position: absolute;
+	right: -3px;
+	top: -3px;
+	width: 6px;
+	height: 14px;
+	cursor: col-resize;
+}
+
+.timeline-key {
+	position: absolute;
+	top: 4px;
+	width: 10px;
+	height: 10px;
+	margin-left: -5px;
+	transform: rotate(45deg);
+	background: var(--text-dim);
+	border: 1px solid var(--bg-window);
+	cursor: grab;
+}
+
+.timeline-key:hover {
+	background: var(--text);
+}
+
+.timeline-key.selected {
+	background: #f0f0f0;
+	box-shadow: 0 0 0 2px var(--accent);
+}
+
+.timeline-playhead {
+	position: absolute;
+	top: -2px;
+	bottom: -2px;
+	width: 1px;
+	background: var(--accent);
+	pointer-events: none;
+}
+
+.timeline-key-values {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	padding: 6px 0 2px;
+}
+
+.timeline-key-values label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-dim);
+}
+
+.timeline-key-values input {
+	width: 200px;
+	font-family: var(--mono);
+	font-size: 11.5px;
+}

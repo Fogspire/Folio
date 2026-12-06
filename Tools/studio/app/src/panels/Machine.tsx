@@ -5,8 +5,7 @@ import {
 } from '../edit/fsm';
 import type { Range } from '../edit/rcss';
 import { basename, extension, relativeTo } from '../paths';
-import { createFile, engine, getModel, openFile, peekModel, resolveSourcePath, select, setHover, store } from '../session';
-import { monaco } from '../monaco';
+import { createFile, engine, getModel, openFile, peekModel, replaceText, resolveSourcePath, select, setHover, store } from '../session';
 
 /** How often the panel reads the running machines, often enough to watch a transition land. */
 const POLL_MS = 150;
@@ -33,23 +32,6 @@ function sameSource(a: Source | null, b: Source | null): boolean {
 function rangeOf(text: string, source: Source): Range | null {
 	if (source.index < 0) return { from: 0, to: text.length };
 	return inlineMachines(text)[source.index] ?? null;
-}
-
-/** Replaces only what changed, so undo, the cursor in Code and the dirty mark behave as for a typed edit. */
-async function writeMinimal(path: string, next: string) {
-	const model = await getModel(path);
-	if (!model) return;
-	const current = model.getValue();
-	if (current === next) return;
-	let start = 0;
-	while (start < current.length && start < next.length && current[start] === next[start]) start += 1;
-	let end = 0;
-	while (end < current.length - start && end < next.length - start && current[current.length - 1 - end] === next[next.length - 1 - end]) end += 1;
-	const from = model.getPositionAt(start);
-	const to = model.getPositionAt(current.length - end);
-	model.pushStackElement();
-	model.pushEditOperations(null, [{ range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: next.slice(start, next.length - end) }], () => null);
-	model.pushStackElement();
 }
 
 /** Where each state is drawn: where it was put, else in columns by how many steps it is from the initial state. */
@@ -299,7 +281,7 @@ function Field({ value, onCommit, placeholder, title, mono }: { value: string; o
 			onChange={(event) => setDraft(event.target.value)}
 			onBlur={() => { if (draft !== value) onCommit(draft); }}
 			onKeyDown={(event) => {
-				if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
+				if (event.key === 'Enter' && draft !== value) onCommit(draft);
 				if (event.key === 'Escape') setDraft(value);
 			}}
 		/>
@@ -595,7 +577,7 @@ export function MachinePanel() {
 			store.set({ status: 'That name is taken, or is not one a state or input can have' });
 			return;
 		}
-		writeMinimal(source.path, next);
+		replaceText(source.path, next);
 	};
 
 	const selectedState = machine && selection ? machine.states.find((state) => state.name === selection.state) ?? null : null;

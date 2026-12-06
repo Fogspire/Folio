@@ -10,6 +10,7 @@ import {
 import { Inspection, Rect, TreeNode } from '../engine';
 import { basename, extension, stem } from '../paths';
 import { BACKGROUNDS } from '../settings';
+import { TimelineTracks } from './TimelineTracks';
 import { ColourPicker } from '../ColourPicker';
 import {
 	advanceTimeline, canvasScale, changedPlayerSettings, ColourVision, copyLibraryDocument, DEFAULT_PLAYER, discoverThemes, documentRootPath, engine, findNode,
@@ -831,6 +832,7 @@ function TimelineBar() {
 	if (!timeline) return null;
 
 	return (
+		<>
 		<div className="toolbar timeline">
 			<button className="button" title="Back to the first frame" onClick={() => { seekTimeline(0); setTimelinePlaying(true); }}>Restart</button>
 			<button className="button" onClick={() => setTimelinePlaying(!timeline.playing)}>{timeline.playing ? 'Pause' : 'Play'}</button>
@@ -862,6 +864,8 @@ function TimelineBar() {
 				/>
 			</label>
 		</div>
+		<TimelineTracks />
+		</>
 	);
 }
 

@@ -17,6 +17,7 @@ Copy one into your own `UI/screens/`, change the strings and the ids, and delete
 | `bindings.rml` | A rebinding list over `UFolioInputBindings` |
 | `circle.rml` | Circles, rings, capsules - and why a bordered box is not one |
 | `stamina_wheel.rml` | Stamina represented on a wheel, with partial, extra and temporary wheels. See [the tutorial](../../docs/tutorials/stamina_wheel.md) |
+| `damage_numbers.rml` | Floating combat text: hits, crits, heals, damage taken and misses that pop, rise and fade. See [the tutorial](../../docs/tutorials/damage_numbers.md) |
 | `skill_tree.rml` | Skills on a grid joined by lines, a points total and a pane for the focused skill. See [the tutorial](../../docs/tutorials/skill_tree.md) |
 
 Each one is rendered under `--strict` before it is committed, so a copied recipe starts clean.

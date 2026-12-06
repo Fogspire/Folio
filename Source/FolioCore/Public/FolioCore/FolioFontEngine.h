@@ -111,7 +111,7 @@ namespace Folio
 		/// in or not and text never moves as it appears.
 		int GenerateStringPainted(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 			Rml::FontEffectsHandle FontEffectsHandle, Rml::StringView String, Rml::Vector2f Position,
-			Rml::ColourbPremultiplied Colour, const Rml::TextShapingContext& TextShapingContext,
+			Rml::ColourbPremultiplied Colour, float Opacity, const Rml::TextShapingContext& TextShapingContext,
 			const IGlyphPainter& Painter, Rml::TexturedMeshList& MeshList);
 
 		int GetVersion(Rml::FontFaceHandle Handle) override;
@@ -173,7 +173,7 @@ namespace Folio
 
 		int GenerateInternal(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 			Rml::FontEffectsHandle FontEffectsHandle, Rml::StringView String, Rml::Vector2f Position,
-			Rml::ColourbPremultiplied Colour, const Rml::TextShapingContext& TextShapingContext,
+			Rml::ColourbPremultiplied Colour, float Opacity, const Rml::TextShapingContext& TextShapingContext,
 			const IGlyphPainter* Painter, Rml::TexturedMeshList& MeshList);
 		FVariationCoords BuildCoords(const FFaceEntry& Entry, Rml::Style::FontWeight Weight, int Size) const;
 		bool RegisterFace(FFontData Data, int FaceIndex, const Rml::String& Family,

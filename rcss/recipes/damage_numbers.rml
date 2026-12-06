@@ -1,0 +1,132 @@
+<rml>
+<head>
+	<meta name="folio-size" content="640x360"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * Floating combat text: a number pops out of whatever was hit, rises and fades. Crits pop larger
+		 * and stay longer, heals are green with a plus, damage taken is red, and a miss is a smaller word.
+		 *
+		 * The "damage_numbers" model this expects:
+		 *
+		 *   Numbers  array  a fixed pool of slots, reused oldest first:
+		 *     Text      string  what is drawn: "1,204", "+380", "Dodge"
+		 *     Kind      string  "physical", "spell", "heal", "taken" or "miss"
+		 *     bCrit     bool    larger, with a harder pop and a longer hold
+		 *     bFlip     bool    toggled each time the slot is reused, which restarts its animation
+		 *     Position  string  "translate(Xdp, Ydp)": where it was hit, on screen
+		 *
+		 * The pool never changes length. A data-for row is bound to its index, so taking the oldest
+		 * number off the front would hand every younger number's element to the one behind it, halfway
+		 * through its animation. docs/tutorials/damage_numbers.md fills the model.
+		 */
+		body {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			background-color: transparent;
+			font-family: Inter;
+			pointer-events: none;
+			focus: none;
+		}
+
+		/* A zero-size point on the hit; the number sits centred on top of it. */
+		.slot {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 0;
+			height: 0;
+		}
+
+		/*
+		 * The base opacity and transform are the end of the animation: RmlUi's shorthand has no fill
+		 * mode, so a finished number falls back to these and stays gone until its slot is reused.
+		 */
+		.num {
+			position: absolute;
+			left: -160dp;
+			bottom: 0;
+			width: 320dp;
+			text-align: center;
+			font-size: 1.6rem;
+			font-weight: 800;
+			color: #ffffff;
+			font-effect: outline(2dp #000000);
+			transform-origin: 50% 100%;
+			transform: translateY(-80dp) scale(1);
+			opacity: 0;
+			animation: 1.1s linear dmg-rise;
+		}
+
+		/* A change to `animation` is what restarts it, and an identical value is no change, so the
+		   other half of the pool runs a millisecond longer. */
+		.num.flip { animation: 1.101s linear dmg-rise; }
+
+		.num.crit {
+			font-size: 2.2rem;
+			font-weight: 900;
+			transform: translateY(-60dp) scale(0.95);
+			animation: 1.5s linear dmg-crit;
+		}
+		.num.crit.flip { animation: 1.501s linear dmg-crit; }
+
+		.num.spell { color: #ffd84a; }
+		.num.heal  { color: #6be37f; }
+		.num.taken { color: #ff5c52; }
+
+		.num.miss {
+			font-size: 1.25rem;
+			font-weight: 600;
+			color: #d2d2dc;
+		}
+
+		@keyframes dmg-rise {
+			0%   { transform: translateY(0dp) scale(0.7); opacity: 1; }
+			10%  { transform: translateY(-8dp) scale(1.12); }
+			20%  { transform: translateY(-14dp) scale(1); }
+			60%  { transform: translateY(-48dp) scale(1); opacity: 1; }
+			100% { transform: translateY(-80dp) scale(1); opacity: 0; }
+		}
+
+		@keyframes dmg-crit {
+			0%   { transform: translateY(0dp) scale(0.5); opacity: 1; }
+			8%   { transform: translateY(-4dp) scale(1.5); }
+			20%  { transform: translateY(-8dp) scale(1); }
+			65%  { transform: translateY(-36dp) scale(1); opacity: 1; }
+			100% { transform: translateY(-60dp) scale(0.95); opacity: 0; }
+		}
+
+		@keyframes dmg-fade {
+			0%   { opacity: 1; }
+			60%  { opacity: 1; }
+			100% { opacity: 0; }
+		}
+
+		/* The theme's `animation: none` loses to the rules above, which are more specific, so the
+		   numbers answer the setting themselves: no pop and no rise, only the fade. */
+		@media (theme: reduced-motion)
+		{
+			.num, .num.crit { transform: none; }
+			.num           { animation: 1.1s linear dmg-fade; }
+			.num.flip      { animation: 1.101s linear dmg-fade; }
+			.num.crit      { animation: 1.5s linear dmg-fade; }
+			.num.crit.flip { animation: 1.501s linear dmg-fade; }
+		}
+	</style>
+</head>
+
+<body data-model="damage_numbers">
+	<div folio-hidden>
+		<div class="slot" data-for="n : Numbers" data-style-transform="n.Position">
+			<span class="num" data-noloc
+				data-class-flip="n.bFlip"
+				data-class-crit="n.bCrit"
+				data-class-spell="n.Kind == 'spell'"
+				data-class-heal="n.Kind == 'heal'"
+				data-class-taken="n.Kind == 'taken'"
+				data-class-miss="n.Kind == 'miss'">{{ n.Text }}</span>
+		</div>
+	</div>
+</body>
+</rml>

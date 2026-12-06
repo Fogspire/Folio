@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+* A text outline, glow or shadow now fades with the element's `opacity`. Before, it stayed at full strength after the text had faded out
+* A `damage_numbers.rml` recipe and a tutorial for floating damage numbers that pop out of a hit, rise and fade. Crits are larger, and heals, damage taken and misses each have their own look. See [docs/tutorials/damage_numbers.md](docs/tutorials/damage_numbers.md)
+
 ## 1.23.0
 * `reveal-scramble` makes each character of a `<text>` show a few random characters before the real one, like a line being decoded. See [docs/rich_text.md](docs/rich_text.md#scramble)
 * A `<text>` line can be bound to a data model with `data-attr-folio-markup`. In a `data-for` list, `folio-reveal-key` stops rows that move up when an entry is removed from typing their lines again. See [docs/rich_text.md](docs/rich_text.md#binding-it-to-a-data-model)

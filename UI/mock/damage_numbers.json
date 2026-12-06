@@ -1,0 +1,12 @@
+{
+	"Numbers": [
+		{ "Text": "1,204", "Kind": "physical", "bCrit": false, "bFlip": false, "Position": "translate(150dp, 200dp)" },
+		{ "Text": "3,918", "Kind": "physical", "bCrit": true, "bFlip": false, "Position": "translate(250dp, 160dp)" },
+		{ "Text": "862", "Kind": "spell", "bCrit": false, "bFlip": false, "Position": "translate(360dp, 210dp)" },
+		{ "Text": "+380", "Kind": "heal", "bCrit": false, "bFlip": false, "Position": "translate(470dp, 180dp)" },
+		{ "Text": "-517", "Kind": "taken", "bCrit": false, "bFlip": false, "Position": "translate(200dp, 300dp)" },
+		{ "Text": "Dodge", "Kind": "miss", "bCrit": false, "bFlip": false, "Position": "translate(430dp, 300dp)" },
+		{ "Text": "", "Kind": "physical", "bCrit": false, "bFlip": false, "Position": "translate(0dp, 0dp)" },
+		{ "Text": "", "Kind": "physical", "bCrit": false, "bFlip": false, "Position": "translate(0dp, 0dp)" }
+	]
+}

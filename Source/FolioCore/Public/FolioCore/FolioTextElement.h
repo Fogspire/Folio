@@ -276,6 +276,7 @@ namespace Folio::Text
 		Rml::FontFaceHandle Face = 0;
 		Rml::FontEffectsHandle Effects = 0;
 		Rml::ColourbPremultiplied Colour;
+		float Opacity = 1.0f;
 		Rml::Style::Direction Direction = Rml::Style::Direction::Auto;
 		Rml::Style::FontKerning Kerning = Rml::Style::FontKerning::Auto;
 		float LetterSpacing = 0.0f;
@@ -478,7 +479,7 @@ namespace Folio::Text
 
 				Rml::TexturedMeshList Meshes;
 				Engine->GenerateStringPainted(*Manager, Segment.Face, Segment.Effects, Segment.Text,
-					Segment.Position, Segment.Colour, Shaping, Painter, Meshes);
+					Segment.Position, Segment.Colour, Segment.Opacity, Shaping, Painter, Meshes);
 
 				for (Rml::TexturedMesh& Textured : Meshes)
 				{
@@ -961,6 +962,7 @@ namespace Folio::Text
 				Segment.Face = Face;
 				Segment.Effects = PrepareEffects(Text, Face);
 				Segment.Colour = Computed.color().ToPremultiplied(Computed.opacity());
+				Segment.Opacity = Computed.opacity();
 				Segment.Language = Computed.language();
 				Segment.Direction = Computed.direction();
 				Segment.Kerning = Computed.font_kerning();

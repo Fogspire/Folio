@@ -73,7 +73,8 @@ namespace Folio
 	struct FFolioFontEngine::FEffectLayer
 	{
 		FMsdfEffectParams Params;
-		Rml::ColourbPremultiplied Colour;
+		/// Straight, because the element's opacity is applied as each string is generated.
+		Rml::Colourb Colour;
 		float OffsetX = 0.0f;
 		float OffsetY = 0.0f;
 		/// Behind the glyph or over it, as the effect asked. An outline, glow or shadow goes
@@ -679,9 +680,7 @@ namespace Folio
 			Layer.Params = Folio->Params;
 			Layer.bFront = Folio->GetLayer() == Rml::FontEffect::Layer::Front;
 
-			// Effect colours are authored straight and the meshes want premultiplied, the same
-			// conversion RmlUi applies to a text colour before it reaches here.
-			Layer.Colour = Folio->GetColour().ToPremultiplied();
+			Layer.Colour = Folio->GetColour();
 			Layer.OffsetX = ToPx(Folio->OffsetX, Folio->OffsetXUnit);
 			Layer.OffsetY = ToPx(Folio->OffsetY, Folio->OffsetYUnit);
 			Layer.Params.FillSizePx = ToPx(Folio->Params.FillSizePx, Folio->FillSizeUnit);
@@ -878,29 +877,29 @@ namespace Folio
 
 	int FFolioFontEngine::GenerateString(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 		Rml::FontEffectsHandle EffectsHandle, Rml::StringView String, Rml::Vector2f Position,
-		Rml::ColourbPremultiplied Colour, float, const Rml::TextShapingContext& TextShapingContext,
+		Rml::ColourbPremultiplied Colour, float Opacity, const Rml::TextShapingContext& TextShapingContext,
 		Rml::TexturedMeshList& MeshList)
 	{
 		FOLIO_TRACE_SCOPE("Folio/GenerateString");
 
-		return GenerateInternal(RenderManager, FaceHandle, EffectsHandle, String, Position, Colour,
+		return GenerateInternal(RenderManager, FaceHandle, EffectsHandle, String, Position, Colour, Opacity,
 			TextShapingContext, nullptr, MeshList);
 	}
 
 	int FFolioFontEngine::GenerateStringPainted(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 		Rml::FontEffectsHandle EffectsHandle, Rml::StringView String, Rml::Vector2f Position,
-		Rml::ColourbPremultiplied Colour, const Rml::TextShapingContext& TextShapingContext,
+		Rml::ColourbPremultiplied Colour, float Opacity, const Rml::TextShapingContext& TextShapingContext,
 		const IGlyphPainter& Painter, Rml::TexturedMeshList& MeshList)
 	{
 		FOLIO_TRACE_SCOPE("Folio/GenerateStringPainted");
 
-		return GenerateInternal(RenderManager, FaceHandle, EffectsHandle, String, Position, Colour,
+		return GenerateInternal(RenderManager, FaceHandle, EffectsHandle, String, Position, Colour, Opacity,
 			TextShapingContext, &Painter, MeshList);
 	}
 
 	int FFolioFontEngine::GenerateInternal(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 		Rml::FontEffectsHandle EffectsHandle, Rml::StringView String, Rml::Vector2f Position,
-		Rml::ColourbPremultiplied Colour, const Rml::TextShapingContext& TextShapingContext,
+		Rml::ColourbPremultiplied Colour, float Opacity, const Rml::TextShapingContext& TextShapingContext,
 		const IGlyphPainter* Painter, Rml::TexturedMeshList& MeshList)
 	{
 		FHandle* Resolved = ResolveHandle(FaceHandle);
@@ -923,7 +922,7 @@ namespace Folio
 				if (!Layer.bFront)
 				{
 					AppendPass(RenderManager, *Resolved, String, Position + Rml::Vector2f(Layer.OffsetX, Layer.OffsetY),
-						Layer.Colour, TextShapingContext, &Layer.Params, Painter, MeshList);
+						Layer.Colour.ToPremultiplied(Opacity), TextShapingContext, &Layer.Params, Painter, MeshList);
 				}
 			}
 		}
@@ -941,7 +940,7 @@ namespace Folio
 				if (Layer.bFront)
 				{
 					AppendPass(RenderManager, *Resolved, String, Position + Rml::Vector2f(Layer.OffsetX, Layer.OffsetY),
-						Layer.Colour, TextShapingContext, &Layer.Params, Painter, MeshList);
+						Layer.Colour.ToPremultiplied(Opacity), TextShapingContext, &Layer.Params, Painter, MeshList);
 				}
 			}
 		}

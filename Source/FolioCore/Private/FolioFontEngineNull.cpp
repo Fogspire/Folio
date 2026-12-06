@@ -83,7 +83,7 @@ namespace Folio
 	}
 
 	int FFolioFontEngine::GenerateStringPainted(Rml::RenderManager&, Rml::FontFaceHandle, Rml::FontEffectsHandle,
-		Rml::StringView, Rml::Vector2f, Rml::ColourbPremultiplied, const Rml::TextShapingContext&,
+		Rml::StringView, Rml::Vector2f, Rml::ColourbPremultiplied, float, const Rml::TextShapingContext&,
 		const IGlyphPainter&, Rml::TexturedMeshList&)
 	{
 		return 0;

@@ -44,23 +44,26 @@ def fmt(value: float | None, digits: int = 3) -> str:
 def screen_table(median: dict, resolution: str) -> str:
     cases = median.get(resolution, {})
     lines = [
-        "| Case | Game thread (ms) | In Folio's scopes (ms) | On a worker (ms) | Render thread (ms) | GPU (ms) | Slate draw calls | Folio updates in 20 s |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Case | Game thread (ms) | In Folio's scopes (ms) | On a worker (ms) | Render thread (ms) | GPU (ms) | Slate draw calls |",
+        "|---|---|---|---|---|---|---|",
     ]
     for key, name in SCREEN_CASES:
         result = cases.get(key)
         if not result:
             continue
-        updates = result.get("updates")
         folio = key.startswith("folio")
-        lines.append("| {} | {} | {} | {} | {} | {} | {} | {} |".format(
+        lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
             name, fmt(result.get("ins_ui_gt_delta")),
             fmt(result.get("ins_folio_gt")) if folio else "",
             fmt(result.get("ins_folio_worker")) if key.endswith("_worker") else "",
             fmt(result.get("ins_slate_rt_delta")), fmt(result.get("ins_slate_gpu_delta")),
-            fmt(result.get("csv_slate_draws"), 0),
-            "" if updates is None or not folio else int(updates)))
+            fmt(result.get("csv_slate_draws"), 0)))
     return "\n".join(lines)
+
+
+def per_marker(result: dict, count: int) -> str:
+    value = result.get("ins_ui_gt_delta")
+    return "" if value is None else fmt(value / count, 4)
 
 
 def marker_table(median: dict, resolution: str) -> str:
@@ -75,13 +78,13 @@ def marker_table(median: dict, resolution: str) -> str:
         if not idle and not busy:
             continue
         lines.append("| {} | {} | {} | {} | {} | {} |".format(
-            count, fmt(idle.get("ins_ui_gt_delta")), fmt(idle.get("ins_ui_gt_delta", 0) / count, 4),
-            fmt(busy.get("ins_ui_gt_delta")), fmt(busy.get("ins_ui_gt_delta", 0) / count, 4), fmt(busy.get("csv_slate_draws"), 0)))
+            count, fmt(idle.get("ins_ui_gt_delta")), per_marker(idle, count),
+            fmt(busy.get("ins_ui_gt_delta")), per_marker(busy, count), fmt(busy.get("csv_slate_draws"), 0)))
     worker = cases.get("markers_busy_100_worker")
     if worker:
         lines.append("| 100, Update Thread Worker | | | {} (+{} on the worker) | {} | {} |".format(
             fmt(worker.get("ins_ui_gt_delta")), fmt(worker.get("ins_folio_worker")),
-            fmt(worker.get("ins_ui_gt_delta", 0) / 100, 4), fmt(worker.get("csv_slate_draws"), 0)))
+            per_marker(worker, 100), fmt(worker.get("csv_slate_draws"), 0)))
     return "\n".join(lines)
 
 
@@ -176,8 +179,7 @@ def chart_screens(median: dict) -> None:
             axes.set_title(f"{title}, {'1920x1080' if resolution == '1080' else '3840x2160'}",
                            loc="left", color=TEXT, fontsize=9)
             axes.margins(x=0.25)
-    for axes in panes[1]:
-        axes.set_xlabel("Game thread ms per frame above an empty viewport (median of 3 runs)", color=MUTED, fontsize=8)
+    figure.supxlabel("Game thread ms per frame above an empty viewport (median of 3 runs)", color=MUTED, fontsize=8)
     figure.tight_layout()
     figure.savefig(IMAGES / "bench_screens.png", facecolor="white")
     plt.close(figure)
@@ -192,7 +194,8 @@ def chart_markers(median: dict) -> None:
     cases = median.get("1080", {})
     for prefix, label, colour in (("markers_busy", "Health changing every frame", FOLIO),
                                   ("markers_idle", "Nothing changing", UMG)):
-        points = [(count, cases[f"{prefix}_{count}"]["ins_ui_gt_delta"]) for count in COUNTS if f"{prefix}_{count}" in cases]
+        points = [(count, cases[f"{prefix}_{count}"]["ins_ui_gt_delta"]) for count in COUNTS
+                  if "ins_ui_gt_delta" in cases.get(f"{prefix}_{count}", {})]
         if not points:
             continue
         xs, ys = zip(*points)

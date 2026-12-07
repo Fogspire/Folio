@@ -36,7 +36,7 @@ CASES = [
 ]
 RESOLUTIONS = {"1080": (1920, 1080), "2160": (3840, 2160)}
 # A dial of the speedometer recipe, in 1080p pixels.
-SHARPNESS_CROP = "0,0,320,180"
+SHARPNESS_CROP = "1390,800,200,140"
 MEASURE_SECONDS = 20
 SETTLE_SECONDS = 4
 

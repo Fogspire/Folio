@@ -82,6 +82,9 @@ THREAD_FILTERS = {
 }
 
 
+MIN_FRAMES = 100
+
+
 def export_stats(trace: pathlib.Path) -> dict[str, pathlib.Path]:
     """Runs UnrealInsights headless on one trace and exports timer statistics per thread filter, inside the
     measured region. One process per trace, so traces can be exported in parallel."""
@@ -132,7 +135,9 @@ def read_trace(path: pathlib.Path) -> dict[str, float]:
     render = {k: v for k, v in stats_table(files["render"]).items() if k not in gpu}
     workers = {k: v for k, v in stats_table(files["workers"]).items() if k not in gpu}
     frames = game.get("FEngineLoop::Tick", (0, 0.0))[0]
-    if frames == 0:
+    # Insights sometimes stops reading a large trace early and finds the region with a frame or two in it.
+    if frames < MIN_FRAMES:
+        print(f"  {path.parent.name}/{path.stem}: Insights read {frames} frames, case left out", file=sys.stderr)
         return {}
 
     def per_frame(table: dict[str, tuple[int, float]], *names: str) -> float:

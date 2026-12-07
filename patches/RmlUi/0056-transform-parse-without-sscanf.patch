@@ -1,0 +1,156 @@
+From: Folio
+Subject: [PATCH] Transform parsing without sscanf
+
+    PropertyParserTransform::Scan matched every candidate keyword with several sscanf
+    calls, skipping white space and finding braces and commas. Parsing one transform tried
+    up to twenty keywords, and sscanf's cost dominated: about 2 us for scaleX(0.5) set from
+    a data binding every frame.
+
+    The same patterns are matched by hand: white space as sscanf's " " skips it in the C
+    locale, then the character, then white space. Arguments still go through the property
+    parsers, so what a transform parses to is unchanged.
+
+    Removable if upstream rewrites the scanner.
+
+diff --git a/Source/Core/PropertyParserTransform.cpp b/Source/Core/PropertyParserTransform.cpp
+index fd7553c1..24279aba 100644
+--- a/Source/Core/PropertyParserTransform.cpp
++++ b/Source/Core/PropertyParserTransform.cpp
+@@ -154,22 +154,52 @@ bool PropertyParserTransform::ParseValue(Property& property, const String& value
+ 	return true;
+ }
+ 
++namespace {
++	// The white space sscanf's " " directive skips, in the C locale RmlUi requires.
++	bool IsScanSpace(char c)
++	{
++		return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r';
++	}
++
++	int SkipScanSpace(const char* str)
++	{
++		int count = 0;
++		while (IsScanSpace(str[count]))
++			count++;
++		return count;
++	}
++
++	// " <c> " as a sscanf pattern: optional white space, the character, optional white space. Zero when the character
++	// is not there, as sscanf leaves %n unset.
++	int ScanPunctuation(const char* str, char c)
++	{
++		int count = SkipScanSpace(str);
++		if (str[count] != c)
++			return 0;
++		count++;
++		return count + SkipScanSpace(str + count);
++	}
++} // namespace
++
+ bool PropertyParserTransform::Scan(int& out_bytes_read, const char* str, const char* keyword, const PropertyParser** parsers, NumericValue* args,
+ 	int nargs) const
+ {
++	// Scanned by hand rather than with sscanf, which costs more per call than everything else here put together: this
++	// runs for every candidate keyword of every transform a data binding sets. The grammar is that of the patterns
++	// quoted in the comments.
+ 	out_bytes_read = 0;
+ 	int total_bytes_read = 0, bytes_read = 0;
+ 
+ 	/* skip leading white space */
+-	bytes_read = 0;
+-	sscanf(str, " %n", &bytes_read);
++	bytes_read = SkipScanSpace(str);
+ 	str += bytes_read;
+ 	total_bytes_read += bytes_read;
+ 
+ 	/* find the keyword */
+-	if (!memcmp(str, keyword, strlen(keyword)))
++	const size_t keyword_length = strlen(keyword);
++	if (!memcmp(str, keyword, keyword_length))
+ 	{
+-		bytes_read = (int)strlen(keyword);
++		bytes_read = (int)keyword_length;
+ 		str += bytes_read;
+ 		total_bytes_read += bytes_read;
+ 	}
+@@ -179,14 +209,13 @@ bool PropertyParserTransform::Scan(int& out_bytes_read, const char* str, const c
+ 	}
+ 
+ 	/* skip any white space */
+-	bytes_read = 0;
+-	sscanf(str, " %n", &bytes_read);
++	bytes_read = SkipScanSpace(str);
+ 	str += bytes_read;
+ 	total_bytes_read += bytes_read;
+ 
+ 	/* find the opening brace */
+-	bytes_read = 0;
+-	if (sscanf(str, " ( %n", &bytes_read), bytes_read)
++	bytes_read = ScanPunctuation(str, '(');
++	if (bytes_read)
+ 	{
+ 		str += bytes_read;
+ 		total_bytes_read += bytes_read;
+@@ -196,27 +225,24 @@ bool PropertyParserTransform::Scan(int& out_bytes_read, const char* str, const c
+ 		return false;
+ 	}
+ 
+-	/* use the quicker stack-based argument buffer, if possible */
+-	char* arg = nullptr;
+-	char arg_stack[1024];
+-	String arg_heap;
+-	if (strlen(str) < sizeof(arg_stack))
+-	{
+-		arg = arg_stack;
+-	}
+-	else
+-	{
+-		arg_heap = str;
+-		arg = &arg_heap[0];
+-	}
+-
+ 	/* parse the arguments */
+ 	for (int i = 0; i < nargs; ++i)
+ 	{
+ 		Property prop;
+ 
+-		bytes_read = 0;
+-		if (sscanf(str, " %[^,)] %n", arg, &bytes_read), bytes_read && parsers[i]->ParseValue(prop, String(arg), ParameterMap()))
++		// " %[^,)] %n": white space, then at least one character up to a comma or a closing brace, then white space.
++		const int leading = SkipScanSpace(str);
++		int length = 0;
++		while (str[leading + length] && str[leading + length] != ',' && str[leading + length] != ')')
++			length++;
++		if (length == 0)
++			return false;
++
++		const String arg(str + leading, (size_t)length);
++		bytes_read = leading + length;
++		bytes_read += SkipScanSpace(str + bytes_read);
++
++		if (parsers[i]->ParseValue(prop, arg, ParameterMap()))
+ 		{
+ 			args[i].number = prop.value.Get<float>();
+ 			args[i].unit = prop.unit;
+@@ -231,8 +257,8 @@ bool PropertyParserTransform::Scan(int& out_bytes_read, const char* str, const c
+ 		/* find the comma */
+ 		if (i < nargs - 1)
+ 		{
+-			bytes_read = 0;
+-			if (sscanf(str, " , %n", &bytes_read), bytes_read)
++			bytes_read = ScanPunctuation(str, ',');
++			if (bytes_read)
+ 			{
+ 				str += bytes_read;
+ 				total_bytes_read += bytes_read;
+@@ -245,8 +271,8 @@ bool PropertyParserTransform::Scan(int& out_bytes_read, const char* str, const c
+ 	}
+ 
+ 	/* find the closing brace */
+-	bytes_read = 0;
+-	if (sscanf(str, " ) %n", &bytes_read), bytes_read)
++	bytes_read = ScanPunctuation(str, ')');
++	if (bytes_read)
+ 	{
+ 		str += bytes_read;
+ 		total_bytes_read += bytes_read;

@@ -183,7 +183,7 @@ run_tests() {
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/machine/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/skill_tree.rml" "$scratch/player/UI/screens/skill_tree.rml"
 	cp "$repo_root/UI/mock/skill_tree.json" "$scratch/player/UI/mock/skill_tree.json"
-	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/edit/UI/screens/test.rml"
+	cp "$studio/test/fixtures/editing/menu.rml" "$scratch/edit/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/shell/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/activity/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/sprites/UI/screens/test.rml"

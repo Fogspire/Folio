@@ -139,8 +139,9 @@ await wait(400);
 expect(/\.main-menu-shell \{ width: 5(5[6-9]|6[0-4])dp; \}/.test(text()) && !/class="main-menu-shell" style="[^"]*width/.test(text()), 'with Shift resizing turned off, Shift resizes through the rule as usual: ' + /\.main-menu-shell \{[^}]*\}/.exec(text())[0]);
 studio.session.updateSettings({ shiftResize: true });
 
-// A resize that lands in a rule other elements share says how many it changed.
-await edit.setStyle(idOf('id', 'new_game'), 'height', '48dp', { kind: 'new-rule', selector: '.btn-wide' });
+// A resize that lands in a rule other elements share says how many it changed. 64dp clears the
+// theme's padding and text, so the button is drawn at the height it is given.
+await edit.setStyle(idOf('id', 'new_game'), 'height', '64dp', { kind: 'new-rule', selector: '.btn-wide' });
 session.select(idOf('id', 'new_game'));
 await wait(150);
 const corner4 = document.querySelector('.handle-s').getBoundingClientRect();
@@ -149,7 +150,7 @@ document.querySelector('.handle-s').dispatchEvent(new MouseEvent('mousedown', gr
 window.dispatchEvent(new MouseEvent('mousemove', grab(ux, uy + 10 * scale)));
 window.dispatchEvent(new MouseEvent('mouseup', grab(ux, uy + 10 * scale)));
 await wait(600);
-expect(/\.btn-wide \{ height: 5[789]dp; \}/.test(text()), 'the shared rule took the new height');
+expect(/\.btn-wide \{ height: 7[345]dp; \}/.test(text()), 'the shared rule took the new height: ' + ((/\.btn-wide \{[^}]*\}/.exec(text()) || ['none'])[0]));
 expect(store.get().status.startsWith('Resized 5 elements that share .btn-wide'), 'and the status bar says what else changed: ' + store.get().status);
 
 // Shift-resizing one of them says it has left the shared rule.

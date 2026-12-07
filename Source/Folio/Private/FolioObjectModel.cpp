@@ -100,17 +100,27 @@ namespace
 			 * FString and FName are here for the same reason in miniature: ExportText quotes and
 			 * escapes anything with a delimiter in it, so a name with a space in it arrived quoted.
 			 */
+			// Polled every frame, so text that has not changed since the last poll is not copied or converted again.
 			if (const FTextProperty* AsText = CastField<FTextProperty>(&Property))
 			{
-				Text = AsText->GetPropertyValue(ValuePtr).ToString();
+				const FString& Current = AsText->GetPropertyValue(ValuePtr).ToString();
+				if (Out.bHasSource && Current.Equals(Out.Source, ESearchCase::CaseSensitive)) { return false; }
+				Out.Source = Current;
+				Text = Current;
 			}
 			else if (const FStrProperty* AsString = CastField<FStrProperty>(&Property))
 			{
-				Text = AsString->GetPropertyValue(ValuePtr);
+				const FString& Current = AsString->GetPropertyValue(ValuePtr);
+				if (Out.bHasSource && Current.Equals(Out.Source, ESearchCase::CaseSensitive)) { return false; }
+				Out.Source = Current;
+				Text = Current;
 			}
 			else if (const FNameProperty* AsName = CastField<FNameProperty>(&Property))
 			{
-				Text = AsName->GetPropertyValue(ValuePtr).ToString();
+				const FName Current = AsName->GetPropertyValue(ValuePtr);
+				if (Out.bHasSource && Current.IsEqual(Out.SourceName, ENameCase::CaseSensitive)) { return false; }
+				Out.SourceName = Current;
+				Text = Current.ToString();
 			}
 			else
 			{
@@ -118,6 +128,8 @@ namespace
 			}
 
 			const Rml::String New = Folio::ToRmlString(Text);
+			const bool bTextual = Property.IsA<FTextProperty>() || Property.IsA<FStrProperty>() || Property.IsA<FNameProperty>();
+			Out.bHasSource = bTextual;
 			if (New == Out.StringValue) { return false; }
 			Out.StringValue = New;
 			return true;
@@ -549,24 +561,32 @@ struct FFolioObjectModel::FDefinitions
 
 	Rml::DataVariable FindMember(TArray<TUniquePtr<FLeaf>>& Members, const Rml::DataAddressEntry& Address)
 	{
-		for (TUniquePtr<FLeaf>& Leaf : Members)
-		{
-			// A property's name is an FName, which outside the editor keeps whichever spelling was created first:
-			// `Position` comes back as `position` when something interned that earlier.
-			if (Rml::StringUtilities::StringCompareCaseInsensitive(Leaf->Name, Address.name))
-			{
-				if (Leaf->List)
-				{
-					return Rml::DataVariable(&List, Leaf->List.Get());
-				}
+		// The spelling the document uses is nearly always the property's own, so an exact match is tried first.
+		const TUniquePtr<FLeaf>* Found = Members.FindByPredicate(
+			[&Address](const TUniquePtr<FLeaf>& Leaf) { return Leaf->Name == Address.name; });
 
-				return Leaf->Members.IsEmpty()
-					? Rml::DataVariable(&Mirror, &Leaf->Value)
-					: Rml::DataVariable(&Nested, Leaf.Get());
-			}
+		// A property's name is an FName, which outside the editor keeps whichever spelling was created first:
+		// `Position` comes back as `position` when something interned that earlier.
+		if (!Found)
+		{
+			Found = Members.FindByPredicate([&Address](const TUniquePtr<FLeaf>& Leaf)
+				{ return Rml::StringUtilities::StringCompareCaseInsensitive(Leaf->Name, Address.name); });
 		}
 
-		return Rml::DataVariable();
+		if (!Found)
+		{
+			return Rml::DataVariable();
+		}
+
+		FLeaf& Leaf = **Found;
+		if (Leaf.List)
+		{
+			return Rml::DataVariable(&List, Leaf.List.Get());
+		}
+
+		return Leaf.Members.IsEmpty()
+			? Rml::DataVariable(&Mirror, &Leaf.Value)
+			: Rml::DataVariable(&Nested, &Leaf);
 	}
 
 	/**

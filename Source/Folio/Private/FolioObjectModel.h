@@ -67,6 +67,11 @@ public:
 		int IntValue = 0;
 		float FloatValue = 0.0f;
 		Rml::String StringValue;
+
+		/** The text StringValue was converted from, so an unchanged string, name or text is not converted again. */
+		FString Source;
+		FName SourceName;
+		bool bHasSource = false;
 	};
 
 	struct FLeaf;

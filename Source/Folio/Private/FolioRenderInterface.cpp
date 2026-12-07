@@ -2269,8 +2269,9 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture
 
 	// A gradient is smooth, so the texture does not have to match the element pixel for
 	// pixel. Capping it keeps a full-screen background from allocating a full-screen texture
-	// while staying well inside what bilinear filtering hides.
-	static constexpr int32 MaxSize = 256;
+	// while staying well inside what bilinear filtering hides. A repeating one is not smooth: its
+	// stripes can be a pixel wide, and a capped texture aliases them into an uneven pattern.
+	const int32 MaxSize = Shader.Gradient.bRepeating ? 2048 : 256;
 	const FIntPoint TextureSize(
 		FMath::Clamp(FMath::CeilToInt(BoxSize.X), 1, MaxSize),
 		FMath::Clamp(FMath::CeilToInt(BoxSize.Y), 1, MaxSize));

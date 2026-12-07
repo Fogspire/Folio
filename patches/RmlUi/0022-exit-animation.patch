@@ -1,0 +1,622 @@
+From: Folio
+Subject: [PATCH] exit-animation
+
+    A removed or hidden element vanishes at once, so animating something out meant a class, a listener
+    and a manual removal. exit-animation takes the animation syntax and plays when an element is given
+    display: none (by a class, data-if or code), removed with Element::RemoveChildAfterExit (data-for uses
+    it for rows past the end of its list), or when its document hides or closes. Meanwhile the element
+    keeps its display and its place in layout, takes no pointer input, and is detached from its data model
+    if it is being removed. Its animationend fires before it goes. Display coming back before the end
+    cancels the exit; a data-for list growing again removes rows still leaving. Siblings leaving together
+    stagger last to first.
+
+    Not upstream. Removable if RmlUi gains exit transitions (CSS transition-behavior: allow-discrete with
+    @starting-style covers part of it).
+
+diff --git a/Include/RmlUi/Core/Element.h b/Include/RmlUi/Core/Element.h
+--- a/Include/RmlUi/Core/Element.h
++++ b/Include/RmlUi/Core/Element.h
+@@ -38,6 +38,7 @@
+ class StyleSheetContainer;
+ class TransformState;
+ struct ElementMeta;
++enum class ElementExitAction : uint8_t;
+ struct StackingContextChild;
+ 
+ /**
+@@ -518,6 +519,12 @@
+ 	/// @param[in] element The element to remove.
+ 	/// @returns A unique pointer to the element if found, discard the result to immediately destroy.
+ 	ElementPtr RemoveChild(Element* element);
++	/// Removes a child once its exit-animation has played, then destroys it. Without one, or if the child is not visible, it goes at once.
++	/// Meanwhile it keeps its place in layout, takes no pointer input and is detached from its data model.
++	/// @param[in] element The element to remove.
++	void RemoveChildAfterExit(Element* element);
++	/// True while this element or one of its ancestors is playing its exit-animation on the way out.
++	bool IsExiting() const;
+ 	/// Returns whether or not this element has any DOM children.
+ 	/// @return True if the element has at least one DOM child, false otherwise.
+ 	bool HasChildNodes() const;
+@@ -702,6 +709,27 @@
+ 	/// starting with it.
+ 	float GetStaggerDelay();
+ 
++	bool HasExitAnimation();
++	/// Starts the exit-animation after the given delay. @return When the last of it ends, or a negative value if nothing started.
++	double StartExitAnimations(float delay);
++	void BeginExit(ElementExitAction action, Style::Display display);
++	void FinishExit();
++	void CancelExit();
++	void ClearExitProperties();
++	/// Keeps an element that has just been given display: none on screen while it plays its exit.
++	/// @return True if a cancelled exit left properties to compute again.
++	bool HoldDisplayForExit(Style::Display display_before, bool first_compute);
++	/// Starts the exits of children that began leaving in this update, and removes those that have finished.
++	void ProcessChildExits();
++
++	/// A document plays the exits of everything in it before it hides or closes. @return False if it has none to play.
++	bool BeginDocumentExit(bool close);
++	void StartSubtreeExits(double& end_time);
++	void ClearSubtreeExits();
++	void UpdateDocumentExit();
++	void FinishDocumentExit();
++	void CancelDocumentExit();
++
+ 	/// Removes all transitions that are no longer part of the element's 'transition' property.
+ 	void HandleTransitionProperty();
+ 
+@@ -793,6 +821,7 @@
+ 	ElementMeta* meta;
+ 
+ 	friend class Rml::Context;
++	friend class Rml::ElementDocument;
+ 	friend class Rml::ElementStyle;
+ 	friend class Rml::ContainerBox;
+ 	friend class Rml::InlineLevelBox;
+diff --git a/Source/Core/Context.cpp b/Source/Core/Context.cpp
+--- a/Source/Core/Context.cpp
++++ b/Source/Core/Context.cpp
+@@ -1416,6 +1416,9 @@
+ 					continue;
+ 			}
+ 
++			if (stacking_child->IsExiting())
++				continue;
++
+ 			if (is_modal)
+ 			{
+ 				ElementDocument* child_document = stacking_child->GetOwnerDocument();
+diff --git a/Source/Core/DataViewDefault.cpp b/Source/Core/DataViewDefault.cpp
+--- a/Source/Core/DataViewDefault.cpp
++++ b/Source/Core/DataViewDefault.cpp
+@@ -8,6 +8,7 @@
+ #include "../../Include/RmlUi/Core/Variant.h"
+ #include "DataExpression.h"
+ #include "DataModel.h"
++#include <algorithm>
+ #include "XMLParseTools.h"
+ 
+ namespace Rml {
+@@ -508,6 +509,12 @@
+ 	{
+ 		if (i >= num_elements)
+ 		{
++			// A list growing again takes the place of rows still on their way out, rather than appearing after them.
++			for (ObserverPtr<Element>& leaving : leaving_elements)
++				if (Element* leaving_element = leaving.get())
++					leaving_element->GetParentNode()->RemoveChild(leaving_element);
++			leaving_elements.clear();
++
+ 			ElementPtr new_element_ptr = Factory::InstanceElement(nullptr, element->GetTagName(), element->GetTagName(), attributes);
+ 
+ 			DataAddress iterator_address;
+@@ -531,7 +538,10 @@
+ 		if (i >= size)
+ 		{
+ 			model.EraseAliases(elements[i]);
+-			elements[i]->GetParentNode()->RemoveChild(elements[i]).reset();
++			leaving_elements.erase(std::remove_if(leaving_elements.begin(), leaving_elements.end(), [](const ObserverPtr<Element>& leaving) { return !leaving; }),
++				leaving_elements.end());
++			leaving_elements.push_back(elements[i]->GetObserverPtr());
++			elements[i]->GetParentNode()->RemoveChildAfterExit(elements[i]);
+ 			elements[i] = nullptr;
+ 		}
+ 	}
+diff --git a/Source/Core/DataViewDefault.h b/Source/Core/DataViewDefault.h
+--- a/Source/Core/DataViewDefault.h
++++ b/Source/Core/DataViewDefault.h
+@@ -143,6 +143,8 @@
+ 	ElementAttributes attributes;
+ 
+ 	ElementList elements;
++	// Rows removed from the end that are still playing their exit-animation.
++	Vector<ObserverPtr<Element>> leaving_elements;
+ };
+ 
+ class DataViewAlias final : public DataView {
+diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
+--- a/Source/Core/Element.cpp
++++ b/Source/Core/Element.cpp
+@@ -142,6 +142,11 @@
+ 	for (size_t i = 0; i < children.size(); i++)
+ 		children[i]->Update(dp_ratio, vp_dimensions);
+ 
++	if (meta->motion.child_exit_changed)
++		ProcessChildExits();
++	if (meta->motion.document_exit_end >= 0.0)
++		UpdateDocumentExit();
++
+ 	if (!animations.empty() && IsVisible(true))
+ 	{
+ 		if (Context* ctx = GetContext())
+@@ -157,12 +162,19 @@
+ 	{
+ 		const ComputedValues* parent_values = parent ? &parent->GetComputedValues() : nullptr;
+ 		const ComputedValues* document_values = owner_document ? &owner_document->GetComputedValues() : nullptr;
++
++		const Style::Display display_before = meta->computed_values.display();
++		const bool first_compute = computed_values_are_default_initialized;
+ 
+ 		// Compute values and clear dirty properties
+ 		PropertyIdSet dirty_properties = meta->style.ComputeValues(meta->computed_values, parent_values, document_values,
+ 			computed_values_are_default_initialized, dp_ratio, vp_dimensions);
+ 
+ 		computed_values_are_default_initialized = false;
++
++		// A cancelled exit hands its properties back, and they should be gone from this frame rather than the next.
++		if (HoldDisplayForExit(display_before, first_compute))
++			dirty_properties |= meta->style.ComputeValues(meta->computed_values, parent_values, document_values, false, dp_ratio, vp_dimensions);
+ 
+ 		// Computed values are just calculated and can safely be used in OnPropertyChange.
+ 		// However, new properties set during this call will not be available until the next update loop.
+@@ -2948,16 +2960,353 @@
+ 
+ 			// Remove completed transition- and animation-initiated properties.
+ 			// Should behave like in HandleTransitionProperty() and HandleAnimationProperty() respectively.
+-			if (it->GetOrigin() != ElementAnimationOrigin::User && !it->KeepsTarget())
++			// An exit holds its last frame instead, until the element is hidden or gone.
++			if (it->GetOrigin() == ElementAnimationOrigin::Exit)
++				meta->motion.exit_properties.push_back(it->GetPropertyId());
++			else if (it->GetOrigin() != ElementAnimationOrigin::User && !it->KeepsTarget())
+ 				meta->style.RemoveProperty(it->GetPropertyId());
+ 		}
+ 
+ 		// Need to erase elements before submitting event, as iterators might be invalidated when calling external code.
+ 		animations.erase(it_completed, animations.end());
+ 
++		const bool exit_ended = (meta->motion.exit == ElementExit::Running &&
++			std::none_of(animations.begin(), animations.end(),
++				[](const ElementAnimation& animation) { return animation.GetOrigin() == ElementAnimationOrigin::Exit; }));
++		ObserverPtr<Element> self = (exit_ended ? GetObserverPtr() : ObserverPtr<Element>());
++
+ 		for (size_t i = 0; i < dictionary_list.size(); i++)
+ 			DispatchEvent(is_transition[i] ? EventId::Transitionend : EventId::Animationend, dictionary_list[i]);
+-	}
++
++		// After the end events, so a listener still finds the element, and it is never removed under its own dispatch.
++		if (exit_ended && self && meta->motion.exit == ElementExit::Running)
++			FinishExit();
++	}
++}
++
++static PropertyId ExitAnimationPropertyId()
++{
++	static const PropertyId id = StyleSheetSpecification::GetPropertyId("exit-animation");
++	return id;
++}
++
++bool Element::HasExitAnimation()
++{
++	const Property* property = meta->style.GetLocalProperty(ExitAnimationPropertyId());
++	return owner_document && property && property->unit == Unit::ANIMATION && !property->value.GetReference<AnimationList>().empty();
++}
++
++double Element::StartExitAnimations(float delay)
++{
++	const Property* property = meta->style.GetLocalProperty(ExitAnimationPropertyId());
++	const StyleSheet* stylesheet = GetStyleSheet();
++	if (!property || property->unit != Unit::ANIMATION || !stylesheet)
++		return -1.0;
++
++	const double now = Clock::GetElapsedTime();
++	double end_time = -1.0;
++
++	for (const Animation& animation : property->value.GetReference<AnimationList>())
++	{
++		const Keyframes* keyframes = stylesheet->GetKeyframes(animation.name);
++		if (!keyframes || keyframes->blocks.empty() || animation.paused)
++			continue;
++
++		const auto& blocks = keyframes->blocks;
++		const bool has_from_key = (blocks[0].normalized_time == 0);
++		const bool has_to_key = (blocks.back().normalized_time == 1);
++		// An exit that never ends would never let the element go.
++		const int num_iterations = (animation.num_iterations < 0 ? 1 : animation.num_iterations);
++		const float start = delay + animation.delay;
++
++		// Started as a user animation, which replaces whatever already animates the same property.
++		for (PropertyId id : keyframes->property_ids)
++		{
++			auto it = StartAnimation(id, (has_from_key ? blocks[0].properties.GetProperty(id) : nullptr), num_iterations, animation.alternate, start,
++				false);
++			if (it != animations.end())
++			{
++				it->SetOrigin(ElementAnimationOrigin::Exit);
++				it->SetHoldFirstKey(true);
++			}
++		}
++
++		for (int i = (has_from_key ? 1 : 0); i < (int)blocks.size() + (has_to_key ? -1 : 0); i++)
++		{
++			const float time = blocks[i].normalized_time * animation.duration;
++			for (auto& key : blocks[i].properties.GetProperties())
++				AddAnimationKeyTime(key.first, &key.second, time, animation.tween);
++		}
++
++		for (PropertyId id : keyframes->property_ids)
++			AddAnimationKeyTime(id, (has_to_key ? blocks.back().properties.GetProperty(id) : nullptr), animation.duration, animation.tween);
++
++		end_time = Math::Max(end_time, now + (double)start + (double)animation.duration * (double)num_iterations);
++	}
++
++	return end_time;
++}
++
++void Element::BeginExit(ElementExitAction action, Style::Display display)
++{
++	ElementMotion& motion = meta->motion;
++	motion.exit = ElementExit::Pending;
++	motion.exit_action = action;
++	motion.exit_display = display;
++
++	if (parent)
++		parent->meta->motion.child_exit_changed = true;
++	if (Context* context = GetContext())
++		context->RequestNextUpdate(0);
++}
++
++void Element::FinishExit()
++{
++	ElementMotion& motion = meta->motion;
++	switch (motion.exit_action)
++	{
++	case ElementExitAction::Hide:
++		motion.exit = ElementExit::Finishing;
++		ClearExitProperties();
++		meta->style.DirtyProperty(PropertyId::Display);
++		break;
++	case ElementExitAction::Remove:
++		motion.exit = ElementExit::Done;
++		if (parent)
++			parent->meta->motion.child_exit_changed = true;
++		break;
++	case ElementExitAction::Document:
++		// The document ends them all together, once its last exit has played.
++		break;
++	}
++}
++
++void Element::CancelExit()
++{
++	auto it_remove = std::partition(animations.begin(), animations.end(),
++		[](const ElementAnimation& animation) { return animation.GetOrigin() != ElementAnimationOrigin::Exit; });
++	for (auto it = it_remove; it != animations.end(); ++it)
++		meta->style.RemoveProperty(it->GetPropertyId());
++	animations.erase(it_remove, animations.end());
++
++	ClearExitProperties();
++	meta->motion.exit = ElementExit::None;
++}
++
++void Element::ClearExitProperties()
++{
++	for (PropertyId id : meta->motion.exit_properties)
++		meta->style.RemoveProperty(id);
++	meta->motion.exit_properties.clear();
++}
++
++bool Element::HoldDisplayForExit(Style::Display display_before, bool first_compute)
++{
++	ElementMotion& motion = meta->motion;
++	const Style::Display display = meta->computed_values.display();
++
++	switch (motion.exit)
++	{
++	case ElementExit::None:
++		if (display == Style::Display::None && display_before != Style::Display::None && !first_compute && HasExitAnimation() && IsVisible(true))
++		{
++			BeginExit(ElementExitAction::Hide, display_before);
++			meta->computed_values.display(display_before);
++		}
++		break;
++	case ElementExit::Finishing: motion.exit = ElementExit::None; break;
++	default:
++		if (display == Style::Display::None)
++			meta->computed_values.display(motion.exit_display);
++		else if (motion.exit_action == ElementExitAction::Hide)
++		{
++			CancelExit();
++			return true;
++		}
++		break;
++	}
++	return false;
++}
++
++void Element::ProcessChildExits()
++{
++	meta->motion.child_exit_changed = false;
++
++	// Siblings leaving together stagger last to first, so a list leaves the way it arrived, backwards.
++	Vector<Element*> starting;
++	for (const ElementPtr& child : children)
++		if (child->meta->motion.exit == ElementExit::Pending)
++			starting.push_back(child.get());
++
++	for (size_t i = 0; i < starting.size(); i++)
++	{
++		Element* child = starting[i];
++		child->meta->motion.exit = ElementExit::Running;
++		const float delay = StaggerOffset(GetStagger(child->meta->style), (int)(starting.size() - 1 - i));
++		if (child->StartExitAnimations(delay) < 0.0)
++			child->FinishExit();
++	}
++
++	if (!starting.empty())
++		if (Context* context = GetContext())
++			context->RequestNextUpdate(0);
++
++	Vector<Element*> done;
++	for (const ElementPtr& child : children)
++		if (child->meta->motion.exit == ElementExit::Done)
++			done.push_back(child.get());
++
++	for (Element* child : done)
++	{
++		if (child->meta->motion.exit_action == ElementExitAction::Document)
++			child->FinishDocumentExit();
++		else
++			RemoveChild(child);
++	}
++}
++
++void Element::RemoveChildAfterExit(Element* child)
++{
++	auto it = std::find_if(children.begin(), children.end(), [child](const ElementPtr& element) { return element.get() == child; });
++	if (it == children.end())
++		return;
++
++	ElementMotion& motion = child->meta->motion;
++	if (motion.exit == ElementExit::Pending || motion.exit == ElementExit::Running || motion.exit == ElementExit::Done)
++	{
++		motion.exit_action = ElementExitAction::Remove;
++		if (motion.exit == ElementExit::Done)
++			meta->motion.child_exit_changed = true;
++		return;
++	}
++
++	if (!child->HasExitAnimation() || !child->IsVisible(true))
++	{
++		RemoveChild(child);
++		return;
++	}
++
++	// Its bindings would read data that is no longer there.
++	child->SetDataModel(nullptr);
++	child->BeginExit(ElementExitAction::Remove, child->GetComputedValues().display());
++}
++
++bool Element::IsExiting() const
++{
++	for (const Element* element = this; element; element = element->parent)
++	{
++		const ElementExit exit = element->meta->motion.exit;
++		if (exit == ElementExit::Pending || exit == ElementExit::Running || exit == ElementExit::Done)
++			return true;
++	}
++	return false;
++}
++
++bool Element::BeginDocumentExit(bool close)
++{
++	ElementMotion& motion = meta->motion;
++	if (motion.document_exit_end >= 0.0)
++	{
++		motion.document_close |= close;
++		return true;
++	}
++	if (motion.exit == ElementExit::Finishing || !GetContext() || !IsVisible())
++		return false;
++
++	double end_time = StartExitAnimations(0.f);
++	StartSubtreeExits(end_time);
++	if (end_time < 0.0)
++		return false;
++
++	motion.exit = ElementExit::Running;
++	motion.exit_action = ElementExitAction::Document;
++	motion.exit_display = meta->computed_values.display();
++	motion.document_exit_end = end_time;
++	motion.document_close = close;
++	GetContext()->RequestNextUpdate(0);
++	return true;
++}
++
++void Element::StartSubtreeExits(double& end_time)
++{
++	const int num_children = GetNumChildren();
++
++	Vector<Element*> leaving;
++	for (int i = 0; i < num_children; i++)
++	{
++		Element* child = children[i].get();
++		if (child->IsVisible() && child->meta->motion.exit == ElementExit::None && child->HasExitAnimation())
++			leaving.push_back(child);
++	}
++
++	for (size_t i = 0; i < leaving.size(); i++)
++	{
++		Element* child = leaving[i];
++		const float delay = StaggerOffset(GetStagger(child->meta->style), (int)(leaving.size() - 1 - i));
++		const double child_end = child->StartExitAnimations(delay);
++		if (child_end < 0.0)
++			continue;
++
++		ElementMotion& motion = child->meta->motion;
++		motion.exit = ElementExit::Running;
++		motion.exit_action = ElementExitAction::Document;
++		motion.exit_display = child->meta->computed_values.display();
++		end_time = Math::Max(end_time, child_end);
++	}
++
++	for (int i = 0; i < num_children; i++)
++		if (children[i]->IsVisible())
++			children[i]->StartSubtreeExits(end_time);
++}
++
++void Element::ClearSubtreeExits()
++{
++	if (meta->motion.exit != ElementExit::None && meta->motion.exit_action == ElementExitAction::Document)
++		CancelExit();
++	for (const ElementPtr& child : children)
++		child->ClearSubtreeExits();
++}
++
++void Element::UpdateDocumentExit()
++{
++	const double remaining = meta->motion.document_exit_end - Clock::GetElapsedTime();
++	if (remaining > 0.0)
++	{
++		if (Context* context = GetContext())
++			context->RequestNextUpdate(remaining);
++		return;
++	}
++
++	// Finished by the parent, the context's root, once it is no longer walking its children.
++	meta->motion.document_exit_end = -1.0;
++	meta->motion.exit = ElementExit::Done;
++	if (parent)
++		parent->meta->motion.child_exit_changed = true;
++}
++
++void Element::FinishDocumentExit()
++{
++	ElementDocument* document = owner_document;
++	const bool close = meta->motion.document_close;
++
++	ClearSubtreeExits();
++	meta->motion.exit = ElementExit::Finishing;
++	if (close)
++	{
++		if (Context* context = GetContext())
++			context->UnloadDocument(document);
++	}
++	else
++		document->Hide();
++	meta->motion.exit = ElementExit::None;
++}
++
++void Element::CancelDocumentExit()
++{
++	if (meta->motion.document_exit_end < 0.0 && meta->motion.exit != ElementExit::Done)
++		return;
++	meta->motion.document_exit_end = -1.0;
++	ClearSubtreeExits();
+ }
+ 
+ void Element::DirtyTransformState(bool perspective_dirty, bool transform_dirty)
+diff --git a/Source/Core/ElementAnimation.h b/Source/Core/ElementAnimation.h
+--- a/Source/Core/ElementAnimation.h
++++ b/Source/Core/ElementAnimation.h
+@@ -17,7 +17,8 @@
+ // User: Animation started by the Element API
+ // Animation: Animation started by the 'animation' property
+ // Transition: Animation started by the 'transition' property
+-enum class ElementAnimationOrigin : uint8_t { User, Animation, Transition };
++// Exit: Animation started by the 'exit-animation' property, on the way out
++enum class ElementAnimationOrigin : uint8_t { User, Animation, Transition, Exit };
+ 
+ class ElementAnimation {
+ private:
+@@ -79,6 +80,7 @@
+ 	bool IsInitalized() const { return !keys.empty(); }
+ 	float GetInterpolationFactor() const { return GetInterpolationFactorAndKeys(nullptr, nullptr); }
+ 	ElementAnimationOrigin GetOrigin() const { return origin; }
++	void SetOrigin(ElementAnimationOrigin in_origin) { origin = in_origin; }
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/ElementDocument.cpp b/Source/Core/ElementDocument.cpp
+--- a/Source/Core/ElementDocument.cpp
++++ b/Source/Core/ElementDocument.cpp
+@@ -348,6 +348,8 @@
+ 
+ void ElementDocument::Show(ModalFlag modal_flag, FocusFlag focus_flag)
+ {
++	CancelDocumentExit();
++
+ 	switch (modal_flag)
+ 	{
+ 	case ModalFlag::None: modal = false; break;
+@@ -420,6 +422,9 @@
+ 
+ void ElementDocument::Hide()
+ {
++	if (BeginDocumentExit(false))
++		return;
++
+ 	SetProperty(PropertyId::Visibility, Property(Style::Visibility::Hidden));
+ 
+ 	// We should update the document now, so that the (un)focusing will get the correct visibility
+@@ -435,6 +440,9 @@
+ 
+ void ElementDocument::Close()
+ {
++	if (BeginDocumentExit(true))
++		return;
++
+ 	if (context != nullptr)
+ 		context->UnloadDocument(this);
+ }
+diff --git a/Source/Core/ElementMeta.h b/Source/Core/ElementMeta.h
+--- a/Source/Core/ElementMeta.h
++++ b/Source/Core/ElementMeta.h
+@@ -14,10 +14,27 @@
+ 
+ namespace Rml {
+ 
++// Pending: waiting for its parent to start its exit-animation with its siblings'. Done: ready for its parent to remove.
++// Finishing: hidden at the end of the exit, for the one update that applies display: none.
++enum class ElementExit : uint8_t { None, Pending, Running, Done, Finishing };
++enum class ElementExitAction : uint8_t { Hide, Remove, Document };
++
+ // Where an element sits in a staggered start, and its way out when it has an exit-animation.
+ struct ElementMotion {
+ 	double stagger_time = -1.0;
+ 	int stagger_index = 0;
++
++	ElementExit exit = ElementExit::None;
++	ElementExitAction exit_action = ElementExitAction::Hide;
++	// The display the element keeps while it plays its exit, whatever its style now says.
++	Style::Display exit_display = Style::Display::None;
++	// Properties an exit finished on, held at their last frame until the element is gone.
++	Vector<PropertyId> exit_properties;
++	bool child_exit_changed = false;
++
++	// On a document playing its exits before it hides or closes.
++	double document_exit_end = -1.0;
++	bool document_close = false;
+ };
+ 
+ // Meta objects for element collected in a single struct to reduce memory allocations
+diff --git a/Source/Core/StyleSheetSpecification.cpp b/Source/Core/StyleSheetSpecification.cpp
+--- a/Source/Core/StyleSheetSpecification.cpp
++++ b/Source/Core/StyleSheetSpecification.cpp
+@@ -462,6 +462,7 @@
+ 
+ 	// Registered without an id of their own, so they have to follow every property that has one.
+ 	RegisterProperty(PropertyId::Invalid, "animation-stagger", "0s", false, false).AddParser("stagger");
++	RegisterProperty(PropertyId::Invalid, "exit-animation", "none", false, false).AddParser("animation");
+ 	// clang-format on
+ }
+ 

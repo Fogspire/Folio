@@ -118,6 +118,7 @@ scrollbarhorizontal sliderarrowinc
 	{
 		transition: none;
 		animation: none;
+		exit-animation: none;
 	}
 }
 

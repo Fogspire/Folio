@@ -1,0 +1,282 @@
+From: Folio
+Subject: [PATCH] animation-stagger
+
+    Sequencing a list meant a hand-written delay per row. animation-stagger: <step> [<cap>] delays an
+    element's animation and transition starts by step times its index among the siblings starting in the
+    same update, never more than cap. Siblings without a stagger, or with display: none (a data-for
+    template), do not count. A staggered element waiting its turn shows its first keyframe rather than its
+    finished state. Registered after the built-in properties, so it takes a custom id.
+
+    Not upstream. Removable if RmlUi gains sibling-index() or an equivalent stagger.
+
+diff --git a/Include/RmlUi/Core/Element.h b/Include/RmlUi/Core/Element.h
+--- a/Include/RmlUi/Core/Element.h
++++ b/Include/RmlUi/Core/Element.h
+@@ -698,6 +698,10 @@
+ 	/// @return True if the spring took it, so it must not be set directly.
+ 	bool SpringToInlineValue(PropertyId id, const Property& value);
+ 
++	/// How long this element's animation-stagger holds back an animation or transition starting now, from its place among the siblings
++	/// starting with it.
++	float GetStaggerDelay();
++
+ 	/// Removes all transitions that are no longer part of the element's 'transition' property.
+ 	void HandleTransitionProperty();
+ 
+diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
+--- a/Source/Core/Element.cpp
++++ b/Source/Core/Element.cpp
+@@ -2638,7 +2638,7 @@
+ 		return StartSpringTransition(transition, start_value, target_value, keep_target, it);
+ 
+ 	float duration = transition.duration;
+-	double start_time = Clock::GetElapsedTime() + (double)transition.delay;
++	double start_time = Clock::GetElapsedTime() + (double)transition.delay + (double)GetStaggerDelay();
+ 
+ 	if (it == animations.end())
+ 	{
+@@ -2673,7 +2673,7 @@
+ 	const bool retarget = (it != animations.end() && it->IsSpring() && it->GetLastUpdateTime() <= now);
+ 
+ 	// A spring already in motion carries on from the moment it was last sampled, which is the moment start_value describes.
+-	const double start_time = (retarget ? it->GetLastUpdateTime() : now + (double)transition.delay);
++	const double start_time = (retarget ? it->GetLastUpdateTime() : now + (double)transition.delay + (double)GetStaggerDelay());
+ 
+ 	ElementAnimation next{transition.id, ElementAnimationOrigin::Transition, start_value, *this, start_time, 0.0f, 1, false};
+ 	const bool moving = next.IsInitalized() &&
+@@ -2730,6 +2730,63 @@
+ 	transition.id = id;
+ 	const Property start = *current;
+ 	return StartTransition(transition, start, target, true);
++}
++
++static PropertyId StaggerPropertyId()
++{
++	static const PropertyId id = StyleSheetSpecification::GetPropertyId("animation-stagger");
++	return id;
++}
++
++// The step and cap of an element's animation-stagger, or a zero step without one.
++static Vector2f GetStagger(ElementStyle& style)
++{
++	const Property* property = style.GetLocalProperty(StaggerPropertyId());
++	if (!property || property->value.GetType() != Variant::VECTOR2)
++		return Vector2f(0.f, -1.f);
++	return property->value.Get<Vector2f>();
++}
++
++static float StaggerOffset(Vector2f stagger, int index)
++{
++	const float offset = stagger.x * (float)index;
++	return (stagger.y >= 0.f ? Math::Min(offset, stagger.y) : offset);
++}
++
++float Element::GetStaggerDelay()
++{
++	const Vector2f stagger = GetStagger(meta->style);
++	if (stagger.x <= 0.f)
++		return 0.f;
++
++	// Siblings starting in the same update count as one sequence. Elapsed time is not one value per update in every host, so close is
++	// close enough: one update starts every element it touches within a millisecond or two, and the next update is further away.
++	auto same_batch = [](double a, double b) { return std::abs(a - b) < 0.002; };
++	const double now = Clock::GetElapsedTime();
++	ElementMotion& motion = meta->motion;
++
++	if (!same_batch(motion.stagger_time, now))
++	{
++		motion.stagger_time = now;
++		motion.stagger_index = 0;
++
++		if (parent)
++		{
++			auto it = std::find_if(parent->children.begin(), parent->children.end(), [this](const ElementPtr& child) { return child.get() == this; });
++			while (it != parent->children.begin())
++			{
++				--it;
++				Element* sibling = it->get();
++				if (GetStagger(sibling->meta->style).x <= 0.f || sibling->GetComputedValues().display() == Style::Display::None)
++					continue;
++				if (same_batch(sibling->meta->motion.stagger_time, now))
++					motion.stagger_index = sibling->meta->motion.stagger_index + 1;
++				break;
++			}
++		}
++	}
++
++	return StaggerOffset(stagger, motion.stagger_index);
+ }
+ 
+ void Element::HandleTransitionProperty()
+@@ -2829,9 +2886,15 @@
+ 
+ 						// If the first key defines initial conditions for a given property, use those values, else, use this element's current
+ 						// values.
++						// A staggered element waits in its first frame, so the ones still to go do not sit finished in the meantime.
++						const float stagger = GetStaggerDelay();
+ 						for (PropertyId id : property_ids)
+-							StartAnimation(id, (has_from_key ? blocks[0].properties.GetProperty(id) : nullptr), animation.num_iterations,
+-								animation.alternate, animation.delay, true);
++						{
++							auto it = StartAnimation(id, (has_from_key ? blocks[0].properties.GetProperty(id) : nullptr), animation.num_iterations,
++								animation.alternate, animation.delay + stagger, true);
++							if (stagger > 0.f && it != animations.end())
++								it->SetHoldFirstKey(true);
++						}
+ 
+ 						// Add middle keys: Need to skip the first and last keys if they set the initial and end conditions, respectively.
+ 						for (int i = (has_from_key ? 1 : 0); i < (int)blocks.size() + (has_to_key ? -1 : 0); i++)
+diff --git a/Source/Core/ElementAnimation.cpp b/Source/Core/ElementAnimation.cpp
+--- a/Source/Core/ElementAnimation.cpp
++++ b/Source/Core/ElementAnimation.cpp
+@@ -869,6 +869,11 @@
+ Property ElementAnimation::UpdateAndGetProperty(double world_time, Element& element)
+ {
+ 	float dt = float(world_time - last_update_world_time);
++	if (dt <= 0.0f && hold_first_key && keys.size() >= 2 && !animation_complete)
++	{
++		hold_first_key = false;
++		return keys[0].property;
++	}
+ 	if (keys.size() < 2 || animation_complete || dt <= 0.0f)
+ 		return Property{};
+ 
+diff --git a/Source/Core/ElementAnimation.h b/Source/Core/ElementAnimation.h
+--- a/Source/Core/ElementAnimation.h
++++ b/Source/Core/ElementAnimation.h
+@@ -44,6 +44,8 @@
+ 	float spring_tau = 0.f;
+ 	// Set when the target came from an inline value, which has to outlive the transition.
+ 	bool keep_target = false;
++	// Shows the first key while waiting out a delay, rather than whatever the element looked like before.
++	bool hold_first_key = false;
+ 
+ 	Property SpringValue(float t, Element& element) const;
+ 
+@@ -66,6 +68,7 @@
+ 	bool IsSpring() const { return spring; }
+ 	bool KeepsTarget() const { return keep_target; }
+ 	void SetKeepTarget(bool keep) { keep_target = keep; }
++	void SetHoldFirstKey(bool hold) { hold_first_key = hold; }
+ 	const Property* GetTarget() const { return keys.size() >= 2 ? &keys[1].property : nullptr; }
+ 	double GetLastUpdateTime() const { return last_update_world_time; }
+ 
+diff --git a/Source/Core/ElementMeta.h b/Source/Core/ElementMeta.h
+--- a/Source/Core/ElementMeta.h
++++ b/Source/Core/ElementMeta.h
+@@ -14,6 +14,12 @@
+ 
+ namespace Rml {
+ 
++// Where an element sits in a staggered start, and its way out when it has an exit-animation.
++struct ElementMotion {
++	double stagger_time = -1.0;
++	int stagger_index = 0;
++};
++
+ // Meta objects for element collected in a single struct to reduce memory allocations
+ struct ElementMeta {
+ 	explicit ElementMeta(Element* el) : event_dispatcher(el), style(el), background_border(), effects(el), scroll(el), computed_values(el) {}
+@@ -24,6 +30,7 @@
+ 	ElementEffects effects;
+ 	ElementScroll scroll;
+ 	Style::ComputedValues computed_values;
++	ElementMotion motion;
+ };
+ 
+ struct ElementMetaPool {
+diff --git a/Source/Core/PropertyParserAnimation.cpp b/Source/Core/PropertyParserAnimation.cpp
+--- a/Source/Core/PropertyParserAnimation.cpp
++++ b/Source/Core/PropertyParserAnimation.cpp
+@@ -138,6 +138,9 @@
+ {
+ 	StringList list_of_values;
+ 	StringUtilities::ExpandString(list_of_values, JoinSpringArguments(value), ',');
++
++	if (type == STAGGER_PARSER)
++		return ParseStagger(property, value);
+ 
+ 	bool result = false;
+ 	if (type == ANIMATION_PARSER)
+@@ -268,6 +271,32 @@
+ 	return true;
+ }
+ 
++// <step> [<cap>]: each element waits step times its index among the siblings starting with it, and never longer than cap.
++bool PropertyParserAnimation::ParseStagger(Property& property, const String& value)
++{
++	StringList arguments;
++	StringUtilities::ExpandString(arguments, value, ' ');
++
++	float times[2] = {0.f, -1.f};
++	int num_times = 0;
++	for (const String& argument : arguments)
++	{
++		if (argument.empty())
++			continue;
++		float number = 0.f;
++		int count = 0;
++		if (num_times == 2 || sscanf(argument.c_str(), "%fs%n", &number, &count) != 1 || count != (int)argument.size() || number < 0.f)
++			return false;
++		times[num_times++] = number;
++	}
++	if (num_times == 0)
++		return false;
++
++	property.value = Vector2f(times[0], times[1]);
++	property.unit = Unit::UNKNOWN;
++	return true;
++}
++
+ bool PropertyParserAnimation::ParseTransition(Property& property, const StringList& transition_values)
+ {
+ 	TransitionList transition_list{false, false, {}};
+diff --git a/Source/Core/PropertyParserAnimation.h b/Source/Core/PropertyParserAnimation.h
+--- a/Source/Core/PropertyParserAnimation.h
++++ b/Source/Core/PropertyParserAnimation.h
+@@ -11,7 +11,7 @@
+ 
+ class PropertyParserAnimation : public PropertyParser {
+ public:
+-	enum Type { ANIMATION_PARSER, TRANSITION_PARSER } type;
++	enum Type { ANIMATION_PARSER, TRANSITION_PARSER, STAGGER_PARSER } type;
+ 
+ 	/// Constructs the parser for either the animation or the transition type.
+ 	PropertyParserAnimation(Type type);
+@@ -29,6 +29,7 @@
+ private:
+ 	static bool ParseAnimation(Property& property, const StringList& animation_values);
+ 	static bool ParseTransition(Property& property, const StringList& transition_values);
++	static bool ParseStagger(Property& property, const String& value);
+ 
+ 	static ControlledLifetimeResource<struct PropertyParserAnimationData> parser_data;
+ };
+diff --git a/Source/Core/StyleSheetSpecification.cpp b/Source/Core/StyleSheetSpecification.cpp
+--- a/Source/Core/StyleSheetSpecification.cpp
++++ b/Source/Core/StyleSheetSpecification.cpp
+@@ -31,6 +31,7 @@
+ 	PropertyParserString string = PropertyParserString();
+ 	PropertyParserAnimation animation = PropertyParserAnimation(PropertyParserAnimation::ANIMATION_PARSER);
+ 	PropertyParserAnimation transition = PropertyParserAnimation(PropertyParserAnimation::TRANSITION_PARSER);
++	PropertyParserAnimation stagger = PropertyParserAnimation(PropertyParserAnimation::STAGGER_PARSER);
+ 	PropertyParserColour color = PropertyParserColour();
+ 	PropertyParserColorStopList color_stop_list = PropertyParserColorStopList(&color);
+ 	PropertyParserDecorator decorator = PropertyParserDecorator();
+@@ -234,6 +235,7 @@
+ 	RegisterParser("string", &default_parsers->string);
+ 	RegisterParser("animation", &default_parsers->animation);
+ 	RegisterParser("transition", &default_parsers->transition);
++	RegisterParser("stagger", &default_parsers->stagger);
+ 	RegisterParser("color", &default_parsers->color);
+ 	RegisterParser("color_stop_list", &default_parsers->color_stop_list);
+ 	RegisterParser("decorator", &default_parsers->decorator);
+@@ -457,6 +459,9 @@
+ 
+ 	RMLUI_ASSERTMSG(instance->properties.shorthand_map->AssertAllInserted(ShorthandId::NumDefinedIds), "Missing specification for one or more Shorthand IDs.");
+ 	RMLUI_ASSERTMSG(instance->properties.property_map->AssertAllInserted(PropertyId::NumDefinedIds), "Missing specification for one or more Property IDs.");
++
++	// Registered without an id of their own, so they have to follow every property that has one.
++	RegisterProperty(PropertyId::Invalid, "animation-stagger", "0s", false, false).AddParser("stagger");
+ 	// clang-format on
+ }
+ 

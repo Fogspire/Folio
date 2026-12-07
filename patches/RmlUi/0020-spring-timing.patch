@@ -1,0 +1,713 @@
+From: Folio
+Subject: [PATCH] spring() timing for transition and animation
+
+    A transition runs a fixed curve from rest, so a value retargeted before it settles restarts and a value
+    that keeps changing (a bar following health, a HUD trailing a camera) moves in jerks. spring(stiffness,
+    damping[, mass]) is a timing function whose duration is how long the spring takes to settle; a written
+    duration rescales it instead. A spring retargeted mid-flight keeps its velocity, and a spring transition
+    also follows inline values (data-style-*, SetProperty from code), which a curve transition ignores.
+
+    The motion is closed form, so a sample depends only on the time since it started and fixed-step capture
+    lands on the same frames as a live run. Velocity is carried as a third key, the point one time constant
+    ahead along the current velocity, and values are combined with the existing interpolation, so every
+    animatable type works without a per-type spring.
+
+    Not upstream. Removable if RmlUi gains spring or physics-based transitions with velocity on retarget.
+
+diff --git a/Include/RmlUi/Core/Tween.h b/Include/RmlUi/Core/Tween.h
+--- a/Include/RmlUi/Core/Tween.h
++++ b/Include/RmlUi/Core/Tween.h
+@@ -7,13 +7,22 @@
+ 
+ class RMLUICORE_API Tween {
+ public:
+-	enum Type { None, Back, Bounce, Circular, Cubic, Elastic, Exponential, Linear, Quadratic, Quartic, Quintic, Sine, Callback, Count };
++	enum Type { None, Back, Bounce, Circular, Cubic, Elastic, Exponential, Linear, Quadratic, Quartic, Quintic, Sine, Callback, Spring, Count };
+ 	enum Direction { In = 1, Out = 2, InOut = 3 };
+ 	using CallbackFnc = float (*)(float);
+ 
+ 	Tween(Type type = Linear, Direction direction = Out);
+ 	Tween(Type type_in, Type type_out);
+ 	Tween(CallbackFnc callback, Direction direction = In);
++
++	/// A damped spring. As an easing it plays the spring's motion from rest stretched over the duration it is given.
++	static Tween MakeSpring(float stiffness, float damping, float mass = 1.f);
++	bool IsSpring() const { return type_in == Spring; }
++	/// Natural frequency and damping ratio of a spring tween.
++	float GetSpringOmega() const;
++	float GetSpringZeta() const;
++	/// How long the spring takes to settle from rest, in seconds.
++	float GetSpringDuration() const { return spring_duration; }
+ 
+ 	// Evaluate the Tweening function at point t in [0, 1].
+ 	float operator()(float t) const;
+@@ -35,6 +44,11 @@
+ 	Type type_in = None;
+ 	Type type_out = None;
+ 	CallbackFnc callback = nullptr;
++
++	float spring_stiffness = 0.f;
++	float spring_damping = 0.f;
++	float spring_mass = 0.f;
++	float spring_duration = 0.f;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/Tween.cpp b/Source/Core/Tween.cpp
+--- a/Source/Core/Tween.cpp
++++ b/Source/Core/Tween.cpp
+@@ -1,5 +1,7 @@
+ #include "../../Include/RmlUi/Core/Tween.h"
+ #include "../../Include/RmlUi/Core/Math.h"
++#include "../../Include/RmlUi/Core/StringUtilities.h"
++#include "SpringMotion.h"
+ #include <utility>
+ 
+ namespace Rml {
+@@ -102,8 +104,34 @@
+ 	if (direction & Out)
+ 		type_out = Callback;
+ }
++Tween Tween::MakeSpring(float stiffness, float damping, float mass)
++{
++	Tween result(Spring, In);
++	result.spring_stiffness = stiffness;
++	result.spring_damping = damping;
++	result.spring_mass = mass;
++	result.spring_duration = SpringMotion::SettleTime(result.GetSpringOmega(), result.GetSpringZeta(), 1.f, 0.f);
++	return result;
++}
++
++float Tween::GetSpringOmega() const
++{
++	return Math::SquareRoot(spring_stiffness / spring_mass);
++}
++
++float Tween::GetSpringZeta() const
++{
++	return spring_damping / (2.f * Math::SquareRoot(spring_stiffness * spring_mass));
++}
++
+ float Tween::operator()(float t) const
+ {
++	if (type_in == Spring)
++	{
++		if (t >= 1.f)
++			return 1.f;
++		return 1.f - SpringMotion::Evaluate(GetSpringOmega(), GetSpringZeta(), 1.f, 0.f, t * spring_duration).x;
++	}
+ 	if (type_in != None && type_out == None)
+ 	{
+ 		return in(t);
+@@ -121,12 +149,15 @@
+ 
+ void Tween::reverse()
+ {
++	if (type_in == Spring)
++		return;
+ 	std::swap(type_in, type_out);
+ }
+ 
+ bool Tween::operator==(const Tween& other) const
+ {
+-	return type_in == other.type_in && type_out == other.type_out && callback == other.callback;
++	return type_in == other.type_in && type_out == other.type_out && callback == other.callback && spring_stiffness == other.spring_stiffness &&
++		spring_damping == other.spring_damping && spring_mass == other.spring_mass;
+ }
+ 
+ bool Tween::operator!=(const Tween& other) const
+@@ -137,7 +168,10 @@
+ String Tween::to_string() const
+ {
+ 	static const Array<String, size_t(Count)> type_str = {
+-		{"none", "back", "bounce", "circular", "cubic", "elastic", "exponential", "linear", "quadratic", "quartic", "quintic", "sine", "callback"}};
++		{"none", "back", "bounce", "circular", "cubic", "elastic", "exponential", "linear", "quadratic", "quartic", "quintic", "sine", "callback", "spring"}};
++
++	if (type_in == Spring)
++		return CreateString("spring(%g, %g, %g)", spring_stiffness, spring_damping, spring_mass);
+ 
+ 	if (size_t(type_in) < type_str.size() && size_t(type_out) < type_str.size())
+ 	{
+diff --git a/Source/Core/SpringMotion.h b/Source/Core/SpringMotion.h
+new file mode 100644
+--- /dev/null
++++ b/Source/Core/SpringMotion.h
+@@ -0,0 +1,69 @@
++#pragma once
++
++#include "../../Include/RmlUi/Core/Math.h"
++#include <cmath>
++
++namespace Rml {
++namespace SpringMotion {
++
++	struct State {
++		float x; // Displacement from the rest position.
++		float v; // Velocity.
++	};
++
++	/// The closed-form state of a damped spring at time t, released at displacement x0 with velocity v0.
++	/// Closed form rather than integrated, so a sample depends only on t and any frame rate lands on the same curve.
++	inline State Evaluate(float omega, float zeta, float x0, float v0, float t)
++	{
++		if (zeta < 0.9999f)
++		{
++			const float omega_d = omega * std::sqrt(1.f - zeta * zeta);
++			const float decay = std::exp(-zeta * omega * t);
++			const float a = x0;
++			const float b = (v0 + zeta * omega * x0) / omega_d;
++			const float c = std::cos(omega_d * t);
++			const float s = std::sin(omega_d * t);
++			return {decay * (a * c + b * s), decay * ((b * omega_d - zeta * omega * a) * c - (a * omega_d + zeta * omega * b) * s)};
++		}
++		if (zeta <= 1.0001f)
++		{
++			const float decay = std::exp(-omega * t);
++			const float b = v0 + omega * x0;
++			return {(x0 + b * t) * decay, (v0 - omega * b * t) * decay};
++		}
++		const float root = omega * std::sqrt(zeta * zeta - 1.f);
++		const float r1 = -zeta * omega + root;
++		const float r2 = -zeta * omega - root;
++		const float c2 = (v0 - r1 * x0) / (r2 - r1);
++		const float c1 = x0 - c2;
++		const float e1 = std::exp(r1 * t);
++		const float e2 = std::exp(r2 * t);
++		return {c1 * e1 + c2 * e2, c1 * r1 * e1 + c2 * r2 * e2};
++	}
++
++	/// How long until a spring released with displacement magnitude a and speed b stays within a thousandth of its travel.
++	/// Energy only falls in a damped spring, so the first sample where both position and velocity are that small is final.
++	inline float SettleTime(float omega, float zeta, float a, float b)
++	{
++		const float scale = Math::Max(a, b / omega);
++		if (scale <= 0.f)
++			return 0.f;
++
++		const float tolerance = 1e-3f * scale;
++		const float step = 1.f / 120.f;
++		const float limit = 10.f;
++
++		for (float t = step; t < limit; t += step)
++		{
++			const State f = Evaluate(omega, zeta, 1.f, 0.f, t);
++			const State g = Evaluate(omega, zeta, 0.f, 1.f, t);
++			const float x = a * std::fabs(f.x) + b * std::fabs(g.x);
++			const float v = a * std::fabs(f.v) + b * std::fabs(g.v);
++			if (x <= tolerance && v <= tolerance * omega)
++				return t;
++		}
++		return limit;
++	}
++
++} // namespace SpringMotion
++} // namespace Rml
+diff --git a/Source/Core/PropertyParserAnimation.cpp b/Source/Core/PropertyParserAnimation.cpp
+--- a/Source/Core/PropertyParserAnimation.cpp
++++ b/Source/Core/PropertyParserAnimation.cpp
+@@ -79,6 +79,49 @@
+ 
+ ControlledLifetimeResource<PropertyParserAnimationData> PropertyParserAnimation::parser_data;
+ 
++// Rewrites spring(a, b, c) as spring(a/b/c), so the list and argument splitting below leave it whole.
++static String JoinSpringArguments(const String& value)
++{
++	String result;
++	result.reserve(value.size());
++	bool inside = false;
++	for (size_t i = 0; i < value.size(); i++)
++	{
++		const char c = value[i];
++		if (!inside && value.compare(i, 7, "spring(") == 0)
++		{
++			result += "spring(";
++			i += 6;
++			inside = true;
++		}
++		else if (inside && c == ')')
++		{
++			result += c;
++			inside = false;
++		}
++		else if (inside && c == ',')
++			result += '/';
++		else if (!inside || (c != ' ' && c != '	'))
++			result += c;
++	}
++	return result;
++}
++
++// spring(stiffness/damping[/mass]), as rewritten above.
++static bool ParseSpring(const String& argument, Tween& tween)
++{
++	if (argument.compare(0, 7, "spring(") != 0 || argument.back() != ')')
++		return false;
++
++	float stiffness = 0.f, damping = 0.f, mass = 1.f;
++	const int count = sscanf(argument.c_str() + 7, "%f/%f/%f", &stiffness, &damping, &mass);
++	if (count < 2 || stiffness <= 0.f || damping <= 0.f || mass <= 0.f)
++		return false;
++
++	tween = Tween::MakeSpring(stiffness, damping, mass);
++	return true;
++}
++
+ void PropertyParserAnimation::Initialize()
+ {
+ 	parser_data.Initialize();
+@@ -94,7 +137,7 @@
+ bool PropertyParserAnimation::ParseValue(Property& property, const String& value, const ParameterMap& /*parameters*/) const
+ {
+ 	StringList list_of_values;
+-	StringUtilities::ExpandString(list_of_values, value, ',');
++	StringUtilities::ExpandString(list_of_values, JoinSpringArguments(value), ',');
+ 
+ 	bool result = false;
+ 	if (type == ANIMATION_PARSER)
+@@ -128,6 +171,13 @@
+ 		{
+ 			if (argument.empty())
+ 				continue;
++
++			if (argument.compare(0, 7, "spring(") == 0)
++			{
++				if (!ParseSpring(argument, animation.tween))
++					return false;
++				continue;
++			}
+ 
+ 			// See if we have a <keyword> or <tween> specifier as defined in keywords
+ 			auto it = parser_data->keywords.find(StringUtilities::ToLower(argument));
+@@ -200,6 +250,9 @@
+ 			}
+ 		}
+ 
++		if (animation.duration <= 0.0f && animation.tween.IsSpring())
++			animation.duration = animation.tween.GetSpringDuration();
++
+ 		// Validate the parsed transition
+ 		if (animation.name.empty() || animation.duration <= 0.0f || (animation.num_iterations < -1 || animation.num_iterations == 0))
+ 		{
+@@ -235,6 +288,13 @@
+ 		{
+ 			if (argument.empty())
+ 				continue;
++
++			if (argument.compare(0, 7, "spring(") == 0)
++			{
++				if (!ParseSpring(argument, transition.tween))
++					return false;
++				continue;
++			}
+ 
+ 			// See if we have a <keyword> or <tween> specifier as defined in keywords
+ 			auto it = parser_data->keywords.find(argument);
+@@ -320,7 +380,7 @@
+ 		// Validate the parsed transition
+ 		if ((transition_list.all && !target_property_ids.Empty())    //
+ 			|| (!transition_list.all && target_property_ids.Empty()) //
+-			|| transition.duration <= 0.0f                           //
++			|| (transition.duration <= 0.0f && !transition.tween.IsSpring()) //
+ 			|| transition.reverse_adjustment_factor < 0.0f           //
+ 			|| transition.reverse_adjustment_factor > 1.0f           //
+ 		)
+diff --git a/Source/Core/ElementAnimation.h b/Source/Core/ElementAnimation.h
+--- a/Source/Core/ElementAnimation.h
++++ b/Source/Core/ElementAnimation.h
+@@ -37,6 +37,16 @@
+ 	bool animation_complete = false;
+ 	ElementAnimationOrigin origin = ElementAnimationOrigin::User;
+ 
++	// A spring runs keys[0] (start) to keys[1] (target), carrying velocity in keys[2] when it has any.
++	bool spring = false;
++	float spring_omega = 0.f;
++	float spring_zeta = 0.f;
++	float spring_tau = 0.f;
++	// Set when the target came from an inline value, which has to outlive the transition.
++	bool keep_target = false;
++
++	Property SpringValue(float t, Element& element) const;
++
+ 	bool InternalAddKey(float time, const Property& property, Element& element, Tween tween);
+ 
+ 	float GetInterpolationFactorAndKeys(int* out_key0, int* out_key1) const;
+@@ -50,6 +60,15 @@
+ 
+ 	Property UpdateAndGetProperty(double time, Element& element);
+ 
++	/// Turns this freshly started transition into a spring towards target. Continues the motion of previous if it is a running spring.
++	/// @return False if there is nothing to move.
++	bool InitializeSpring(const Property& target, const Tween& tween, float duration, const ElementAnimation* previous, Element& element);
++	bool IsSpring() const { return spring; }
++	bool KeepsTarget() const { return keep_target; }
++	void SetKeepTarget(bool keep) { keep_target = keep; }
++	const Property* GetTarget() const { return keys.size() >= 2 ? &keys[1].property : nullptr; }
++	double GetLastUpdateTime() const { return last_update_world_time; }
++
+ 	PropertyId GetPropertyId() const { return property_id; }
+ 	float GetDuration() const { return duration; }
+ 	bool IsComplete() const { return animation_complete; }
+diff --git a/Source/Core/ElementAnimation.cpp b/Source/Core/ElementAnimation.cpp
+--- a/Source/Core/ElementAnimation.cpp
++++ b/Source/Core/ElementAnimation.cpp
+@@ -12,6 +12,7 @@
+ #include "../../Include/RmlUi/Core/TransformPrimitive.h"
+ #include "ComputeProperty.h"
+ #include "ElementStyle.h"
++#include "SpringMotion.h"
+ #include "TransformUtilities.h"
+ 
+ namespace Rml {
+@@ -742,6 +743,129 @@
+ 	return alpha;
+ }
+ 
++// How far apart two values are, for judging when a spring between them has settled. Negative when the type has no measure.
++static float PropertyDistance(const Property& p0, const Property& p1, Element& element)
++{
++	if (Any(p0.unit & Unit::NUMERIC) && Any(p1.unit & Unit::NUMERIC))
++	{
++		const NumericValue v0 = p0.GetNumericValue();
++		const NumericValue v1 = p1.GetNumericValue();
++		if (v0.unit == v1.unit)
++			return Math::Absolute(v1.number - v0.number);
++		if (Any(v0.unit & Unit::LENGTH) && Any(v1.unit & Unit::LENGTH))
++			return Math::Absolute(element.ResolveLength(v1) - element.ResolveLength(v0));
++		return -1.f;
++	}
++
++	if (p0.unit == Unit::COLOUR && p1.unit == Unit::COLOUR)
++	{
++		const Colourb c0 = p0.value.Get<Colourb>();
++		const Colourb c1 = p1.value.Get<Colourb>();
++		const int d = Math::Max(Math::Max(Math::Absolute(c1.red - c0.red), Math::Absolute(c1.green - c0.green)),
++			Math::Max(Math::Absolute(c1.blue - c0.blue), Math::Absolute(c1.alpha - c0.alpha)));
++		return float(d) / 255.f;
++	}
++
++	if (p0.unit == Unit::TRANSFORM && p1.unit == Unit::TRANSFORM)
++	{
++		auto resolve = [&element](const Property& p) {
++			Matrix4f m = Matrix4f::Identity();
++			if (const TransformPtr& t = p.value.GetReference<TransformPtr>())
++				for (const TransformPrimitive& primitive : t->GetPrimitives())
++					m *= TransformUtilities::ResolveTransform(primitive, element);
++			return m;
++		};
++		const Matrix4f m0 = resolve(p0);
++		const Matrix4f m1 = resolve(p1);
++		float d = 0.f;
++		for (int column = 0; column < 4; column++)
++			for (int row = 0; row < 4; row++)
++				d = Math::Max(d, Math::Absolute(m1[column][row] - m0[column][row]));
++		return d;
++	}
++
++	return -1.f;
++}
++
++// The weighted sum of three values whose weights add up to one, built from two interpolations.
++static Property AffineCombination(const Property* p[3], const float w[3], Element& element, const PropertyDefinition* definition)
++{
++	// The value applied last needs the weight furthest from one, so the first interpolation never divides by nearly nothing.
++	int last = 0;
++	for (int i = 1; i < 3; i++)
++		if (Math::Absolute(1.f - w[i]) > Math::Absolute(1.f - w[last]))
++			last = i;
++	const int first = (last + 1) % 3;
++	const int second = (last + 2) % 3;
++
++	const Property inner = InterpolateProperties(*p[first], *p[second], w[second] / (1.f - w[last]), element, definition);
++	return InterpolateProperties(inner, *p[last], w[last], element, definition);
++}
++
++bool ElementAnimation::InitializeSpring(const Property& target, const Tween& tween, float in_duration, const ElementAnimation* previous,
++	Element& element)
++{
++	spring_omega = tween.GetSpringOmega();
++	spring_zeta = tween.GetSpringZeta();
++	if (in_duration > 0.f && tween.GetSpringDuration() > 0.f)
++		spring_omega *= tween.GetSpringDuration() / in_duration;
++	// Scales the velocity point to the size of the motion, so the interpolations in SpringValue stay near the range [0, 1].
++	spring_tau = 2.f / spring_omega;
++
++	if (!InternalAddKey(0.f, target, element, Tween{}))
++		return false;
++
++	const Property& start = keys[0].property;
++	const PropertyDefinition* definition = start.definition;
++
++	bool moving = false;
++	if (previous && previous->spring && !previous->animation_complete && previous->keys.size() >= 2)
++	{
++		// Where the previous spring was heading, as a point one tau ahead of it along its current velocity.
++		const float t = previous->time_since_iteration_start;
++		const SpringMotion::State f = SpringMotion::Evaluate(previous->spring_omega, previous->spring_zeta, 1.f, 0.f, t);
++		const SpringMotion::State g = SpringMotion::Evaluate(previous->spring_omega, previous->spring_zeta, 0.f, 1.f, t);
++		const float position = f.x + spring_tau * f.v;
++		const float velocity = (g.x + spring_tau * g.v) / previous->spring_tau;
++
++		const Property* points[3] = {&previous->keys[1].property, &previous->keys[0].property,
++			previous->keys.size() >= 3 ? &previous->keys[2].property : &previous->keys[0].property};
++		const float weights[3] = {1.f - position, position - velocity, velocity};
++		const Property ahead = AffineCombination(points, weights, element, definition);
++
++		if (!(ahead == start))
++			moving = InternalAddKey(0.f, ahead, element, Tween{});
++	}
++
++	float a = PropertyDistance(start, keys[1].property, element);
++	float b = (moving ? PropertyDistance(keys[2].property, start, element) : 0.f);
++	if (a < 0.f || b < 0.f)
++	{
++		a = 1.f;
++		b = (moving ? 1.f : 0.f);
++	}
++	if (a <= 0.f && b <= 0.f)
++		return false;
++
++	spring = true;
++	duration = SpringMotion::SettleTime(spring_omega, spring_zeta, a, b / spring_tau);
++	return duration > 0.f;
++}
++
++Property ElementAnimation::SpringValue(float t, Element& element) const
++{
++	const SpringMotion::State f = SpringMotion::Evaluate(spring_omega, spring_zeta, 1.f, 0.f, t);
++	const PropertyDefinition* definition = keys[0].property.definition;
++
++	if (keys.size() < 3)
++		return InterpolateProperties(keys[1].property, keys[0].property, f.x, element, definition);
++
++	const float g = SpringMotion::Evaluate(spring_omega, spring_zeta, 0.f, 1.f, t).x / spring_tau;
++	const Property* points[3] = {&keys[1].property, &keys[0].property, &keys[2].property};
++	const float weights[3] = {1.f - f.x, f.x - g, g};
++	return AffineCombination(points, weights, element, definition);
++}
++
+ Property ElementAnimation::UpdateAndGetProperty(double world_time, Element& element)
+ {
+ 	float dt = float(world_time - last_update_world_time);
+@@ -753,6 +877,15 @@
+ 	last_update_world_time = world_time;
+ 	time_since_iteration_start += dt;
+ 
++	if (spring)
++	{
++		if (time_since_iteration_start < duration)
++			return SpringValue(time_since_iteration_start, element);
++		animation_complete = true;
++		time_since_iteration_start = duration;
++		return keys[1].property;
++	}
++
+ 	if (time_since_iteration_start >= duration)
+ 	{
+ 		// Next iteration
+diff --git a/Include/RmlUi/Core/Element.h b/Include/RmlUi/Core/Element.h
+--- a/Include/RmlUi/Core/Element.h
++++ b/Include/RmlUi/Core/Element.h
+@@ -690,7 +690,13 @@
+ 	/// Start a transition of the given property on this element.
+ 	/// If an animation exists for the property, the call will be ignored. If a transition exists for this property, it will be replaced.
+ 	/// @return True if the transition was added or replaced.
+-	bool StartTransition(const Transition& transition, const Property& start_value, const Property& target_value);
++	bool StartTransition(const Transition& transition, const Property& start_value, const Property& target_value, bool keep_target = false);
++	bool StartSpringTransition(const Transition& transition, const Property& start_value, const Property& target_value, bool keep_target,
++		ElementAnimationList::iterator it);
++	/// Hands an inline value to a spring transition on its property, if the element has one. A spring follows a value set from code or a data
++	/// binding, which a curve transition does not.
++	/// @return True if the spring took it, so it must not be set directly.
++	bool SpringToInlineValue(PropertyId id, const Property& value);
+ 
+ 	/// Removes all transitions that are no longer part of the element's 'transition' property.
+ 	void HandleTransitionProperty();
+diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
+--- a/Source/Core/Element.cpp
++++ b/Source/Core/Element.cpp
+@@ -591,6 +591,8 @@
+ 	}
+ 	for (auto& property : properties.GetProperties())
+ 	{
++		if (SpringToInlineValue(property.first, property.second))
++			continue;
+ 		if (!meta->style.SetProperty(property.first, property.second))
+ 			return false;
+ 	}
+@@ -599,6 +601,8 @@
+ 
+ bool Element::SetProperty(PropertyId id, const Property& property)
+ {
++	if (SpringToInlineValue(id, property))
++		return true;
+ 	return meta->style.SetProperty(id, property);
+ }
+ 
+@@ -606,7 +610,7 @@
+ {
+ 	auto property_id = StyleSheetSpecification::GetPropertyId(name);
+ 	if (property_id != PropertyId::Invalid)
+-		meta->style.RemoveProperty(property_id);
++		RemoveProperty(property_id);
+ 	else
+ 	{
+ 		auto shorthand_id = StyleSheetSpecification::GetShorthandId(name);
+@@ -614,13 +618,18 @@
+ 		{
+ 			auto property_id_set = StyleSheetSpecification::GetShorthandUnderlyingProperties(shorthand_id);
+ 			for (auto it = property_id_set.begin(); it != property_id_set.end(); ++it)
+-				meta->style.RemoveProperty(*it);
++				RemoveProperty(*it);
+ 		}
+ 	}
+ }
+ 
+ void Element::RemoveProperty(PropertyId id)
+ {
++	// A spring heading for an inline value would otherwise put it back when it settles.
++	auto it = std::find_if(animations.begin(), animations.end(), [id](const ElementAnimation& el) { return el.GetPropertyId() == id; });
++	if (it != animations.end() && it->KeepsTarget())
++		animations.erase(it);
++
+ 	meta->style.RemoveProperty(id);
+ }
+ 
+@@ -2618,12 +2627,15 @@
+ 	return result;
+ }
+ 
+-bool Element::StartTransition(const Transition& transition, const Property& start_value, const Property& target_value)
++bool Element::StartTransition(const Transition& transition, const Property& start_value, const Property& target_value, bool keep_target)
+ {
+ 	auto it = std::find_if(animations.begin(), animations.end(), [&](const ElementAnimation& el) { return el.GetPropertyId() == transition.id; });
+ 
+ 	if (it != animations.end() && !it->IsTransition())
+ 		return false;
++
++	if (transition.tween.IsSpring())
++		return StartSpringTransition(transition, start_value, target_value, keep_target, it);
+ 
+ 	float duration = transition.duration;
+ 	double start_time = Clock::GetElapsedTime() + (double)transition.delay;
+@@ -2647,11 +2659,77 @@
+ 	bool result = it->AddKey(duration, target_value, *this, transition.tween, true);
+ 
+ 	if (result)
+-		SetProperty(transition.id, start_value);
++		meta->style.SetProperty(transition.id, start_value);
+ 	else
+ 		animations.erase(it);
+ 
+ 	return result;
++}
++
++bool Element::StartSpringTransition(const Transition& transition, const Property& start_value, const Property& target_value, bool keep_target,
++	ElementAnimationList::iterator it)
++{
++	const double now = Clock::GetElapsedTime();
++	const bool retarget = (it != animations.end() && it->IsSpring() && it->GetLastUpdateTime() <= now);
++
++	// A spring already in motion carries on from the moment it was last sampled, which is the moment start_value describes.
++	const double start_time = (retarget ? it->GetLastUpdateTime() : now + (double)transition.delay);
++
++	ElementAnimation next{transition.id, ElementAnimationOrigin::Transition, start_value, *this, start_time, 0.0f, 1, false};
++	const bool moving = next.IsInitalized() &&
++		next.InitializeSpring(target_value, transition.tween, transition.duration, (retarget ? &*it : nullptr), *this);
++
++	if (!moving)
++	{
++		if (it != animations.end())
++			animations.erase(it);
++		return false;
++	}
++
++	next.SetKeepTarget(keep_target);
++	if (it == animations.end())
++		animations.push_back(std::move(next));
++	else
++		*it = std::move(next);
++
++	meta->style.SetProperty(transition.id, start_value);
++	return true;
++}
++
++bool Element::SpringToInlineValue(PropertyId id, const Property& value)
++{
++	// Before the first update there is no current value to move from.
++	if (computed_values_are_default_initialized)
++		return false;
++
++	const Property* transition_property = meta->style.GetLocalProperty(PropertyId::Transition);
++	if (!transition_property || transition_property->unit != Unit::TRANSITION)
++		return false;
++
++	const TransitionList& transition_list = transition_property->value.GetReference<TransitionList>();
++	if (transition_list.none)
++		return false;
++
++	auto it_transition = std::find_if(transition_list.transitions.begin(), transition_list.transitions.end(),
++		[&](const Transition& transition) { return (transition_list.all || transition.id == id) && transition.tween.IsSpring(); });
++	if (it_transition == transition_list.transitions.end())
++		return false;
++
++	Property target = value;
++	target.definition = StyleSheetSpecification::GetProperty(id);
++
++	auto it = std::find_if(animations.begin(), animations.end(), [id](const ElementAnimation& el) { return el.GetPropertyId() == id; });
++	if (it != animations.end() && it->KeepsTarget() && it->GetTarget() && *it->GetTarget() == target)
++		return true;
++
++	const Property* current = meta->style.GetProperty(id);
++	if (!current || *current == target)
++		return false;
++
++	Transition transition = *it_transition;
++	transition.id = id;
++	const Property start = *current;
++	return StartTransition(transition, start, target, true);
+ }
+ 
+ void Element::HandleTransitionProperty()
+@@ -2694,7 +2772,12 @@
+ 
+ 		// We can decide what to do with cancelled transitions here.
+ 		for (auto it = it_remove; it != animations.end(); ++it)
+-			RemoveProperty(it->GetPropertyId());
++		{
++			if (it->KeepsTarget() && it->GetTarget())
++				meta->style.SetProperty(it->GetPropertyId(), *it->GetTarget());
++			else
++				meta->style.RemoveProperty(it->GetPropertyId());
++		}
+ 
+ 		animations.erase(it_remove, animations.end());
+ 	}
+@@ -2725,7 +2808,7 @@
+ 
+ 				// We can decide what to do with cancelled animations here.
+ 				for (auto it = it_remove; it != animations.end(); ++it)
+-					RemoveProperty(it->GetPropertyId());
++					meta->style.RemoveProperty(it->GetPropertyId());
+ 
+ 				animations.erase(it_remove, animations.end());
+ 			}
+@@ -2780,7 +2863,7 @@
+ 		{
+ 			Property property = animation.UpdateAndGetProperty(time, *this);
+ 			if (property.unit != Unit::UNKNOWN)
+-				SetProperty(animation.GetPropertyId(), property);
++				meta->style.SetProperty(animation.GetPropertyId(), property);
+ 		}
+ 
+ 		// Move all completed animations to the end of the list
+@@ -2802,8 +2885,8 @@
+ 
+ 			// Remove completed transition- and animation-initiated properties.
+ 			// Should behave like in HandleTransitionProperty() and HandleAnimationProperty() respectively.
+-			if (it->GetOrigin() != ElementAnimationOrigin::User)
+-				RemoveProperty(it->GetPropertyId());
++			if (it->GetOrigin() != ElementAnimationOrigin::User && !it->KeepsTarget())
++				meta->style.RemoveProperty(it->GetPropertyId());
+ 		}
+ 
+ 		// Need to erase elements before submitting event, as iterators might be invalidated when calling external code.

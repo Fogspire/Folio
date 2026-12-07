@@ -1533,13 +1533,6 @@ void FFolioRenderInterface::ApplyClipping()
 		return;
 	}
 
-	if (bClipPushed)
-	{
-		ElementList->PopClip();
-		bClipPushed = false;
-		RecordClip(false, FSlateRect());
-	}
-
 	const FSlateRenderTransform& ToWindow = Geometry.GetAccumulatedRenderTransform();
 
 	TOptional<FSlateRect> Clip;
@@ -1567,12 +1560,26 @@ void FFolioRenderInterface::ApplyClipping()
 		Clip = Clip.IsSet() ? Clip.GetValue().IntersectionWith(MaskInWindow) : MaskInWindow;
 	}
 
+	// Called before every draw, and most draws share the clip of the one before: that clip stays on the stack.
+	if (Clip.IsSet() == bClipPushed && (!bClipPushed || Clip.GetValue() == PushedClip))
+	{
+		return;
+	}
+
+	if (bClipPushed)
+	{
+		ElementList->PopClip();
+		bClipPushed = false;
+		RecordClip(false, FSlateRect());
+	}
+
 	if (!Clip.IsSet())
 	{
 		return;
 	}
 
 	ElementList->PushClip(FSlateClippingZone(Clip.GetValue()));
+	PushedClip = Clip.GetValue();
 	bClipPushed = true;
 	RecordClip(true, Clip.GetValue());
 }

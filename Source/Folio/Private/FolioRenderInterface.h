@@ -753,6 +753,8 @@ private:
 
 	bool bScissorEnabled = false;
 	bool bClipPushed = false;
+	/** The clip on Slate's stack while bClipPushed. */
+	FSlateRect PushedClip;
 	Rml::Rectanglei ScissorRegion;
 
 	/** RmlUi's current transform when it is affine, as Slate can express it. */

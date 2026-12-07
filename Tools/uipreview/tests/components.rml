@@ -98,7 +98,6 @@
 				<button class="btn btn-danger focusable">Quit</button>
 			</div>
 		</div>
-		<p class="is-disabled s-pad-s">Disabled text</p>
 	</div>
 </body>
 </rml>

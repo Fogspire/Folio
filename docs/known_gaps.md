@@ -70,6 +70,12 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **Reduced motion cannot reach motion that is drawn.** It stops transitions, animations and smooth scroll, but not a video, a render-target surface or anything a game writes from its own tick. Read `IsReducedMotionOn` in anything you drive per frame (`UFolioHudMotion` already does); a typing `<text>` has its own [text speed](presentation_settings.md#text-speed) setting.
 
+**An exit on a `data-for` row animates the last row.** `data-for` has no keys, so removing an item from the middle shifts the rows below it up at once, and the last row plays the exit. Exits look right on lists that grow and shrink at the end.
+
+**Siblings close up at once after an exit.** An element playing its `exit-animation` keeps its layout box until it has gone, and then the elements around it move into the space in one frame. Animating the gap closed would mean animating `height`, which costs a layout each frame.
+
+**A shown element does not replay its entry.** `animation` restarts only when the property changes, so an element that `data-if` hides and shows again appears in its finished state. Put the entry `animation` on a class that the game sets each time it shows the element.
+
 **Reduced motion stops transition-completed events.** No transition starts, so no `transitionend` arrives. Sequence off a timer, an animation-completed callback or an explicit call instead.
 
 **Announcement pacing is an estimate.** A platform reader never says when it finished a line, so Folio spaces `folio-announce` and `Announce` lines by their length at `folio.Accessibility.AnnounceRate`. A player reading slower than that can still be cut off, and one reading faster waits. Unreal's `MakeAccessibleAnnouncement` reaches readers only on Windows, Mac and iOS, so never use an announcement for something the player cannot get any other way.

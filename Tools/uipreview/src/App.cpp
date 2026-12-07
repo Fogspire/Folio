@@ -41,6 +41,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -1076,6 +1077,12 @@ bool App::CheckFlashing()
 	return true;
 }
 
+bool App::AssignData(const std::string& path)
+{
+	const fs::path document_directory = (fs::path(root) / fs::path(document_path).relative_path()).parent_path();
+	return data_model.AssignFrom((document_directory / path).string());
+}
+
 int App::RunOneShot()
 {
 	if (options.debug && !options.screenshot.empty())
@@ -1136,6 +1143,10 @@ int App::RunOneShot()
 				std::printf(" machines=%s", report.machines.c_str());
 			if (!report.screenshot.empty())
 				std::printf(" shot=%s", report.screenshot.c_str());
+			if (std::isinf(report.next_update))
+				std::printf(" next=never");
+			else
+				std::printf(" next=%.3fs", report.next_update);
 			std::printf("\n");
 
 			if (report.step > 0)
@@ -1273,8 +1284,9 @@ void App::RebuildDocument()
 
 	behaviours.Detach();
 	machines.Detach();
-	document->Close();
-	// Close is deferred: without this the old document is still alive during the reload.
+	// Unloaded rather than closed, which would play the document's exit-animations first.
+	context->UnloadDocument(document);
+	// Unloading is deferred: without this the old document is still alive during the reload.
 	context->Update();
 
 	Rml::Factory::ClearStyleSheetCache();

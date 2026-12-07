@@ -54,12 +54,12 @@ Every shipped recipe is checked at 150% as well as at 100%.
 
 Vestibular disorders make large movement unpleasant, and a menu that slides, scales and parallaxes is the usual trigger.
 
-It is a theme, `reduced-motion`, declared in `rcss/folio.rcss` (the user-agent stylesheet every document links), so it reaches a game's own rules and elements the theme has never heard of:
+It is a theme, `reduced-motion`. While it is on, transitions, animations and `exit-animation` do not start. Values jump to their targets and elements leave at once. Folio's RmlUi checks the theme itself, so it reaches a game's own rules whatever their selectors. `rcss/folio.rcss` also declares it for anything that reads the theme from a stylesheet:
 
 ```css
 @media (theme: reduced-motion)
 {
-    * { transition: none; animation: none; }
+    * { transition: none; animation: none; exit-animation: none; }
 }
 ```
 

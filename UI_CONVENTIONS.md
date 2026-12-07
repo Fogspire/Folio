@@ -26,7 +26,7 @@ This is the complete set. **A property not on this list does not exist.**
 
 **Text & fonts** `font` `font-family` `font-size` `font-style` `font-weight` `font-kerning` · `font-effect` · `text-align` `text-decoration` `text-transform` `text-overflow` · `letter-spacing` `line-height` · `white-space` `word-break`
 
-**Animation** `transition` · `animation` · `transform` `transform-origin` · `perspective` `perspective-origin`
+**Animation** `transition` · `animation` · `animation-stagger` · `exit-animation` · `transform` `transform-origin` · `perspective` `perspective-origin`
 
 **Interaction** `nav` `nav-up` `nav-right` `nav-down` `nav-left` · `tab-index` · `focus` · `pointer-events` · `cursor` · `caret-color` · `drag` · `visibility`
 
@@ -129,7 +129,7 @@ The complete unit set: `px` `dp` `%` `em` `rem` `vw` `vh` `in` `cm` `mm` `pt` `p
 
 To grow or shrink something, animate `transform: scaleX()` on an element with a fixed box. To slide something, animate `transform: translate()`, not `left`.
 
-`transition` fires only when a class or pseudo-class changes. For continuous or self-driving motion, use `@keyframes` with `animation`.
+`transition` fires only when a class or pseudo-class changes, unless its timing is `spring()`. For continuous or self-driving motion, use `@keyframes` with `animation`.
 
 3D transforms work: `perspective` (the property on an ancestor, with `perspective-origin`, or `perspective()` first in a `transform`) with `rotateX`, `rotateY` and `translateZ`, alongside the 2D `translate`, `scale`, `rotate` and `skew`. A tilted element is projected point by point and subdivided where its depth varies, so images, gradients and masks stay straight. Each costs a little CPU per frame, more the larger and steeper it is; keep it well short of edge-on.
 
@@ -144,6 +144,12 @@ To grow or shrink something, animate `transform: scaleX()` on an element with a 
 **A percentage inside an animated `transform` is resolved once, when the animation starts.** On a document's initial style that is before the first layout, so `translateY(100%)` resolves against a zero box, both keys collapse to `translateY(0px)`, and the animation runs forever without moving. Nothing is logged. Write the distance in `dp`. `transition` is unaffected.
 
 `transition: all 0.12s` is legal but transitions every animatable property including layout ones. Name the properties.
+
+**`spring(stiffness, damping[, mass])` is a timing function whose duration is how long the spring takes to settle.** `transition: transform spring(170, 12);` needs no duration, and one written rescales the motion to fit. A spring keeps its speed when its target changes mid-flight, and a spring transition follows values from `data-style-*` and `SetProperty` as well as class changes. In `animation` it is an easing over each keyframe step.
+
+**`animation-stagger: <step> [<cap>]`** delays an element's animation and transitions by `step` times its index among the siblings starting in the same update, never more than `cap`. Siblings without it, or hidden, are skipped. A waiting element shows its first keyframe.
+
+**`exit-animation`** takes the `animation` syntax and plays when the element gets `display: none` (class, `data-if`, code), drops off the end of a `data-for` list, is removed by `Element::RemoveChildAfterExit`, or its document hides or closes. The element keeps its layout box and takes no clicks until the exit ends. Showing it again cancels the exit. Siblings leaving together stagger last to first. See [animation](docs/animation.md#animating-something-out).
 
 ### State machines
 
@@ -699,7 +705,7 @@ Load them in that order. A game's rules land last and win by being later.
 
 `high-contrast` ships in the default theme. It widens the focus ring as well as brightening it, and stops disabled controls relying on opacity alone. A screen that writes its own colours has to restate them under the same query: a theme cannot reach a rule inside a document's `<style>`.
 
-`reduced-motion` ships in `/folio/folio.rcss`, the user-agent stylesheet, so it reaches a game's own rules and elements the theme has never heard of. It is one rule, `* { transition: none; animation: none; }`, and it stops everything a stylesheet moves and nothing that a shader, a video or your own per-frame code moves.
+`reduced-motion` ships in `/folio/folio.rcss`, the user-agent stylesheet, as `* { transition: none; animation: none; exit-animation: none; }`. Folio's RmlUi also checks the theme itself before starting any transition, animation or exit, because that rule loses to any more specific selector. It stops what a stylesheet moves, and not what a shader, a video or your own per-frame code moves.
 
 ---
 

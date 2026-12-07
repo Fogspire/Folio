@@ -1,0 +1,79 @@
+From: Folio
+Subject: [PATCH] reduced-motion theme stops transitions and animations
+
+    Folio's reduced-motion setting activates a theme whose rule, * { transition: none; animation: none; },
+    loses to every more specific selector, so authored animations kept playing. While the context has the
+    reduced-motion theme active, no transition, animation or exit-animation starts, a running transition is
+    dropped when its property changes, and a spring transition sets its value directly.
+
+    Folio-specific: it names Folio's theme.
+
+diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
+--- a/Source/Core/Element.cpp
++++ b/Source/Core/Element.cpp
+@@ -2639,12 +2639,31 @@
+ 	return result;
+ }
+ 
++// Folio's reduced-motion theme. A stylesheet rule cannot be relied on to turn motion off: `* { animation: none; }` loses to any selector
++// more specific than itself, which is every rule an author writes.
++static bool IsReducedMotion(const Element* element)
++{
++	const Context* context = element->GetContext();
++	return context && context->IsThemeActive("reduced-motion");
++}
++
+ bool Element::StartTransition(const Transition& transition, const Property& start_value, const Property& target_value, bool keep_target)
+ {
+ 	auto it = std::find_if(animations.begin(), animations.end(), [&](const ElementAnimation& el) { return el.GetPropertyId() == transition.id; });
+ 
+ 	if (it != animations.end() && !it->IsTransition())
+ 		return false;
++
++	if (IsReducedMotion(this))
++	{
++		// Whatever was already moving stops where it was going.
++		if (it != animations.end())
++		{
++			meta->style.RemoveProperty(transition.id);
++			animations.erase(it);
++		}
++		return false;
++	}
+ 
+ 	if (transition.tween.IsSpring())
+ 		return StartSpringTransition(transition, start_value, target_value, keep_target, it);
+@@ -2713,6 +2732,14 @@
+ 	// Before the first update there is no current value to move from.
+ 	if (computed_values_are_default_initialized)
+ 		return false;
++
++	if (IsReducedMotion(this))
++	{
++		auto it = std::find_if(animations.begin(), animations.end(), [id](const ElementAnimation& el) { return el.GetPropertyId() == id; });
++		if (it != animations.end() && it->IsTransition())
++			animations.erase(it);
++		return false;
++	}
+ 
+ 	const Property* transition_property = meta->style.GetLocalProperty(PropertyId::Transition);
+ 	if (!transition_property || transition_property->unit != Unit::TRANSITION)
+@@ -2883,7 +2910,7 @@
+ 			}
+ 
+ 			// Start animations
+-			if (animation_list)
++			if (animation_list && !IsReducedMotion(this))
+ 			{
+ 				for (const auto& animation : *animation_list)
+ 				{
+@@ -2993,7 +3020,8 @@
+ bool Element::HasExitAnimation()
+ {
+ 	const Property* property = meta->style.GetLocalProperty(ExitAnimationPropertyId());
+-	return owner_document && property && property->unit == Unit::ANIMATION && !property->value.GetReference<AnimationList>().empty();
++	return owner_document && property && property->unit == Unit::ANIMATION && !property->value.GetReference<AnimationList>().empty() &&
++		!IsReducedMotion(this);
+ }
+ 
+ double Element::StartExitAnimations(float delay)

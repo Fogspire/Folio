@@ -132,10 +132,14 @@ def main() -> int:
     # What a document needs beyond the defaults, and what it is supposed to do. missing_assets.rml
     # exists to be caught, so a clean exit from it would mean the sprite checks had stopped working.
     hud_json = str(tests_dir / "hud.json")
+    motion_json = str(tests_dir / "motion.json")
     setup: dict[str, dict] = {
         "data_model": {"args": ["--data", hud_json]},
         "data_alias": {"args": ["--data", hud_json]},
         "hud": {"args": ["--data", hud_json]},
+        "spring": {"args": ["--data", motion_json]},
+        "stagger": {"args": ["--data", motion_json]},
+        "exit": {"args": ["--data", motion_json]},
         "menu": {"args": ["--data", hud_json]},
         "missing_assets": {"expect": 5},
         "effect_edges": {"expect": 5},
@@ -539,6 +543,33 @@ def main() -> int:
             harness.fail("machine mistakes were not reported at their file and line")
         else:
             harness.ok("mistakes are reported at their file and line, inline ones included")
+
+    # Springs, staggers and exits each have to finish and let the document idle, and reduced motion has to
+    # stop all three. next=never on a step means RmlUi asked for no further update.
+    print("Motion")
+    motion_runs = (
+        ("spring settles", "spring.rml", ["--keys", "click:#flip,click:#hurt,click:#far,wait:4,click:#flip,wait:200"]),
+        ("exits finish", "exit.rml", ["--keys", "data:motion_closed.json,wait:3,wait:60"]),
+        ("a document exit finishes", "exit_document.rml", ["--keys", "hide,wait:60"]),
+    )
+    for label, name, flags in motion_runs:
+        document = tests_dir / name
+        result = harness.run([str(document), "--no-assets-wanted", "--size", "420x340", "--dp-ratio", "1", "--frames", "1",
+                              "--data", motion_json, *flags])
+        steps = [line for line in result.stdout.splitlines() if line.startswith("step=")]
+        if not steps or not steps[-1].endswith("next=never"):
+            harness.fail(f"{label}: {name} still asks for updates after its motion should have ended")
+        else:
+            harness.ok(label)
+
+    still = out / "stagger.still"
+    harness.run([str(tests_dir / "stagger.rml"), "--no-assets-wanted", "--size", "400x240", "--dp-ratio", "1",
+                 "--data", motion_json, "--reduced-motion", "--filmstrip", str(still), "--filmstrip-frames", "3", "--dt", "50"])
+    still_frames = {hashlib.sha256(path.read_bytes()).hexdigest() for path in still.glob("frame-*.png")}
+    if len(still_frames) != 1:
+        harness.fail("a staggered entry still moves under reduced motion")
+    else:
+        harness.ok("reduced motion holds a staggered entry still")
 
     # --- Presentation settings --------------------------------------------------------------
 

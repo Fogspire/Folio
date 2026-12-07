@@ -11,13 +11,14 @@ class App;
 class Diagnostics;
 
 struct InputStep {
-	enum class Kind { Key, Wait, Click, Text, Fire, Set };
+	enum class Kind { Key, Wait, Click, Text, Fire, Set, Data, Hide, Show };
 
 	Kind kind = Kind::Key;
 	std::string token;
 	Rml::Input::KeyIdentifier key = Rml::Input::KI_UNKNOWN;
 	int modifiers = 0;
-	/** Selector for Click, literal text for Text, `[#id ]trigger` for Fire, `[#id ]name=value` for Set. */
+	/** Selector for Click, literal text for Text, `[#id ]trigger` for Fire, `[#id ]name=value` for Set, a JSON
+	    file for Data. */
 	std::string argument;
 	int frames = 0;
 };
@@ -34,6 +35,8 @@ struct FocusReport {
 	std::string screenshot;
 	/** Every state machine as `key=state` after the step, or empty when the document has none. */
 	std::string machines;
+	/** Seconds until the context asks to be updated again after this step; infinite once the document is idle. */
+	double next_update = 0.0;
 };
 
 /**

@@ -306,8 +306,9 @@ void FFolioDocumentHost::LoadDocument(const FString& RelativePath)
 
 		Behaviours.Detach();
 		Machines.Detach();
-		Document->Close();
-		// Close is deferred to the next update; without this the old document is still alive when the
+		// Unloaded rather than closed: a replaced document goes at once, without playing its exit-animations.
+		Context->UnloadDocument(Document);
+		// Unloading is deferred to the next update; without this the old document is still alive when the
 		// new one loads and both would render.
 		Context->Update();
 		Document = nullptr;

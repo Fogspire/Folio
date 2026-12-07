@@ -141,6 +141,8 @@ struct Options {
 	bool reload_textures = false;
 	/** Read and write generated fields under <root>/.folio-cache. */
 	bool font_cache = true;
+	bool layout_cache = true;
+	bool layout_cache_check = false;
 	/** Shape with HarfBuzz. Off measures one glyph per codepoint with legacy kerning, which is
 	    what a build without HarfBuzz does and what a metrics diff is taken against. */
 	bool complex_shaping = true;

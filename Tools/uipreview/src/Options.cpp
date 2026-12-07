@@ -58,6 +58,9 @@ void PrintUsage(std::FILE* stream)
 		"                        follows the viewport, as Unreal scales a resized game window\n"
 		"  --dp-reference <N>    Shortest side that means a ratio of 1 (default 1080)\n"
 		"  --root <DIR>          Directory paths resolve against (default: derived)\n"
+		"  --no-layout-cache     Lay out the whole document on every change, as RmlUi does\n"
+		"  --layout-cache-check  Lay out every pass again without the layout cache and report\n"
+		"                        any element that lands differently\n"
 		"  --no-font-cache       Generate every glyph instead of reading the glyph cache. Text\n"
 		"                        pixels can then be compared exactly between runs\n"
 		"  --font <FILE>         Register a font face. Repeatable. No typeface is bundled;\n"
@@ -177,6 +180,10 @@ ParseResult ParseCommandLine(int argc, char** argv, Options& o, std::string& err
 			o.watch = false;
 		else if (arg == "--no-font-cache")
 			o.font_cache = false;
+		else if (arg == "--no-layout-cache")
+			o.layout_cache = false;
+		else if (arg == "--layout-cache-check")
+			o.layout_cache_check = true;
 		else if (arg == "--simple-shaping")
 			o.complex_shaping = false;
 		else if (arg == "--hint-below")

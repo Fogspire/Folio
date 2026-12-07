@@ -43,6 +43,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -223,6 +224,10 @@ bool App::Initialise()
 	font_engine->SetComplexShaping(options.complex_shaping);
 	if (options.hint_below >= 0.0f)
 		font_engine->SetHintingThreshold(options.hint_below);
+
+	Rml::SetLayoutCacheEnabled(options.layout_cache);
+	// The environment variable turns the check on for every run of a harness that cannot pass flags through.
+	Rml::SetLayoutCacheVerify(options.layout_cache_check || std::getenv("UIPREVIEW_LAYOUT_CACHE_CHECK") != nullptr);
 
 	if (options.font_cache)
 	{

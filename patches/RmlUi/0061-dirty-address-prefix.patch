@@ -1,0 +1,95 @@
+From: Folio
+Subject: [PATCH] Dirty addresses matched past the prefix their list guarantees
+
+    A sampling profile of the busy party frames put AddressesOverlap and EntriesMatch near
+    the top of the game thread's own time: every dirty address compared every candidate
+    view's addresses from their first entry, a string compare of the variable name and
+    then the index, which the index lookup had already settled.
+
+    Each list entry now holds the one address that put the view in that list, and the
+    comparison starts after the entries the list guarantees: the variable for the whole
+    list, the variable and the index for an index list. Which views update is unchanged.
+
+    Removable with 0055 and 0058 if upstream indexes views by address.
+
+diff --git a/Source/Core/DataView.cpp b/Source/Core/DataView.cpp
+index f267321d..43d3f5f9 100644
+--- a/Source/Core/DataView.cpp
++++ b/Source/Core/DataView.cpp
+@@ -56,11 +56,12 @@ namespace {
+ 		return a.index == b.index && a.name == b.name;
+ 	}
+ 
+-	// One address reads the other's value when either is a prefix of the other.
+-	bool AddressesOverlap(const DataAddress& a, const DataAddress& b)
++	// One address reads the other's value when either is a prefix of the other. The first 'known' entries are already
++	// known to match.
++	bool AddressesOverlap(const DataAddress& a, const DataAddress& b, size_t known = 0)
+ 	{
+ 		const size_t common = Math::Min(a.size(), b.size());
+-		for (size_t i = 0; i < common; i++)
++		for (size_t i = known; i < common; i++)
+ 			if (!EntriesMatch(a[i], b[i]))
+ 				return false;
+ 		return true;
+@@ -120,12 +121,13 @@ void DataViews::AddDirtyViewsForAddress(const DataAddress& address, Vector<DataV
+ 	if (it == address_index.end())
+ 		return;
+ 
+-	auto add_overlapping = [&](const Vector<IndexedView>& candidates) {
++	// Every address in a list starts with the list's variable, and in an index list with its index too.
++	auto add_overlapping = [&](const Vector<IndexedView>& candidates, size_t known) {
+ 		for (const IndexedView& candidate : candidates)
+ 		{
+ 			for (size_t i = 0; i < candidate.num_addresses; i++)
+ 			{
+-				if (AddressesOverlap(candidate.addresses[i], address))
++				if (AddressesOverlap(candidate.addresses[i], address, known))
+ 				{
+ 					dirty_views.push_back(candidate.view);
+ 					break;
+@@ -134,14 +136,14 @@ void DataViews::AddDirtyViewsForAddress(const DataAddress& address, Vector<DataV
+ 		}
+ 	};
+ 
+-	add_overlapping(it->second.whole);
++	add_overlapping(it->second.whole, 1);
+ 
+ 	// A view reading one element of the array can only overlap an address into that same element.
+ 	if (IsIndexed(address))
+ 	{
+ 		auto it_index = it->second.by_index.find(address[1].index);
+ 		if (it_index != it->second.by_index.end())
+-			add_overlapping(it_index->second);
++			add_overlapping(it_index->second, 2);
+ 	}
+ }
+ 
+@@ -188,9 +190,8 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables,
+ 					if (address.empty())
+ 						continue;
+ 					Vector<IndexedView>* list = FindAddressList(address, true);
+-					auto listed = [&](const IndexedView& entry) { return entry.view == view.get(); };
+-					if (std::find_if(list->begin(), list->end(), listed) == list->end())
+-						list->push_back(IndexedView{view.get(), addresses.data(), addresses.size()});
++					// Listed with this address alone, which is the one that put it in this list.
++					list->push_back(IndexedView{view.get(), &address, 1});
+ 				}
+ 
+ 				views.push_back(std::move(view));
+diff --git a/Source/Core/DataView.h b/Source/Core/DataView.h
+index fc14ccb2..cbf1a69c 100644
+--- a/Source/Core/DataView.h
++++ b/Source/Core/DataView.h
+@@ -104,8 +104,9 @@ private:
+ 
+ 	// Views by the first two entries of each address they read: the variable, then the element index when the address
+ 	// goes into an array. Views reading a variable other than through an index are in 'whole'.
+-	// Each view is listed with the addresses it reads, which point into its entry in view_addresses: the vector's buffer
+-	// does not move when the map does, so a dirty address is matched without a lookup per view.
++	// Each view is listed with the address that put it in the list, which points into its entry in view_addresses: the
++	// vector's buffer does not move when the map does, so a dirty address is matched without a lookup per view, and
++	// past the entries the list already guarantees.
+ 	struct IndexedView {
+ 		DataView* view;
+ 		const DataAddress* addresses;

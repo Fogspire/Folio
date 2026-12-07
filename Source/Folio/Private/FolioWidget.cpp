@@ -11,11 +11,28 @@
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
 
+#include "Async/Async.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SNullWidget.h"
 
 #define LOCTEXT_NAMESPACE "Folio"
+
+namespace
+{
+	template <typename FunctionType>
+	void RunOnGameThread(FunctionType&& Function)
+	{
+		if (IsInGameThread())
+		{
+			Function();
+		}
+		else
+		{
+			AsyncTask(ENamedThreads::GameThread, MoveTemp(Function));
+		}
+	}
+}
 
 TSharedRef<SWidget> UFolioWidget::RebuildWidget()
 {
@@ -53,12 +70,26 @@ TSharedRef<SWidget> UFolioWidget::RebuildWidget()
 	Canvas->OnUnclaimedKey.BindWeakLambda(this, [this](const FKey Key) { OnUnclaimedKey.Broadcast(Key); });
 
 	TWeakObjectPtr<UFolioWidget> WeakThis(this);
+	// Both can fire from a worker-thread update, and Blueprint delegates belong on the game thread.
 	Canvas->GetHost().OnMachineStateChanged = [WeakThis](const FString& Machine, const FString& From, const FString& To)
 	{
-		if (UFolioWidget* Widget = WeakThis.Get())
+		RunOnGameThread([WeakThis, Machine, From, To]
 		{
-			Widget->OnMachineStateChanged.Broadcast(Machine, From, To);
-		}
+			if (UFolioWidget* Widget = WeakThis.Get())
+			{
+				Widget->OnMachineStateChanged.Broadcast(Machine, From, To);
+			}
+		});
+	};
+	Canvas->GetHost().OnDocumentHidden = [WeakThis]
+	{
+		RunOnGameThread([WeakThis]
+		{
+			if (UFolioWidget* Widget = WeakThis.Get())
+			{
+				Widget->HandleDocumentHidden();
+			}
+		});
 	};
 
 	for (const FKey& Key : ClaimedKeys)
@@ -235,6 +266,40 @@ bool UFolioWidget::SetMachineEnum(const FString& Machine, const FString& Input, 
 bool UFolioWidget::FireMachineTrigger(const FString& Machine, const FString& Trigger)
 {
 	return Canvas.IsValid() && Canvas->GetHost().FireMachineTrigger(Machine, Trigger);
+}
+
+void UFolioWidget::HideDocument(const bool bRemoveWhenHidden)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWidget::HideDocument);
+
+	bRemoveWhenDocumentHidden = bRemoveWhenHidden;
+	if (Canvas.IsValid())
+	{
+		Canvas->GetHost().HideDocument();
+	}
+	else if (bRemoveWhenHidden)
+	{
+		RemoveFromParent();
+	}
+}
+
+void UFolioWidget::ShowDocument()
+{
+	bRemoveWhenDocumentHidden = false;
+	if (Canvas.IsValid())
+	{
+		Canvas->GetHost().ShowDocument();
+	}
+}
+
+void UFolioWidget::HandleDocumentHidden()
+{
+	OnDocumentHidden.Broadcast();
+	if (bRemoveWhenDocumentHidden)
+	{
+		bRemoveWhenDocumentHidden = false;
+		RemoveFromParent();
+	}
 }
 
 FString UFolioWidget::GetMachineState(const FString& Machine) const

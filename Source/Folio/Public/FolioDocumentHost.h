@@ -192,6 +192,18 @@ public:
 	/** Re-reads every machine's definition, keeping the state each one is in. What a changed `.fsm` needs. */
 	void ReloadMachines();
 
+	/**
+	 * Hides the document, playing every `exit-animation` in it first. OnDocumentHidden runs once the last
+	 * one ends, or on the next update when there are none or reduced motion is on.
+	 */
+	void HideDocument();
+
+	/** Shows a hidden document again. Cancels any exit still playing. */
+	void ShowDocument();
+
+	/** Called on the update that finds a document hidden by HideDocument has finished leaving. */
+	TFunction<void()> OnDocumentHidden;
+
 	/** Called after a machine changes state: its name, the state it left and the state it entered. */
 	TFunction<void(const FString& Machine, const FString& From, const FString& To)> OnMachineStateChanged;
 
@@ -221,6 +233,8 @@ private:
 
 	/** Dragging, dropping and closing, which every document gets whatever hosts it. */
 	FFolioBehaviours Behaviours;
+
+	bool bHidingDocument = false;
 
 	/** The document's state machines, stepped after each context update. */
 	FFolioMachines Machines;

@@ -421,6 +421,38 @@ FString FFolioDocumentHost::GetMachineState(const FString& Machine) const
 	return UTF8_TO_TCHAR(Machines.GetState(Folio::ToRmlString(Machine)).c_str());
 }
 
+void FFolioDocumentHost::HideDocument()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioDocumentHost::HideDocument);
+
+	FOLIO_RML_SCOPE();
+
+	if (!Document)
+	{
+		return;
+	}
+
+	Document->Hide();
+	bHidingDocument = true;
+	MarkDirty(TEXT("document hidden"));
+}
+
+void FFolioDocumentHost::ShowDocument()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioDocumentHost::ShowDocument);
+
+	FOLIO_RML_SCOPE();
+
+	if (!Document)
+	{
+		return;
+	}
+
+	bHidingDocument = false;
+	Document->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+	MarkDirty(TEXT("document shown"));
+}
+
 void FFolioDocumentHost::ReloadMachines()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_ReloadMachines);
@@ -747,6 +779,15 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 	Context->Update();
 	Machines.Tick();
 	Behaviours.UpdateScrollState();
+
+	if (bHidingDocument && (!Document || !Document->IsVisible()))
+	{
+		bHidingDocument = false;
+		if (OnDocumentHidden)
+		{
+			OnDocumentHidden();
+		}
+	}
 
 	if (bSizeToContent && Document)
 	{

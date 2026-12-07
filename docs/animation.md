@@ -170,6 +170,8 @@ It plays when:
 - code removes it with `Element::RemoveChildAfterExit` (`RemoveChild` removes it at once)
 - its document is hidden or closed with `ElementDocument::Hide` or `Close`. The elements in it with an `exit-animation` play theirs, and the document goes when the last one ends.
 
+To take a whole screen away with its exits, call **Hide Document** on the Folio widget instead of Remove from Parent. Tick *Remove When Hidden* to remove the widget once the last exit ends, or bind **On Document Hidden**. **Show Document** brings it back and cancels any exit still playing.
+
 Meanwhile the element keeps its place in the layout, and the elements around it close up when it has gone. It takes no clicks, and its `animationend` fires before it goes. It ends on its last keyframe, then goes back to its normal style once it is hidden.
 
 **Bring it back before the end and the exit stops.** `data-if` turning true or the class coming off shows the element again straight away, in its normal style. A `data-for` list growing again drops the rows still leaving.

@@ -352,6 +352,24 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Folio|State Machine")
 	FFolioMachineStateChanged OnMachineStateChanged;
 
+	/**
+	 * Hides the document, playing every `exit-animation` in it first, then broadcasts OnDocumentHidden.
+	 * With bRemoveWhenHidden the widget also removes itself from its parent once the exits end.
+	 * A plain RemoveFromParent removes it at once, without exits.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Folio")
+	FOLIO_API void HideDocument(bool bRemoveWhenHidden = false);
+
+	/** Shows a document hidden by HideDocument again, cancelling any exit still playing. */
+	UFUNCTION(BlueprintCallable, Category = "Folio")
+	FOLIO_API void ShowDocument();
+
+	DECLARE_DYNAMIC_MULTICAST_DELEGATE(FFolioDocumentHidden);
+
+	/** The document finished leaving after HideDocument. */
+	UPROPERTY(BlueprintAssignable, Category = "Folio")
+	FFolioDocumentHidden OnDocumentHidden;
+
 	/** A key the document had no meaning for, so a game can bind one while a screen is up. */
 	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFolioUnclaimedKey, FKey, Key);
 
@@ -423,6 +441,10 @@ private:
 	Rml::Element* ResolveElement(const FString& ElementId) const;
 
 	void HandleTextRevealed(Rml::Element* Element);
+
+	void HandleDocumentHidden();
+
+	bool bRemoveWhenDocumentHidden = false;
 
 	UPROPERTY()
 	TArray<FFolioViewModelBinding> Bindings;

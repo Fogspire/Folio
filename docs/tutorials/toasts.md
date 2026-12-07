@@ -10,7 +10,7 @@ The markup is the `toasts.rml` recipe, with a mock in `UI/mock/toasts.json`. Ope
 
 ## 1. Put the toasts in your HUD
 
-Copy `rcss/recipes/toasts.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.stack` block into an existing HUD document.
+Copy `rcss/recipes/toasts.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.toasts` block into an existing HUD document.
 
 The model it binds:
 
@@ -255,9 +255,9 @@ A card sliding out keeps its row until it has gone, so the card below does not m
 
 ## When it goes wrong
 
-- **A card never slides in:** its slot was reused while it was still `in`. The entry restarts only when the `in` class arrives, so `Show` takes a slot that is not showing.
+- **A card never slides in:** its slot was reused while it was still `in`. The entry restarts only when the `toasts-in` class arrives, so `Show` takes a slot that is not showing.
 - **Cards swap places or vanish halfway through sliding:** the array changed length. A row of a data-for is bound to its index, and removing a card hands each younger card's element to the one after it. Keep `Toasts` at `PoolSize` and reuse slots.
-- **A new card slides in diagonally from another row:** its row changed by more than the entry's 0.2 s hold covers. Keep the hold at least as long as the `.slot` transition.
+- **A new card slides in diagonally from another row:** its row changed by more than the entry's 0.2 s hold covers. Keep the hold at least as long as the `.toasts-slot` transition.
 - **Cards jump to their new row instead of sliding:** the row was set as an inline style. Only a class change transitions, which is why each row is a class.
 - **Nothing slides under reduced motion:** that is the recipe answering the setting. Cards appear and disappear in place.
 
@@ -265,7 +265,7 @@ A card sliding out keeps its row until it has gone, so the card below does not m
 
 - **How long each kind stays:** `Lifetimes` in `Show`, in seconds.
 - **How many show at once:** `MaxShown`. `PoolSize` follows it.
-- **Which corner:** `top` and `right` on `.stack`. For a bottom corner, set `bottom` instead and make the row classes `translateY` negative.
+- **Which corner:** `top` and `right` on `.toasts`. For a bottom corner, set `bottom` instead and make the row classes `translateY` negative.
 - **Spacing:** the `4.1rem` steps in the row classes, against the card's `3.6rem` height.
-- **The slide:** `toast-in` and `toast-out`, and their durations on `.toast.in` and `.toast.out`. A longer slide out needs a longer `LeaveTime`.
+- **The slide:** `toast-in` and `toast-out`, and their durations on `.toasts-card.toasts-in` and `.toasts-card.toasts-out`. A longer slide out needs a longer `LeaveTime`.
 - **Screen readers:** the title has `folio-announce`, so each new toast is read out. A stacked pickup changes only its count and is not read again.

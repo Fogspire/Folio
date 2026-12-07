@@ -43,7 +43,7 @@
 		}
 
 		/* Bottom centre, above the 5% safe area. */
-		.ab-bar {
+		.action-bar {
 			position: absolute;
 			left: 0;
 			right: 0;
@@ -55,7 +55,7 @@
 			align-items: flex-end;
 		}
 
-		.ab-plate {
+		.action-bar-plate {
 			display: flex;
 			flex-direction: row;
 			gap: 8dp;
@@ -66,13 +66,13 @@
 		}
 
 		/* A slot and the keycap that hangs off its bottom edge. */
-		.ab-cell {
+		.action-bar-cell {
 			position: relative;
 			width: 60dp;
 			height: 60dp;
 		}
 
-		.ab-slot {
+		.action-bar-slot {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -84,17 +84,17 @@
 			transform: scale(1);
 			transition: transform 0.08s cubic-out;
 		}
-		.ab-slot.pressed { transform: scale(0.9); }
+		.action-bar-slot.action-bar-pressed { transform: scale(0.9); }
 
 		/* The school's colour lit from the top, so a bar reads as a row of different things before the
 		   icons are read. */
-		.ab-slot         { decorator: vertical-gradient(#6c7282 #23252c); }
-		.ab-slot.fire     { decorator: vertical-gradient(#d0582a #3a140a); }
-		.ab-slot.frost    { decorator: vertical-gradient(#3f93cf #0c2236); }
-		.ab-slot.holy     { decorator: vertical-gradient(#d6ad44 #3a2a08); }
-		.ab-slot.nature   { decorator: vertical-gradient(#4aa356 #0e2a12); }
+		.action-bar-slot         { decorator: vertical-gradient(#6c7282 #23252c); }
+		.action-bar-slot.action-bar-fire     { decorator: vertical-gradient(#d0582a #3a140a); }
+		.action-bar-slot.action-bar-frost    { decorator: vertical-gradient(#3f93cf #0c2236); }
+		.action-bar-slot.action-bar-holy     { decorator: vertical-gradient(#d6ad44 #3a2a08); }
+		.action-bar-slot.action-bar-nature   { decorator: vertical-gradient(#4aa356 #0e2a12); }
 
-		.ab-icon {
+		.action-bar-icon {
 			position: absolute;
 			left: 8dp;
 			top: 8dp;
@@ -104,11 +104,11 @@
 		}
 
 		/* Value drops as well as hue, so out of resource still reads with colour off. */
-		.ab-slot.starved .ab-icon { image-color: #4b63a8; }
-		.ab-slot.starved          { border-color: #1a2a5a; }
-		.ab-slot.far .ab-icon     { image-color: #ff6a5a; }
+		.action-bar-slot.action-bar-starved .action-bar-icon { image-color: #4b63a8; }
+		.action-bar-slot.action-bar-starved          { border-color: #1a2a5a; }
+		.action-bar-slot.action-bar-far .action-bar-icon     { image-color: #ff6a5a; }
 
-		.ab-fill {
+		.action-bar-fill {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -117,11 +117,11 @@
 			border-radius: 6dp;
 		}
 
-		.ab-starve { background-color: #08102ca0; }
+		.action-bar-starve { background-color: #08102ca0; }
 
-		.ab-range { decorator: dashed-border(#ff5a4a 2dp 6dp 4dp); }
+		.action-bar-range { decorator: dashed-border(#ff5a4a 2dp 6dp 4dp); }
 
-		.ab-time {
+		.action-bar-time {
 			position: absolute;
 			left: 0;
 			right: 0;
@@ -134,7 +134,7 @@
 			font-effect: outline(2dp #000000);
 		}
 
-		.ab-charges {
+		.action-bar-charges {
 			position: absolute;
 			right: 4dp;
 			top: 1dp;
@@ -143,24 +143,24 @@
 			color: #ffffff;
 			font-effect: outline(1.5dp #000000);
 		}
-		.ab-charges.empty { color: #ff8a80; }
+		.action-bar-charges.action-bar-empty { color: #ff8a80; }
 
 		/* The keycap from the input prompts, centred on the slot's bottom edge. */
-		.ab-key {
+		.action-bar-key {
 			position: absolute;
 			left: -20dp;
 			right: -20dp;
 			top: 46dp;
 			text-align: center;
 		}
-		.ab-key .pg { font-size: 0.6rem; }
-		.ab-key img { width: 24dp; height: 24dp; }
-		.pg-mouse .cap { display: none; }
+		.action-bar-key .pg { font-size: 0.6rem; }
+		.action-bar-key img { width: 24dp; height: 24dp; }
+		.pg-mouse .action-bar-cap { display: none; }
 
 		/* The ready flash: a white wash and a ring that grows off the slot. The base styles are the last
 		   keyframe, because a finished animation falls back to them. */
-		.ab-flash { background-color: #ffffff; opacity: 0; }
-		.ab-burst {
+		.action-bar-flash { background-color: #ffffff; opacity: 0; }
+		.action-bar-burst {
 			border: 3dp #fff4cc;
 			border-radius: 10dp;
 			opacity: 0;
@@ -168,10 +168,10 @@
 		}
 
 		/* Two classes whose animations differ by a millisecond, so each change of Ready restarts it. */
-		.ready-a .ab-flash { animation: 0.45s cubic-out slot-flash; }
-		.ready-b .ab-flash { animation: 0.451s cubic-out slot-flash; }
-		.ready-a .ab-burst { animation: 0.5s cubic-out slot-burst; }
-		.ready-b .ab-burst { animation: 0.501s cubic-out slot-burst; }
+		.action-bar-ready-a .action-bar-flash { animation: 0.45s cubic-out slot-flash; }
+		.action-bar-ready-b .action-bar-flash { animation: 0.451s cubic-out slot-flash; }
+		.action-bar-ready-a .action-bar-burst { animation: 0.5s cubic-out slot-burst; }
+		.action-bar-ready-b .action-bar-burst { animation: 0.501s cubic-out slot-burst; }
 
 		@keyframes slot-flash {
 			0%   { opacity: 0; }
@@ -188,41 +188,41 @@
 		   itself: the flash stays, as a fade, and nothing grows or presses in. */
 		@media (theme: reduced-motion)
 		{
-			.ab-slot { transition: none; }
-			.ready-a .ab-burst, .ready-b .ab-burst { animation: none; }
+			.action-bar-slot { transition: none; }
+			.action-bar-ready-a .action-bar-burst, .action-bar-ready-b .action-bar-burst { animation: none; }
 		}
 	</style>
 </head>
 
 <body data-model="action_bar">
-	<div class="ab-bar">
-		<div class="ab-plate">
-			<div class="ab-cell" data-for="s : Slots">
-				<div class="ab-slot"
+	<div class="action-bar">
+		<div class="action-bar-plate">
+			<div class="action-bar-cell" data-for="s : Slots">
+				<div class="action-bar-slot"
 					data-attr-folio-label="s.Name"
-					data-class-fire="s.School == 'fire'"
-					data-class-frost="s.School == 'frost'"
-					data-class-holy="s.School == 'holy'"
-					data-class-nature="s.School == 'nature'"
-					data-class-starved="s.bNoResource"
-					data-class-far="s.bOutOfRange"
-					data-class-pressed="s.bPressed"
-					data-class-ready-a="s.Ready == 1"
-					data-class-ready-b="s.Ready == 2">
-					<img class="ab-icon" data-attr-sprite="s.Icon"/>
-					<div class="ab-fill ab-starve" data-if="s.bNoResource"></div>
-					<div class="ab-fill" data-if="s.bCooling"
+					data-class-action-bar-fire="s.School == 'fire'"
+					data-class-action-bar-frost="s.School == 'frost'"
+					data-class-action-bar-holy="s.School == 'holy'"
+					data-class-action-bar-nature="s.School == 'nature'"
+					data-class-action-bar-starved="s.bNoResource"
+					data-class-action-bar-far="s.bOutOfRange"
+					data-class-action-bar-pressed="s.bPressed"
+					data-class-action-bar-ready-a="s.Ready == 1"
+					data-class-action-bar-ready-b="s.Ready == 2">
+					<img class="action-bar-icon" data-attr-sprite="s.Icon"/>
+					<div class="action-bar-fill action-bar-starve" data-if="s.bNoResource"></div>
+					<div class="action-bar-fill" data-if="s.bCooling"
 						data-style-decorator="'conic-gradient(from 0deg at 50% 50%, #00000000 0deg, #00000000 ' + (s.Progress * 360) + 'deg, #ffffff60 ' + (s.Progress * 360) + 'deg, '
 							+ (s.Charges &gt; 0 ? '#00000060 ' : '#000000c0 ') + (s.Progress * 360 + 2) + 'deg, '
 							+ (s.Charges &gt; 0 ? '#00000060' : '#000000c0') + ' 360deg)'"></div>
-					<div class="ab-time" data-noloc data-if="s.bCooling &amp;&amp; s.Remaining != ''">{{ s.Remaining }}</div>
-					<div class="ab-charges" data-noloc data-if="s.MaxCharges &gt; 1" data-class-empty="s.Charges == 0">{{ s.Charges }}</div>
-					<div class="ab-fill ab-range" data-if="s.bOutOfRange"></div>
-					<div class="ab-fill ab-flash"></div>
-					<div class="ab-fill ab-burst"></div>
+					<div class="action-bar-time" data-noloc data-if="s.bCooling &amp;&amp; s.Remaining != ''">{{ s.Remaining }}</div>
+					<div class="action-bar-charges" data-noloc data-if="s.MaxCharges &gt; 1" data-class-action-bar-empty="s.Charges == 0">{{ s.Charges }}</div>
+					<div class="action-bar-fill action-bar-range" data-if="s.bOutOfRange"></div>
+					<div class="action-bar-fill action-bar-flash"></div>
+					<div class="action-bar-fill action-bar-burst"></div>
 				</div>
-				<div class="ab-key" data-if="s.bBound">
-					<span data-if="s.Key.Kind == 'drawn'" data-attr-class="'pg pg-' + s.Key.Shape"><span class="cap" data-noloc>{{ s.Key.Cap }}</span><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span>
+				<div class="action-bar-key" data-if="s.bBound">
+					<span data-if="s.Key.Kind == 'drawn'" data-attr-class="'pg pg-' + s.Key.Shape"><span class="action-bar-cap" data-noloc>{{ s.Key.Cap }}</span><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span>
 					<span class="pg pg-sprite" data-if="s.Key.Kind == 'sprite'"><img data-attr-sprite="s.Key.Sprite"/></span>
 					<span class="pg pg-image" data-if="s.Key.Kind == 'image'"><img data-attr-src="s.Key.Image"/></span>
 				</div>

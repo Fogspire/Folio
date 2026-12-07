@@ -297,8 +297,8 @@ void USaveSlotsScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 ## Tune it
 
-- **Thumbnail size:** `.thumb` and `.thumb img`, 144 by 81 dp. Keep 16:9, the shape of the screen the picture was taken from.
-- **What a row shows:** the `.where` and `.when` lines. Add a chapter or a character level as another field.
+- **Thumbnail size:** `.save-slots-thumb` and `.save-slots-thumb img`, 144 by 81 dp. Keep 16:9, the shape of the screen the picture was taken from.
+- **What a row shows:** the `.save-slots-where` and `.save-slots-when` lines. Add a chapter or a character level as another field.
 - **The question's wording:** the `modal-title` and `modal-body` strings, one per `Confirm` value.
 - **Which button the dialog starts on:** `PendingFocus` in `Ask`. Keep it on **Keep**.
 - **The date format:** the styles passed to `FText::AsDateTime`.

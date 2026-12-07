@@ -273,10 +273,10 @@ A finished number fades out by itself and stays invisible until its slot is reus
 
 ## Tune it
 
-- **Colours:** `.spell`, `.heal`, `.taken` and `.miss` in the recipe. Add a class per damage school (`.fire`, `.frost`) and a `data-class-*` line on the `.num` span for each.
-- **How far and how fast they rise:** the `translateY` values and the duration in `dmg-rise` and `dmg-crit`. A changed duration goes on the `.flip` rule as well, a millisecond longer, and on the matching rule in the reduced-motion block.
+- **Colours:** `.damage-numbers-spell`, `.damage-numbers-heal`, `.damage-numbers-taken` and `.damage-numbers-miss` in the recipe. Add a class per damage school (`.damage-numbers-fire`, `.damage-numbers-frost`) and a `data-class-*` line on the `.damage-numbers-number` span for each.
+- **How far and how fast they rise:** the `translateY` values and the duration in `dmg-rise` and `dmg-crit`. A changed duration goes on the `.damage-numbers-flip` rule as well, a millisecond longer, and on the matching rule in the reduced-motion block.
 - **How hard a crit pops:** the `scale(1.5)` at 8% of `dmg-crit`.
-- **Size:** `font-size` on `.num`, `.num.crit` and `.num.miss`. It is in `rem` and follows the player's text scale.
+- **Size:** `font-size` on `.damage-numbers-number`, `.damage-numbers-number.damage-numbers-crit` and `.damage-numbers-number.damage-numbers-miss`. It is in `rem` and follows the player's text scale.
 - **Scatter:** the `Jitter` ranges in `Spawn`.
 - **Size with distance:** append `scale(S)` to `Position`, with `S` from the distance to the camera.
 - **How many at once:** `PoolSize`.

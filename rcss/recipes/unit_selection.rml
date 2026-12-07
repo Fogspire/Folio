@@ -46,7 +46,7 @@
 		}
 
 		/* Bottom centre, inside the safe area. */
-		.selection {
+		.unit-selection {
 			position: absolute;
 			left: 50%;
 			bottom: 5%;
@@ -55,12 +55,12 @@
 			pointer-events: auto;
 		}
 
-		.head { display: flex; flex-direction: row; align-items: baseline; margin-bottom: 10dp; }
-		.head-count { margin-right: 6dp; }
+		.unit-selection-head { display: flex; flex-direction: row; align-items: baseline; margin-bottom: 10dp; }
+		.unit-selection-count { margin-right: 6dp; }
 
 		/* Unit art: a white silhouette with a dark edge, drawn in a 24-unit box. */
-		.art { position: relative; }
-		.art path {
+		.unit-selection-art { position: relative; }
+		.unit-selection-art path {
 			position: absolute;
 			display: block;
 			left: 0;
@@ -75,9 +75,9 @@
 
 		/* --- One unit --------------------------------------------------------------------------- */
 
-		.single { display: flex; flex-direction: row; align-items: flex-start; }
+		.unit-selection-single { display: flex; flex-direction: row; align-items: flex-start; }
 
-		.portrait {
+		.unit-selection-portrait {
 			position: relative;
 			width: 104dp;
 			height: 104dp;
@@ -86,41 +86,41 @@
 			flex: 0 0 auto;
 			nav: auto;
 		}
-		.portrait .art { position: absolute; left: 20dp; top: 14dp; width: 64dp; height: 64dp; }
+		.unit-selection-portrait .unit-selection-art { position: absolute; left: 20dp; top: 14dp; width: 64dp; height: 64dp; }
 
-		.info { flex: 1 1 0; }
-		.order { margin-top: 2dp; }
+		.unit-selection-info { flex: 1 1 0; }
+		.unit-selection-order { margin-top: 2dp; }
 
-		.hp-row { display: flex; flex-direction: row; align-items: center; margin-top: 12dp; }
-		.hp-track {
+		.unit-selection-health-row { display: flex; flex-direction: row; align-items: center; margin-top: 12dp; }
+		.unit-selection-health {
 			width: 220dp;
 			height: 10dp;
 			border-radius: 5dp;
 			margin-right: 10dp;
 		}
 		/* Health is a scale on a fixed box, so a changing value never asks for layout. */
-		.hp-fill {
+		.unit-selection-health-fill {
 			width: 100%;
 			height: 10dp;
 			border-radius: 5dp;
 			transform-origin: 0% 50%;
 			background-color: #5fd16a;
 		}
-		.hp-fill.hurt { background-color: #f2c14e; }
-		.hp-fill.low  { background-color: #ff5a4a; }
+		.unit-selection-health-fill.unit-selection-hurt { background-color: #f2c14e; }
+		.unit-selection-health-fill.unit-selection-low  { background-color: #ff5a4a; }
 
-		.stats { display: flex; flex-direction: row; margin-top: 14dp; }
-		.stat { margin-right: 24dp; }
+		.unit-selection-stats { display: flex; flex-direction: row; margin-top: 14dp; }
+		.unit-selection-stat { margin-right: 24dp; }
 
 		/* --- Several ---------------------------------------------------------------------------- */
 
-		.groups { display: flex; flex-direction: row; flex-wrap: wrap; margin-bottom: 8dp; }
-		.group { margin-right: 16dp; }
-		.group-count { margin-left: 4dp; }
+		.unit-selection-groups { display: flex; flex-direction: row; flex-wrap: wrap; margin-bottom: 8dp; }
+		.unit-selection-group { margin-right: 16dp; }
+		.unit-selection-group-count { margin-left: 4dp; }
 
-		.units { display: flex; flex-direction: row; flex-wrap: wrap; }
+		.unit-selection-units { display: flex; flex-direction: row; flex-wrap: wrap; }
 
-		.unit {
+		.unit-selection-unit {
 			position: relative;
 			width: 48dp;
 			height: 56dp;
@@ -128,11 +128,11 @@
 			border-radius: 6dp;
 			nav: auto;
 		}
-		.unit.group-start { margin-left: 12dp; }
-		.unit.group-start:first-child { margin-left: 0dp; }
-		.unit .art { position: absolute; left: 10dp; top: 6dp; width: 28dp; height: 28dp; }
+		.unit-selection-unit.unit-selection-group-start { margin-left: 12dp; }
+		.unit-selection-unit.unit-selection-group-start:first-child { margin-left: 0dp; }
+		.unit-selection-unit .unit-selection-art { position: absolute; left: 10dp; top: 6dp; width: 28dp; height: 28dp; }
 
-		.bar-track {
+		.unit-selection-bar {
 			position: absolute;
 			left: 6dp;
 			right: 6dp;
@@ -140,18 +140,18 @@
 			height: 6dp;
 			border-radius: 3dp;
 		}
-		.bar-track .hp-fill { height: 6dp; border-radius: 3dp; }
+		.unit-selection-bar .unit-selection-health-fill { height: 6dp; border-radius: 3dp; }
 	</style>
 </head>
 
 <body data-model="selection">
-	<div class="selection panel">
+	<div class="unit-selection panel">
 		<div class="panel-body">
 
 			<div data-if="bSingle">
-				<div class="single">
-					<div class="portrait focusable c-sunken" autofocus data-attr-folio-label="Name" data-event-click="CentreCamera">
-						<div class="art" folio-hidden>
+				<div class="unit-selection-single">
+					<div class="unit-selection-portrait focusable c-sunken" autofocus data-attr-folio-label="Name" data-event-click="CentreCamera">
+						<div class="unit-selection-art" folio-hidden>
 							<path data-if="Kind == 'spear'" viewbox="0 0 24 24" d="M 12 1 L 15.5 8.5 L 13.4 8.5 L 13.4 23 L 10.6 23 L 10.6 8.5 L 8.5 8.5 Z"/>
 							<path data-if="Kind == 'bow'" viewbox="0 0 24 24" d="M 5.5 1.5 C 19 4.5 19 19.5 5.5 22.5 L 7.5 19 C 13.8 16 13.8 8 7.5 5 Z M 2.5 10.8 L 16.5 10.8 L 16.5 8.3 L 22 12 L 16.5 15.7 L 16.5 13.2 L 2.5 13.2 Z"/>
 							<path data-if="Kind == 'sword'" viewbox="0 0 24 24" d="M 18.5 2.5 L 21.5 2.5 L 21.5 5.5 L 10.5 16.5 L 7.5 13.5 Z M 5 12.5 L 11.5 19 L 10 20.5 L 8 18.5 L 4.5 22 L 2 19.5 L 5.5 16 L 3.5 14 Z"/>
@@ -160,60 +160,60 @@
 						</div>
 					</div>
 
-					<div class="info">
+					<div class="unit-selection-info">
 						<div class="t-title c-text">{{ Name }}</div>
-						<div class="order t-label c-muted">{{ Order }}</div>
+						<div class="unit-selection-order t-label c-muted">{{ Order }}</div>
 
-						<div class="hp-row">
-							<div class="hp-track c-sunken" folio-hidden>
-								<div class="hp-fill"
-									data-class-hurt="Health / MaxHealth &lt; 0.6"
-									data-class-low="Health / MaxHealth &lt; 0.3"
+						<div class="unit-selection-health-row">
+							<div class="unit-selection-health c-sunken" folio-hidden>
+								<div class="unit-selection-health-fill"
+									data-class-unit-selection-hurt="Health / MaxHealth &lt; 0.6"
+									data-class-unit-selection-low="Health / MaxHealth &lt; 0.3"
 									data-style-transform="'scaleX(' + (Health / MaxHealth) + ')'"></div>
 							</div>
 							<span class="t-label t-numeric c-text" data-noloc>{{ Health }} / {{ MaxHealth }}</span>
 						</div>
 
-						<div class="stats">
-							<div class="stat"><div class="t-caption c-dim" data-loc="selection_attack">Attack</div><div class="t-heading t-numeric c-text" data-noloc>{{ Attack }}</div></div>
-							<div class="stat"><div class="t-caption c-dim" data-loc="selection_armour">Armour</div><div class="t-heading t-numeric c-text" data-noloc>{{ Armour }}</div></div>
-							<div class="stat"><div class="t-caption c-dim" data-loc="selection_range">Range</div><div class="t-heading t-numeric c-text" data-noloc>{{ Range | format(1, true) }}</div></div>
-							<div class="stat"><div class="t-caption c-dim" data-loc="selection_speed">Speed</div><div class="t-heading t-numeric c-text" data-noloc>{{ Speed | format(1, true) }}</div></div>
+						<div class="unit-selection-stats">
+							<div class="unit-selection-stat"><div class="t-caption c-dim" data-loc="selection_attack">Attack</div><div class="t-heading t-numeric c-text" data-noloc>{{ Attack }}</div></div>
+							<div class="unit-selection-stat"><div class="t-caption c-dim" data-loc="selection_armour">Armour</div><div class="t-heading t-numeric c-text" data-noloc>{{ Armour }}</div></div>
+							<div class="unit-selection-stat"><div class="t-caption c-dim" data-loc="selection_range">Range</div><div class="t-heading t-numeric c-text" data-noloc>{{ Range | format(1, true) }}</div></div>
+							<div class="unit-selection-stat"><div class="t-caption c-dim" data-loc="selection_speed">Speed</div><div class="t-heading t-numeric c-text" data-noloc>{{ Speed | format(1, true) }}</div></div>
 						</div>
 					</div>
 				</div>
 			</div>
 
 			<div data-if="!bSingle">
-				<div class="head">
-					<span class="head-count t-heading t-numeric c-text" data-noloc>{{ Count }}</span>
+				<div class="unit-selection-head">
+					<span class="unit-selection-count t-heading t-numeric c-text" data-noloc>{{ Count }}</span>
 					<span class="t-label c-muted" data-loc="selection_selected">selected</span>
 				</div>
 
-				<div class="groups">
-					<div class="group t-caption" data-for="g : Groups" data-class-c-dim="!g.bActive" data-class-c-accent="g.bActive">
-						<span data-noloc>{{ g.Name }}</span><span class="group-count c-text" data-noloc>×{{ g.Count }}</span>
+				<div class="unit-selection-groups">
+					<div class="unit-selection-group t-caption" data-for="g : Groups" data-class-c-dim="!g.bActive" data-class-c-accent="g.bActive">
+						<span data-noloc>{{ g.Name }}</span><span class="unit-selection-group-count c-text" data-noloc>×{{ g.Count }}</span>
 					</div>
 				</div>
 
-				<div class="units">
-					<div class="unit focusable" data-for="u : Units" autofocus
+				<div class="unit-selection-units">
+					<div class="unit-selection-unit focusable" data-for="u : Units" autofocus
 						data-class-c-overlay="u.bActive"
 						data-class-c-raised="!u.bActive"
-						data-class-group-start="u.bGroupStart"
+						data-class-unit-selection-group-start="u.bGroupStart"
 						data-attr-folio-label="u.Name"
 						data-event-click="SelectUnit(u.Id)">
-						<div class="art" folio-hidden>
+						<div class="unit-selection-art" folio-hidden>
 							<path data-if="u.Kind == 'spear'" viewbox="0 0 24 24" d="M 12 1 L 15.5 8.5 L 13.4 8.5 L 13.4 23 L 10.6 23 L 10.6 8.5 L 8.5 8.5 Z"/>
 							<path data-if="u.Kind == 'bow'" viewbox="0 0 24 24" d="M 5.5 1.5 C 19 4.5 19 19.5 5.5 22.5 L 7.5 19 C 13.8 16 13.8 8 7.5 5 Z M 2.5 10.8 L 16.5 10.8 L 16.5 8.3 L 22 12 L 16.5 15.7 L 16.5 13.2 L 2.5 13.2 Z"/>
 							<path data-if="u.Kind == 'sword'" viewbox="0 0 24 24" d="M 18.5 2.5 L 21.5 2.5 L 21.5 5.5 L 10.5 16.5 L 7.5 13.5 Z M 5 12.5 L 11.5 19 L 10 20.5 L 8 18.5 L 4.5 22 L 2 19.5 L 5.5 16 L 3.5 14 Z"/>
 							<path data-if="u.Kind == 'shield'" viewbox="0 0 24 24" d="M 12 2 L 20.5 5.2 L 20.5 11 C 20.5 16.2 16.8 19.8 12 22 C 7.2 19.8 3.5 16.2 3.5 11 L 3.5 5.2 Z"/>
 							<path data-if="u.Kind == 'cross'" viewbox="0 0 24 24" d="M 9.25 3 L 14.75 3 L 14.75 9.25 L 21 9.25 L 21 14.75 L 14.75 14.75 L 14.75 21 L 9.25 21 L 9.25 14.75 L 3 14.75 L 3 9.25 L 9.25 9.25 Z"/>
 						</div>
-						<div class="bar-track c-sunken" folio-hidden>
-							<div class="hp-fill"
-								data-class-hurt="u.Health &lt; 0.6"
-								data-class-low="u.Health &lt; 0.3"
+						<div class="unit-selection-bar c-sunken" folio-hidden>
+							<div class="unit-selection-health-fill"
+								data-class-unit-selection-hurt="u.Health &lt; 0.6"
+								data-class-unit-selection-low="u.Health &lt; 0.3"
 								data-style-transform="'scaleX(' + u.Health + ')'"></div>
 						</div>
 					</div>

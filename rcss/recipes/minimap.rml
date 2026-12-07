@@ -46,7 +46,7 @@
 			width: 240dp;
 			height: 240dp;
 		}
-		.centre {
+		.minimap-centre {
 			position: absolute;
 			left: 120dp;
 			top: 120dp;
@@ -54,7 +54,7 @@
 			height: 0;
 		}
 
-		.window {
+		.minimap-window {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -66,7 +66,7 @@
 
 		/* The image's top-left corner sits on the centre and turns about it, so the transform reads
 		   right to left: move the player's spot to the corner, scale, then turn. */
-		.terrain {
+		.minimap-terrain {
 			position: absolute;
 			left: 120dp;
 			top: 120dp;
@@ -74,7 +74,7 @@
 		}
 
 		/* Darkens toward the rim, so an icon there reads on any ground. */
-		.shade {
+		.minimap-shade {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -83,7 +83,7 @@
 			decorator: radial-gradient(circle closest-side at 50% 50%, #00000000 55%, #00000080 100%);
 		}
 
-		.rim {
+		.minimap-rim {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -93,7 +93,7 @@
 			border-radius: 50%;
 			border: 3dp #0b0d10;
 		}
-		.rim-inner {
+		.minimap-rim-inner {
 			position: absolute;
 			left: 3dp;
 			top: 3dp;
@@ -105,7 +105,7 @@
 		}
 
 		/* Rides the rim with north, the letter kept upright. */
-		.north {
+		.minimap-north {
 			position: absolute;
 			left: -12dp;
 			top: -12dp;
@@ -121,14 +121,14 @@
 		}
 
 		/* Each blip is a zero-size point; its glyph is centred on it. */
-		.blip {
+		.minimap-blip {
 			position: absolute;
 			left: 0;
 			top: 0;
 			width: 0;
 			height: 0;
 		}
-		.glyph {
+		.minimap-glyph {
 			position: absolute;
 			display: block;
 			left: -7dp;
@@ -141,9 +141,9 @@
 		}
 
 		/* Shape as well as colour: a circle for an ally, a diamond for an enemy, a star for an objective. */
-		.ally .glyph      { path-fill: #5aa9ff; }
-		.enemy .glyph     { path-fill: #ff5a4a; }
-		.objective .glyph {
+		.minimap-ally .minimap-glyph      { path-fill: #5aa9ff; }
+		.minimap-enemy .minimap-glyph     { path-fill: #ff5a4a; }
+		.minimap-objective .minimap-glyph {
 			left: -10dp;
 			top: -10dp;
 			width: 20dp;
@@ -152,14 +152,14 @@
 		}
 
 		/* Turns with Angle; the arrowhead sits just outside the star. */
-		.pointer {
+		.minimap-pointer {
 			position: absolute;
 			left: 0;
 			top: 0;
 			width: 0;
 			height: 0;
 		}
-		.arrow {
+		.minimap-arrow {
 			position: absolute;
 			display: block;
 			left: -7dp;
@@ -173,13 +173,13 @@
 		}
 
 		/* An objective on the rim pulses gently, so it is noticed without flashing. */
-		.objective.edge .glyph { animation: 0.9s sine-in-out infinite alternate minimap-pulse; }
+		.minimap-objective.minimap-edge .minimap-glyph { animation: 0.9s sine-in-out infinite alternate minimap-pulse; }
 		@keyframes minimap-pulse {
 			from { transform: scale(1); }
 			to   { transform: scale(1.18); }
 		}
 
-		.player {
+		.minimap-player {
 			position: absolute;
 			display: block;
 			left: -9dp;
@@ -194,41 +194,41 @@
 
 		@media (theme: reduced-motion)
 		{
-			.objective.edge .glyph { animation: none; transform: scale(1.12); }
+			.minimap-objective.minimap-edge .minimap-glyph { animation: none; transform: scale(1.12); }
 		}
 	</style>
 </head>
 
 <body data-model="minimap">
 	<div class="minimap">
-		<div class="window" folio-hidden>
-			<img class="terrain" src="/folio/recipes/art/minimap_terrain.png"
+		<div class="minimap-window" folio-hidden>
+			<img class="minimap-terrain" src="/folio/recipes/art/minimap_terrain.png"
 				data-style-transform="'rotate(' + (0 - Rotation) + 'deg) scale(' + Zoom + ') translate(' + (0 - MapX) + 'dp, ' + (0 - MapY) + 'dp)'"/>
-			<div class="shade"></div>
+			<div class="minimap-shade"></div>
 		</div>
-		<div class="rim" folio-hidden></div>
-		<div class="rim-inner" folio-hidden></div>
+		<div class="minimap-rim" folio-hidden></div>
+		<div class="minimap-rim-inner" folio-hidden></div>
 
-		<div class="centre">
-			<div class="blip" data-for="i : Icons" folio-hidden
+		<div class="minimap-centre">
+			<div class="minimap-blip" data-for="i : Icons" folio-hidden
 				data-visible="i.bShown"
-				data-class-ally="i.Kind == 'ally'"
-				data-class-enemy="i.Kind == 'enemy'"
-				data-class-objective="i.Kind == 'objective'"
-				data-class-edge="i.bEdge"
+				data-class-minimap-ally="i.Kind == 'ally'"
+				data-class-minimap-enemy="i.Kind == 'enemy'"
+				data-class-minimap-objective="i.Kind == 'objective'"
+				data-class-minimap-edge="i.bEdge"
 				data-style-transform="'translate(' + i.X + 'dp, ' + i.Y + 'dp)'">
-				<div class="pointer" data-if="i.bEdge" data-style-transform="'rotate(' + i.Angle + 'deg)'">
-					<path class="arrow" viewbox="0 0 14 10" d="M 7 0.8 L 13.2 9.2 L 0.8 9.2 Z"/>
+				<div class="minimap-pointer" data-if="i.bEdge" data-style-transform="'rotate(' + i.Angle + 'deg)'">
+					<path class="minimap-arrow" viewbox="0 0 14 10" d="M 7 0.8 L 13.2 9.2 L 0.8 9.2 Z"/>
 				</div>
-				<path class="glyph" data-if="i.Kind == 'ally'" viewbox="-8 -8 16 16" d="M -6 0 A 6 6 0 1 1 6 0 A 6 6 0 1 1 -6 0 Z"/>
-				<path class="glyph" data-if="i.Kind == 'enemy'" viewbox="-8 -8 16 16" d="M 0 -7 L 7 0 L 0 7 L -7 0 Z"/>
-				<path class="glyph" data-if="i.Kind == 'objective'" viewbox="-10 -10 20 20" d="M 0 -9 L 2.6 -3.2 L 8.6 -2.8 L 4 1.2 L 5.4 7.4 L 0 4.1 L -5.4 7.4 L -4 1.2 L -8.6 -2.8 L -2.6 -3.2 Z"/>
+				<path class="minimap-glyph" data-if="i.Kind == 'ally'" viewbox="-8 -8 16 16" d="M -6 0 A 6 6 0 1 1 6 0 A 6 6 0 1 1 -6 0 Z"/>
+				<path class="minimap-glyph" data-if="i.Kind == 'enemy'" viewbox="-8 -8 16 16" d="M 0 -7 L 7 0 L 0 7 L -7 0 Z"/>
+				<path class="minimap-glyph" data-if="i.Kind == 'objective'" viewbox="-10 -10 20 20" d="M 0 -9 L 2.6 -3.2 L 8.6 -2.8 L 4 1.2 L 5.4 7.4 L 0 4.1 L -5.4 7.4 L -4 1.2 L -8.6 -2.8 L -2.6 -3.2 Z"/>
 			</div>
 
-			<path class="player" folio-hidden viewbox="-9 -9 18 18" d="M 0 -8 L 6.5 7 L 0 3.5 L -6.5 7 Z"
+			<path class="minimap-player" folio-hidden viewbox="-9 -9 18 18" d="M 0 -8 L 6.5 7 L 0 3.5 L -6.5 7 Z"
 				data-style-transform="'rotate(' + PlayerAngle + 'deg)'"/>
 
-			<div class="north" data-loc="minimap_north"
+			<div class="minimap-north" data-loc="minimap_north"
 				data-style-transform="'rotate(' + (0 - Rotation) + 'deg) translateY(-120dp) rotate(' + Rotation + 'deg)'">N</div>
 		</div>
 	</div>

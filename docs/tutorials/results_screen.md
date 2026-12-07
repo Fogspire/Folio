@@ -212,8 +212,8 @@ Results->StartReveal();
 ## Tune it
 
 - **Pace:** `BeatTime` and `FirstBeat`.
-- **Stars instead of a grade:** the three `<path class="star">` elements. To show a letter grade, swap them for one large `<span>` with the same `in` class and `star-stamp` animation.
+- **Stars instead of a grade:** the three `<path class="results-screen-star">` elements. To show a letter grade, swap them for one large `<span>` with the same `results-screen-in` class and `star-stamp` animation.
 - **The stamp:** `star-stamp` and `badge-pop` in the recipe.
 - **A value that counts up as it arrives:** count `Value` toward its final number in `TickReveal` for the row at `Step - 1`, as the [score counter](score_combo.md) does.
-- **The skip prompt:** the `.skip` block shows a drawn A or ENTER. Swap it for your game's glyphs; see [input prompts](../input_prompts.md).
-- **The tilt:** `rotateY(-6deg)` on `.card`.
+- **The skip prompt:** the `.results-screen-skip` block shows a drawn A or ENTER. Swap it for your game's glyphs; see [input prompts](../input_prompts.md).
+- **The tilt:** `rotateY(-6deg)` on `.results-screen`.

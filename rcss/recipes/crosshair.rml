@@ -44,7 +44,7 @@
 		 *   bHitFlip    bool    toggled with each hit, which restarts the marker
 		 *
 		 * Per frame only Move and Fire change, which moves the bars by transform: no layout, no render
-		 * layers. The profile reaches the bars as custom properties on .xh, so it costs one relayout of
+		 * layers. The profile reaches the bars as custom properties on .crosshair, so it costs one relayout of
 		 * these few boxes when the player changes a setting. docs/tutorials/crosshair.md fills the model.
 		 */
 		body {
@@ -57,7 +57,7 @@
 		}
 
 		/* A zero-size point at the centre of the screen. Everything below positions against it. */
-		.xh {
+		.crosshair {
 			position: absolute;
 			left: 50%;
 			top: 50%;
@@ -66,10 +66,10 @@
 			visibility: hidden;
 			--line: var(--color);
 		}
-		.xh.shown { visibility: visible; }
-		.xh.enemy.tint { --line: var(--enemy); }
+		.crosshair.crosshair-shown { visibility: visible; }
+		.crosshair.crosshair-enemy.crosshair-tint { --line: var(--enemy); }
 
-		.xh u, .xh .pt {
+		.crosshair u, .crosshair .crosshair-point {
 			position: absolute;
 			display: block;
 			left: 0dp;
@@ -81,28 +81,28 @@
 		/* A child that sets its own opacity ignores its parent's, and the tiers and dot set theirs from
 		   the profile, so a state never dims a group. Can't fire greys the lines, dot and weapon reticle
 		   instead, by setting the colour they read on the element that holds them. */
-		.xh.cant-fire .aim { --line: #9a9a9a; }
+		.crosshair.crosshair-cant-fire .crosshair-aim { --line: #9a9a9a; }
 
 		/* A tier is four arms. The arm holds the direction and the bar inside it the distance, so the
 		   only thing a frame changes is the bar's translateY. */
-		.tier { transition: transform 0.1s cubic-out; }
-		.tier.inner { --t: var(--in-t); --len: var(--in-len); opacity: var(--in-op); }
-		.tier.outer { --t: var(--out-t); --len: var(--out-len); opacity: var(--out-op); }
+		.crosshair-tier { transition: transform 0.1s cubic-out; }
+		.crosshair-tier.crosshair-inner { --t: var(--in-t); --len: var(--in-len); opacity: var(--in-op); }
+		.crosshair-tier.crosshair-outer { --t: var(--out-t); --len: var(--out-len); opacity: var(--out-op); }
 
 		/* Over an enemy the lines close in, a cue that does not depend on telling the colours apart. */
-		.xh.enemy .tier { transform: scale(0.88); }
+		.crosshair.crosshair-enemy .crosshair-tier { transform: scale(0.88); }
 
-		.xh .s { transform: rotate(0deg); }
-		.xh .w { transform: rotate(90deg); }
-		.xh .n { transform: rotate(180deg); }
-		.xh .e { transform: rotate(270deg); }
-		.xh .ne { transform: rotate(225deg); }
-		.xh .se { transform: rotate(315deg); }
-		.xh .sw { transform: rotate(45deg); }
-		.xh .nw { transform: rotate(135deg); }
+		.crosshair .crosshair-s { transform: rotate(0deg); }
+		.crosshair .crosshair-w { transform: rotate(90deg); }
+		.crosshair .crosshair-n { transform: rotate(180deg); }
+		.crosshair .crosshair-e { transform: rotate(270deg); }
+		.crosshair .crosshair-ne { transform: rotate(225deg); }
+		.crosshair .crosshair-se { transform: rotate(315deg); }
+		.crosshair .crosshair-sw { transform: rotate(45deg); }
+		.crosshair .crosshair-nw { transform: rotate(135deg); }
 
 		/* content-box, so the outline grows outward and the lit line stays the thickness asked for. */
-		.xh .bar {
+		.crosshair .crosshair-bar {
 			left: calc(var(--t) * -0.5 - var(--o));
 			width: var(--t);
 			height: var(--len);
@@ -110,9 +110,10 @@
 			border-width: var(--o);
 			border-color: var(--ink);
 			background-color: var(--line);
+			border-radius: 6dp;
 		}
 
-		.xh .dot {
+		.crosshair .crosshair-dot {
 			left: calc(var(--dot) * -0.5 - var(--o));
 			top: calc(var(--dot) * -0.5 - var(--o));
 			width: var(--dot);
@@ -127,18 +128,18 @@
 		/* ---- Weapon reticles ---- */
 
 		/* A border-drawn mark has one border, so its outline is an ink copy with the lit mark inside it. */
-		.mk-ink {
+		.crosshair-mark-ink {
 			box-sizing: border-box;
 			border-color: var(--ink);
 		}
-		.mk-lit {
+		.crosshair-mark-lit {
 			box-sizing: border-box;
 			border-color: var(--line);
 		}
 
 		/* Brackets: an L on each diagonal with its corner pointing out, pushed out by the full error.
 		   For shotguns and anything else that throws a cone. */
-		.brackets .mk-ink {
+		.crosshair-brackets .crosshair-mark-ink {
 			left: -8dp;
 			top: -8dp;
 			width: 16dp;
@@ -146,7 +147,7 @@
 			border-right-width: calc(2dp + var(--o) * 2);
 			border-bottom-width: calc(2dp + var(--o) * 2);
 		}
-		.brackets .mk-lit {
+		.crosshair-brackets .crosshair-mark-lit {
 			right: calc(-2dp - var(--o));
 			bottom: calc(-2dp - var(--o));
 			left: auto;
@@ -158,7 +159,7 @@
 		}
 
 		/* Ring: a fixed circle, for launchers and other projectiles whose blast is the point. */
-		.ring .mk-ink {
+		.crosshair-ring .crosshair-mark-ink {
 			left: -24dp;
 			top: -24dp;
 			width: 48dp;
@@ -166,7 +167,7 @@
 			border-radius: 50%;
 			border-width: calc(2dp + var(--o) * 2);
 		}
-		.ring .mk-lit {
+		.crosshair-ring .crosshair-mark-lit {
 			left: calc(-2dp - var(--o));
 			top: calc(-2dp - var(--o));
 			width: calc(48dp - var(--o) * 2);
@@ -176,15 +177,15 @@
 		}
 
 		/* Precision: long fine hairs through the centre and four pips, for a weapon that rewards a still aim. */
-		.precision .hair {
+		.crosshair-precision .crosshair-hair {
 			box-sizing: content-box;
 			border-width: var(--o);
 			border-color: var(--ink);
 			background-color: var(--line);
 		}
-		.precision .hair.h { left: calc(-36dp - var(--o)); top: calc(-0.5dp - var(--o)); width: 72dp; height: 1dp; }
-		.precision .hair.v { left: calc(-0.5dp - var(--o)); top: calc(-36dp - var(--o)); width: 1dp; height: 72dp; }
-		.precision .pip {
+		.crosshair-precision .crosshair-hair.crosshair-h { left: calc(-36dp - var(--o)); top: calc(-0.5dp - var(--o)); width: 72dp; height: 1dp; }
+		.crosshair-precision .crosshair-hair.crosshair-v { left: calc(-0.5dp - var(--o)); top: calc(-36dp - var(--o)); width: 1dp; height: 72dp; }
+		.crosshair-precision .crosshair-pip {
 			left: calc(-1dp - var(--o));
 			top: 14dp;
 			width: 2dp;
@@ -196,7 +197,7 @@
 		}
 
 		/* The weapon reticle's own centre, when the player's lines and dot are off for this weapon. */
-		.xh .mk-dot {
+		.crosshair .crosshair-mark-dot {
 			left: calc(-1dp - var(--o));
 			top: calc(-1dp - var(--o));
 			width: 2dp;
@@ -211,7 +212,7 @@
 
 		/* Two bars flanking the centre, the shape of a pause sign, in a colour no setting changes. Beside
 		   the reticle rather than across it, so it reads as a warning rather than as a fault. */
-		.xh .hold {
+		.crosshair .crosshair-hold {
 			top: -8dp;
 			width: 3dp;
 			height: 14dp;
@@ -222,15 +223,15 @@
 			opacity: 0;
 			transition: opacity 0.1s cubic-out, transform 0.12s back-out;
 		}
-		.xh .hold.l { left: -25dp; transform: translateX(6dp); }
-		.xh .hold.r { left: 20dp; transform: translateX(-6dp); }
-		.xh.friend .hold { opacity: 1; transform: translateX(0dp); }
+		.crosshair .crosshair-hold.crosshair-hold-l { left: -25dp; transform: translateX(6dp); }
+		.crosshair .crosshair-hold.crosshair-hold-r { left: 20dp; transform: translateX(-6dp); }
+		.crosshair.crosshair-friend .crosshair-hold { opacity: 1; transform: translateX(0dp); }
 
 		/* ---- Reload ---- */
 
 		/* Twenty ticks around the centre, lit in turn. A swept arc would be a gradient whose angle changes
 		   every frame, which is a new texture every frame; a tick is a class. */
-		.reload u {
+		.crosshair-reload u {
 			left: -2dp;
 			top: 0dp;
 			width: 2dp;
@@ -242,36 +243,36 @@
 			transform-origin: 2dp 0dp;
 			transition: background-color 0.08s cubic-out;
 		}
-		.reload u.on { background-color: #ffd23f; }
-		.reload u:nth-child(1)  { transform: rotate(180deg) translateY(34dp); }
-		.reload u:nth-child(2)  { transform: rotate(198deg) translateY(34dp); }
-		.reload u:nth-child(3)  { transform: rotate(216deg) translateY(34dp); }
-		.reload u:nth-child(4)  { transform: rotate(234deg) translateY(34dp); }
-		.reload u:nth-child(5)  { transform: rotate(252deg) translateY(34dp); }
-		.reload u:nth-child(6)  { transform: rotate(270deg) translateY(34dp); }
-		.reload u:nth-child(7)  { transform: rotate(288deg) translateY(34dp); }
-		.reload u:nth-child(8)  { transform: rotate(306deg) translateY(34dp); }
-		.reload u:nth-child(9)  { transform: rotate(324deg) translateY(34dp); }
-		.reload u:nth-child(10) { transform: rotate(342deg) translateY(34dp); }
-		.reload u:nth-child(11) { transform: rotate(0deg)   translateY(34dp); }
-		.reload u:nth-child(12) { transform: rotate(18deg)  translateY(34dp); }
-		.reload u:nth-child(13) { transform: rotate(36deg)  translateY(34dp); }
-		.reload u:nth-child(14) { transform: rotate(54deg)  translateY(34dp); }
-		.reload u:nth-child(15) { transform: rotate(72deg)  translateY(34dp); }
-		.reload u:nth-child(16) { transform: rotate(90deg)  translateY(34dp); }
-		.reload u:nth-child(17) { transform: rotate(108deg) translateY(34dp); }
-		.reload u:nth-child(18) { transform: rotate(126deg) translateY(34dp); }
-		.reload u:nth-child(19) { transform: rotate(144deg) translateY(34dp); }
-		.reload u:nth-child(20) { transform: rotate(162deg) translateY(34dp); }
+		.crosshair-reload u.on { background-color: #ffd23f; }
+		.crosshair-reload u:nth-child(1)  { transform: rotate(180deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(2)  { transform: rotate(198deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(3)  { transform: rotate(216deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(4)  { transform: rotate(234deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(5)  { transform: rotate(252deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(6)  { transform: rotate(270deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(7)  { transform: rotate(288deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(8)  { transform: rotate(306deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(9)  { transform: rotate(324deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(10) { transform: rotate(342deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(11) { transform: rotate(0deg)   translateY(34dp); }
+		.crosshair-reload u:nth-child(12) { transform: rotate(18deg)  translateY(34dp); }
+		.crosshair-reload u:nth-child(13) { transform: rotate(36deg)  translateY(34dp); }
+		.crosshair-reload u:nth-child(14) { transform: rotate(54deg)  translateY(34dp); }
+		.crosshair-reload u:nth-child(15) { transform: rotate(72deg)  translateY(34dp); }
+		.crosshair-reload u:nth-child(16) { transform: rotate(90deg)  translateY(34dp); }
+		.crosshair-reload u:nth-child(17) { transform: rotate(108deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(18) { transform: rotate(126deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(19) { transform: rotate(144deg) translateY(34dp); }
+		.crosshair-reload u:nth-child(20) { transform: rotate(162deg) translateY(34dp); }
 
 		/* ---- Hit markers ---- */
 
 		/* Three kinds, three silhouettes, so they read in any colour vision: small ticks that spring out for
 		   a hit, gold ticks with a ring closing in for a headshot, and a larger, heavier red X that holds
 		   for a kill. */
-		.fb { opacity: 0; }
+		.crosshair-marker { opacity: 0; }
 
-		.fb .tick {
+		.crosshair-marker .crosshair-tick {
 			left: -2.25dp;
 			width: 2.5dp;
 			height: 8dp;
@@ -281,20 +282,20 @@
 			background-color: #ffffff;
 			transform-origin: 2.25dp 0dp;
 		}
-		.fb .tick:nth-child(1) { transform: rotate(45deg)  translateY(7dp); }
-		.fb .tick:nth-child(2) { transform: rotate(135deg) translateY(7dp); }
-		.fb .tick:nth-child(3) { transform: rotate(225deg) translateY(7dp); }
-		.fb .tick:nth-child(4) { transform: rotate(315deg) translateY(7dp); }
+		.crosshair-marker .crosshair-tick:nth-child(1) { transform: rotate(45deg)  translateY(7dp); }
+		.crosshair-marker .crosshair-tick:nth-child(2) { transform: rotate(135deg) translateY(7dp); }
+		.crosshair-marker .crosshair-tick:nth-child(3) { transform: rotate(225deg) translateY(7dp); }
+		.crosshair-marker .crosshair-tick:nth-child(4) { transform: rotate(315deg) translateY(7dp); }
 
-		.fb .hoop { display: none; border-radius: 50%; }
-		.fb .hoop.lit  { left: -18dp; top: -18dp; width: 36dp; height: 36dp; border-width: 3dp; border-color: #ffd23f; }
-		.fb .hoop.ink1 { left: -20dp; top: -20dp; width: 40dp; height: 40dp; border-width: 2dp; border-color: #000000b0; }
-		.fb .hoop.ink2 { left: -15dp; top: -15dp; width: 30dp; height: 30dp; border-width: 1.5dp; border-color: #000000b0; }
+		.crosshair-marker .crosshair-hoop { display: none; border-radius: 50%; }
+		.crosshair-marker .crosshair-hoop.crosshair-hoop-lit  { left: -18dp; top: -18dp; width: 36dp; height: 36dp; border-width: 3dp; border-color: #ffd23f; }
+		.crosshair-marker .crosshair-hoop.crosshair-hoop-ink1 { left: -20dp; top: -20dp; width: 40dp; height: 40dp; border-width: 2dp; border-color: #000000b0; }
+		.crosshair-marker .crosshair-hoop.crosshair-hoop-ink2 { left: -15dp; top: -15dp; width: 30dp; height: 30dp; border-width: 1.5dp; border-color: #000000b0; }
 
-		.fb.head .tick { background-color: #ffd23f; }
-		.fb.head .hoop { display: block; }
+		.crosshair-marker.crosshair-head .crosshair-tick { background-color: #ffd23f; }
+		.crosshair-marker.crosshair-head .crosshair-hoop { display: block; }
 
-		.fb.kill .tick {
+		.crosshair-marker.crosshair-kill .crosshair-tick {
 			left: -3dp;
 			width: 4dp;
 			height: 13dp;
@@ -304,12 +305,12 @@
 
 		/* The base style is the end of each animation, invisible, because there is no fill mode. A change
 		   to `animation` is what restarts it, so the flipped half runs a millisecond longer. */
-		.fb.hit       { animation: 0.18s cubic-out xh-hit; }
-		.fb.hit.flip  { animation: 0.181s cubic-out xh-hit; }
-		.fb.head      { animation: 0.3s circular-out xh-head; }
-		.fb.head.flip { animation: 0.301s circular-out xh-head; }
-		.fb.kill      { animation: 0.45s cubic-out xh-kill; }
-		.fb.kill.flip { animation: 0.451s cubic-out xh-kill; }
+		.crosshair-marker.crosshair-hit       { animation: 0.18s cubic-out xh-hit; }
+		.crosshair-marker.crosshair-hit.crosshair-flip  { animation: 0.181s cubic-out xh-hit; }
+		.crosshair-marker.crosshair-head      { animation: 0.3s circular-out xh-head; }
+		.crosshair-marker.crosshair-head.crosshair-flip { animation: 0.301s circular-out xh-head; }
+		.crosshair-marker.crosshair-kill      { animation: 0.45s cubic-out xh-kill; }
+		.crosshair-marker.crosshair-kill.crosshair-flip { animation: 0.451s cubic-out xh-kill; }
 
 		@keyframes xh-hit {
 			from { opacity: 1; transform: scale(0.7); }
@@ -336,89 +337,89 @@
 		   itself: markers fade in place and nothing slides. */
 		@media (theme: reduced-motion)
 		{
-			.tier, .xh .hold, .reload u { transition: none; }
-			.fb.hit       { animation: 0.18s linear xh-fade; }
-			.fb.hit.flip  { animation: 0.181s linear xh-fade; }
-			.fb.head      { animation: 0.3s linear xh-fade; }
-			.fb.head.flip { animation: 0.301s linear xh-fade; }
-			.fb.kill      { animation: 0.45s linear xh-fade; }
-			.fb.kill.flip { animation: 0.451s linear xh-fade; }
+			.crosshair-tier, .crosshair .crosshair-hold, .crosshair-reload u { transition: none; }
+			.crosshair-marker.crosshair-hit       { animation: 0.18s linear xh-fade; }
+			.crosshair-marker.crosshair-hit.crosshair-flip  { animation: 0.181s linear xh-fade; }
+			.crosshair-marker.crosshair-head      { animation: 0.3s linear xh-fade; }
+			.crosshair-marker.crosshair-head.crosshair-flip { animation: 0.301s linear xh-fade; }
+			.crosshair-marker.crosshair-kill      { animation: 0.45s linear xh-fade; }
+			.crosshair-marker.crosshair-kill.crosshair-flip { animation: 0.451s linear xh-fade; }
 		}
 	</style>
 </head>
 
 <body data-model="crosshair">
-<div class="xh" folio-hidden
-	data-class-shown="bShown"
-	data-class-cant-fire="bCantFire"
-	data-class-enemy="Target == 'enemy'"
-	data-class-friend="Target == 'friend'"
-	data-class-tint="bEnemyColor"
+<div class="crosshair" folio-hidden
+	data-class-crosshair-shown="bShown"
+	data-class-crosshair-cant-fire="bCantFire"
+	data-class-crosshair-enemy="Target == 'enemy'"
+	data-class-crosshair-friend="Target == 'friend'"
+	data-class-crosshair-tint="bEnemyColor"
 	data-attr-style="'--color: ' + Color + '; --enemy: ' + EnemyColor
 		+ '; --ink: rgba(0, 0, 0, ' + (bOutline ? OutlineOpacity * 255 : 0) + '); --o: ' + (bOutline ? OutlineThickness : 0)
 		+ 'dp; --in-len: ' + InnerLength + 'dp; --in-t: ' + InnerThickness + 'dp; --in-op: ' + InnerOpacity
 		+ '; --out-len: ' + OuterLength + 'dp; --out-t: ' + OuterThickness + 'dp; --out-op: ' + OuterOpacity
 		+ '; --dot: ' + DotSize + 'dp; --dot-op: ' + DotOpacity + '; transform: scale(' + Scale + ');'">
 
-	<div class="pt aim">
-		<div class="pt tier outer" data-if="bLines &amp;&amp; bOuter">
-			<u class="n"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
-			<u class="e"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
-			<u class="s"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
-			<u class="w"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+	<div class="crosshair-point crosshair-aim">
+		<div class="crosshair-point crosshair-tier crosshair-outer" data-if="bLines &amp;&amp; bOuter">
+			<u class="crosshair-n"><u class="crosshair-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+			<u class="crosshair-e"><u class="crosshair-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+			<u class="crosshair-s"><u class="crosshair-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+			<u class="crosshair-w"><u class="crosshair-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
 		</div>
 
-		<div class="pt tier inner" data-if="bLines &amp;&amp; bInner">
-			<u class="n"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
-			<u class="e"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
-			<u class="s"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
-			<u class="w"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+		<div class="crosshair-point crosshair-tier crosshair-inner" data-if="bLines &amp;&amp; bInner">
+			<u class="crosshair-n"><u class="crosshair-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+			<u class="crosshair-e"><u class="crosshair-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+			<u class="crosshair-s"><u class="crosshair-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+			<u class="crosshair-w"><u class="crosshair-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
 		</div>
 
-		<u class="dot" data-if="bLines &amp;&amp; bDot"/>
+		<u class="crosshair-dot" data-if="bLines &amp;&amp; bDot"/>
 
-		<div class="pt brackets" data-if="Motif == 'brackets'">
-			<u class="ne"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
-			<u class="se"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
-			<u class="sw"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
-			<u class="nw"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
+		<div class="crosshair-point crosshair-brackets" data-if="Motif == 'brackets'">
+			<u class="crosshair-ne"><u class="crosshair-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-mark-lit"/></u></u>
+			<u class="crosshair-se"><u class="crosshair-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-mark-lit"/></u></u>
+			<u class="crosshair-sw"><u class="crosshair-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-mark-lit"/></u></u>
+			<u class="crosshair-nw"><u class="crosshair-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-mark-lit"/></u></u>
 		</div>
 
-		<div class="pt ring" data-if="Motif == 'ring'">
-			<u class="mk-ink"><u class="mk-lit"/></u>
+		<div class="crosshair-point crosshair-ring" data-if="Motif == 'ring'">
+			<u class="crosshair-mark-ink"><u class="crosshair-mark-lit"/></u>
 		</div>
 
-		<div class="pt precision" data-if="Motif == 'precision'">
-			<u class="hair h"/><u class="hair v"/>
-			<u class="ne"><u class="pip"/></u><u class="se"><u class="pip"/></u>
-			<u class="sw"><u class="pip"/></u><u class="nw"><u class="pip"/></u>
+		<div class="crosshair-point crosshair-precision" data-if="Motif == 'precision'">
+			<u class="crosshair-hair crosshair-h"/><u class="crosshair-hair crosshair-v"/>
+			<u class="crosshair-ne"><u class="crosshair-pip"/></u><u class="crosshair-se"><u class="crosshair-pip"/></u>
+			<u class="crosshair-sw"><u class="crosshair-pip"/></u><u class="crosshair-nw"><u class="crosshair-pip"/></u>
 		</div>
 
-		<u class="mk-dot" data-if="!bLines &amp;&amp; Motif != 'none'"/>
+		<u class="crosshair-mark-dot" data-if="!bLines &amp;&amp; Motif != 'none'"/>
 	</div>
 
-	<u class="hold l"/><u class="hold r"/>
+	<u class="crosshair-hold crosshair-hold-l"/><u class="crosshair-hold crosshair-hold-r"/>
 
-	<div class="pt reload" data-if="bReloading">
-		<u data-class-on="Reload &gt;= 0.05"/><u data-class-on="Reload &gt;= 0.1"/>
-		<u data-class-on="Reload &gt;= 0.15"/><u data-class-on="Reload &gt;= 0.2"/>
-		<u data-class-on="Reload &gt;= 0.25"/><u data-class-on="Reload &gt;= 0.3"/>
-		<u data-class-on="Reload &gt;= 0.35"/><u data-class-on="Reload &gt;= 0.4"/>
-		<u data-class-on="Reload &gt;= 0.45"/><u data-class-on="Reload &gt;= 0.5"/>
-		<u data-class-on="Reload &gt;= 0.55"/><u data-class-on="Reload &gt;= 0.6"/>
-		<u data-class-on="Reload &gt;= 0.65"/><u data-class-on="Reload &gt;= 0.7"/>
-		<u data-class-on="Reload &gt;= 0.75"/><u data-class-on="Reload &gt;= 0.8"/>
-		<u data-class-on="Reload &gt;= 0.85"/><u data-class-on="Reload &gt;= 0.9"/>
-		<u data-class-on="Reload &gt;= 0.95"/><u data-class-on="Reload &gt;= 1"/>
+	<div class="crosshair-point crosshair-reload" data-if="bReloading">
+		<u data-class-crosshair-on="Reload &gt;= 0.05"/><u data-class-crosshair-on="Reload &gt;= 0.1"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.15"/><u data-class-crosshair-on="Reload &gt;= 0.2"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.25"/><u data-class-crosshair-on="Reload &gt;= 0.3"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.35"/><u data-class-crosshair-on="Reload &gt;= 0.4"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.45"/><u data-class-crosshair-on="Reload &gt;= 0.5"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.55"/><u data-class-crosshair-on="Reload &gt;= 0.6"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.65"/><u data-class-crosshair-on="Reload &gt;= 0.7"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.75"/><u data-class-crosshair-on="Reload &gt;= 0.8"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.85"/><u data-class-crosshair-on="Reload &gt;= 0.9"/>
+		<u data-class-crosshair-on="Reload &gt;= 0.95"/><u data-class-crosshair-on="Reload &gt;= 1"/>
 	</div>
 
-	<div class="pt fb"
-		data-class-hit="Hit == 'hit'"
-		data-class-head="Hit == 'head'"
-		data-class-kill="Hit == 'kill'"
-		data-class-flip="bHitFlip">
-		<u class="tick"/><u class="tick"/><u class="tick"/><u class="tick"/>
-		<u class="hoop ink1"/><u class="hoop lit"/><u class="hoop ink2"/>
+	<div class="crosshair-point crosshair-marker"
+		data-class-crosshair-hit="Hit == 'hit'"
+		data-class-crosshair-head="Hit == 'head'"
+		data-class-crosshair-kill="Hit == 'kill'"
+		data-class-crosshair-flip="bHitFlip">
+		<u class="crosshair-tick"/><u class="crosshair-tick"/><u class="crosshair-tick"/><u class="crosshair-tick"/>
+		<u class="crosshair-hoop crosshair-hoop-ink1"/><u class="crosshair-hoop crosshair-hoop-lit"/><u class="crosshair-hoop crosshair-hoop-ink2"/>
 	</div>
 </div>
 </body>

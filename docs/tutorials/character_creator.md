@@ -13,7 +13,7 @@ The markup is the `character_creator.rml` recipe, with a mock in `UI/mock/charac
 Copy `rcss/recipes/character_creator.rml` into your `UI/screens/` and change the preview's source to a texture name:
 
 ```html
-<img class="preview" src="folio://creator/preview" folio-label="Character preview"
+<img class="character-creator-preview" src="folio://creator/preview" folio-label="Character preview"
 	data-event-drag="Turn(ev.mouse_delta_x)"/>
 ```
 
@@ -216,7 +216,7 @@ The **LB** and **RB** glyphs beside the tabs show only while a pad is in use.
 ## Tune it
 
 - **Categories:** `Categories` in the model. A category can show any of the three kinds of option.
-- **Preview size:** `height` on `.preview`.
+- **Preview size:** `height` on `.character-creator-preview`.
 - **Turn speed:** the `0.5f` in `Turn`, and the trigger step.
-- **Swatch size:** `.swatch`, and `.picked`'s `left` and `top`, which centre the picked mark.
+- **Swatch size:** `.character-creator-swatch`, and `.character-creator-picked-mark`'s `left` and `top`, which centre the picked mark.
 - **Lighting and background:** the capture rig, covered in [a paper doll](paper_doll.md).

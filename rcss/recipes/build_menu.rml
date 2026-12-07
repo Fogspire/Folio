@@ -53,20 +53,20 @@
 
 		/* Bottom-right, inside the safe area. Only the panel takes the mouse; clicks elsewhere reach
 		   the game when the widget passes empty space through. */
-		.build {
+		.build-menu {
 			position: absolute;
 			right: 5%;
 			bottom: 5%;
 			pointer-events: auto;
 		}
 
-		.cats {
+		.build-menu-categories {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
 			margin-bottom: 12dp;
 		}
-		.cat {
+		.build-menu-category {
 			padding: 6dp 14dp;
 			margin-right: 4dp;
 			border-radius: 6dp;
@@ -76,15 +76,15 @@
 		}
 
 		/* The shoulder hints only show for a pad, which is what switches categories with them. */
-		.shoulder { display: none; font-size: 0.8rem; }
-		.shoulder.left  { margin-right: 10dp; }
-		.shoulder.right { margin-left: 6dp; }
-		body.folio-input-gamepad .shoulder { display: inline-block; }
+		.build-menu-shoulder { display: none; font-size: 0.8rem; }
+		.build-menu-shoulder.build-menu-shoulder-left  { margin-right: 10dp; }
+		.build-menu-shoulder.build-menu-shoulder-right { margin-left: 6dp; }
+		body.folio-input-gamepad .build-menu-shoulder { display: inline-block; }
 
-		.body-row { display: flex; flex-direction: row; align-items: flex-start; }
+		.build-menu-body { display: flex; flex-direction: row; align-items: flex-start; }
 
 		/* Four 84dp columns with 8dp between. */
-		.grid {
+		.build-menu-grid {
 			display: flex;
 			flex-direction: row;
 			flex-wrap: wrap;
@@ -92,7 +92,7 @@
 			gap: 8dp;
 		}
 
-		.tile {
+		.build-menu-tile {
 			position: relative;
 			width: 84dp;
 			height: 96dp;
@@ -100,14 +100,14 @@
 			nav: auto;
 		}
 
-		.art {
+		.build-menu-art {
 			position: absolute;
 			left: 20dp;
 			top: 14dp;
 			width: 40dp;
 			height: 40dp;
 		}
-		.art path, .q-art path {
+		.build-menu-art path, .build-menu-queue-art path {
 			position: absolute;
 			display: block;
 			left: 0;
@@ -119,11 +119,11 @@
 			path-join: round;
 			path-fill: #e8e8f0;
 		}
-		.q-art path { path-width: 1dp; }
-		.tile.short .art { opacity: 0.35; }
+		.build-menu-queue-art path { path-width: 1dp; }
+		.build-menu-tile.build-menu-short .build-menu-art { opacity: 0.35; }
 
 		/* The key that builds it, in the corner. Hidden for a pad, which has no letter keys. */
-		.key {
+		.build-menu-key {
 			position: absolute;
 			left: 4dp;
 			top: 4dp;
@@ -135,9 +135,9 @@
 			line-height: 18dp;
 			text-align: center;
 		}
-		body.folio-input-gamepad .key { display: none; }
+		body.folio-input-gamepad .build-menu-key { display: none; }
 
-		.lock {
+		.build-menu-lock {
 			position: absolute;
 			display: block;
 			right: 6dp;
@@ -148,7 +148,7 @@
 			path-fill: #ff9a9a;
 		}
 
-		.costs {
+		.build-menu-costs {
 			position: absolute;
 			left: 0;
 			right: 0;
@@ -159,8 +159,8 @@
 			font-size: 0.7rem;
 			font-weight: bold;
 		}
-		.cost { display: flex; flex-direction: row; align-items: center; margin: 0dp 3dp; }
-		.coin, .tree {
+		.build-menu-cost { display: flex; flex-direction: row; align-items: center; margin: 0dp 3dp; }
+		.build-menu-gold, .build-menu-wood {
 			display: block;
 			width: 12dp;
 			height: 12dp;
@@ -169,27 +169,27 @@
 			path-width: 1dp;
 		}
 		/* The theme's danger red is too dark on a raised tile, so a short cost has its own. */
-		.cost.short-cost { color: #ff9a9a; }
-		.coin { path-fill: #f2c14e; }
-		.tree { path-fill: #9bc46a; }
+		.build-menu-cost.build-menu-short-cost { color: #ff9a9a; }
+		.build-menu-gold { path-fill: #f2c14e; }
+		.build-menu-wood { path-fill: #9bc46a; }
 
-		.details {
+		.build-menu-details {
 			width: 220dp;
 			min-height: 200dp;
 			margin-left: 16dp;
 		}
-		.details-cost { display: flex; flex-direction: row; align-items: center; margin-top: 10dp; }
-		.details-cost .cost { margin: 0dp 12dp 0dp 0dp; }
-		.details-line { margin-top: 8dp; }
+		.build-menu-details-cost { display: flex; flex-direction: row; align-items: center; margin-top: 10dp; }
+		.build-menu-details-cost .build-menu-cost { margin: 0dp 12dp 0dp 0dp; }
+		.build-menu-details-line { margin-top: 8dp; }
 
-		.queue {
+		.build-menu-queue {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
 			margin-top: 14dp;
 		}
-		.queue-label { width: 72dp; }
-		.slot {
+		.build-menu-queue-label { width: 72dp; }
+		.build-menu-queue-slot {
 			position: relative;
 			width: 56dp;
 			height: 64dp;
@@ -197,7 +197,7 @@
 			border-radius: 6dp;
 			nav: auto;
 		}
-		.q-art {
+		.build-menu-queue-art {
 			position: absolute;
 			left: 13dp;
 			top: 5dp;
@@ -205,7 +205,7 @@
 			height: 30dp;
 		}
 		/* Progress is a scale on a fixed box, so the bar never asks for layout. */
-		.q-track {
+		.build-menu-queue-track {
 			position: absolute;
 			left: 6dp;
 			right: 6dp;
@@ -213,13 +213,13 @@
 			height: 4dp;
 			border-radius: 2dp;
 		}
-		.q-fill {
+		.build-menu-queue-fill {
 			width: 100%;
 			height: 4dp;
 			border-radius: 2dp;
 			transform-origin: 0% 50%;
 		}
-		.q-time {
+		.build-menu-queue-time {
 			position: absolute;
 			left: 0;
 			right: 0;
@@ -229,43 +229,43 @@
 			font-size: 0.6rem;
 			font-weight: bold;
 		}
-		.q-count { margin-left: 4dp; }
+		.build-menu-queue-count { margin-left: 4dp; }
 
-		.prompts { margin-top: 14dp; }
-		.prompt-pad { display: none; }
-		body.folio-input-gamepad .prompt-pad { display: flex; }
-		body.folio-input-gamepad .prompt-keys { display: none; }
+		.build-menu-prompts { margin-top: 14dp; }
+		.build-menu-pad-prompts { display: none; }
+		body.folio-input-gamepad .build-menu-pad-prompts { display: flex; }
+		body.folio-input-gamepad .build-menu-key-prompts { display: none; }
 
 		@media (theme: high-contrast)
 		{
-			.cost.short-cost { color: #ffd0d0; }
+			.build-menu-cost.build-menu-short-cost { color: #ffd0d0; }
 		}
 	</style>
 </head>
 
 <body data-model="build_menu">
-	<div class="build panel">
+	<div class="build-menu panel">
 		<div class="panel-body">
-			<div class="cats">
-				<span class="shoulder left prompt"><span class="pg pg-bumper" data-noloc>LB</span></span>
-				<span class="cat focusable c-muted" data-for="c : Categories"
+			<div class="build-menu-categories">
+				<span class="build-menu-shoulder build-menu-shoulder-left prompt"><span class="pg pg-bumper" data-noloc>LB</span></span>
+				<span class="build-menu-category focusable c-muted" data-for="c : Categories"
 					data-class-c-raised="it_index == Category"
 					data-class-c-text="it_index == Category"
 					data-class-c-muted="it_index != Category"
 					data-event-click="SetCategory(it_index)">{{ c.Name }}</span>
-				<span class="shoulder right prompt"><span class="pg pg-bumper" data-noloc>RB</span></span>
+				<span class="build-menu-shoulder build-menu-shoulder-right prompt"><span class="pg pg-bumper" data-noloc>RB</span></span>
 			</div>
 
-			<div class="body-row">
-				<div class="grid">
-					<div class="tile focusable c-raised" data-for="it : Items" autofocus
-						data-class-short="!it.bAvailable"
+			<div class="build-menu-body">
+				<div class="build-menu-grid">
+					<div class="build-menu-tile focusable c-raised" data-for="it : Items" autofocus
+						data-class-build-menu-short="!it.bAvailable"
 						data-attr-folio-label="it.Name"
 						data-attr-folio-description="it.Reason"
 						data-event-focus="SelectItem(it_index)"
 						data-event-mouseover="SelectItem(it_index)"
 						data-event-click="Build(it_index)">
-						<div class="art" folio-hidden>
+						<div class="build-menu-art" folio-hidden>
 							<path data-if="it.Icon == 'spear'" viewbox="0 0 24 24" d="M 12 1 L 15.5 8.5 L 13.4 8.5 L 13.4 23 L 10.6 23 L 10.6 8.5 L 8.5 8.5 Z"/>
 							<path data-if="it.Icon == 'bow'" viewbox="0 0 24 24" d="M 5.5 1.5 C 19 4.5 19 19.5 5.5 22.5 L 7.5 19 C 13.8 16 13.8 8 7.5 5 Z M 2.5 10.8 L 16.5 10.8 L 16.5 8.3 L 22 12 L 16.5 15.7 L 16.5 13.2 L 2.5 13.2 Z"/>
 							<path data-if="it.Icon == 'sword'" viewbox="0 0 24 24" d="M 18.5 2.5 L 21.5 2.5 L 21.5 5.5 L 10.5 16.5 L 7.5 13.5 Z M 5 12.5 L 11.5 19 L 10 20.5 L 8 18.5 L 4.5 22 L 2 19.5 L 5.5 16 L 3.5 14 Z"/>
@@ -274,43 +274,43 @@
 							<path data-if="it.Icon == 'tower'" viewbox="0 0 24 24" d="M 4 22 L 4 8 L 7 8 L 7 4 L 9.5 4 L 9.5 8 L 10.75 8 L 10.75 4 L 13.25 4 L 13.25 8 L 14.5 8 L 14.5 4 L 17 4 L 17 8 L 20 8 L 20 22 Z"/>
 							<path data-if="it.Icon == 'cross'" viewbox="0 0 24 24" d="M 9.25 3 L 14.75 3 L 14.75 9.25 L 21 9.25 L 21 14.75 L 14.75 14.75 L 14.75 21 L 9.25 21 L 9.25 14.75 L 3 14.75 L 3 9.25 L 9.25 9.25 Z"/>
 						</div>
-						<span class="key c-sunken c-muted" data-noloc>{{ it.Hotkey }}</span>
-						<path class="lock c-danger" data-if="!it.bAvailable" folio-hidden fill-rule="evenodd" viewbox="0 0 14 16"
+						<span class="build-menu-key c-sunken c-muted" data-noloc>{{ it.Hotkey }}</span>
+						<path class="build-menu-lock c-danger" data-if="!it.bAvailable" folio-hidden fill-rule="evenodd" viewbox="0 0 14 16"
 							d="M 2 7 L 12 7 L 12 15.5 L 2 15.5 Z M 4 7 L 4 4.5 A 3 3 0 0 1 10 4.5 L 10 7 L 8.4 7 L 8.4 4.6 A 1.4 1.4 0 0 0 5.6 4.6 L 5.6 7 Z"/>
-						<div class="costs">
-							<span class="cost c-text" data-if="it.Gold &gt; 0" data-class-short-cost="it.bGoldShort">
-								<path class="coin" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 A 4.5 4.5 0 1 1 5 9.5 A 4.5 4.5 0 1 1 5 0.5 Z"/><span data-noloc>{{ it.Gold }}</span>
+						<div class="build-menu-costs">
+							<span class="build-menu-cost c-text" data-if="it.Gold &gt; 0" data-class-build-menu-short-cost="it.bGoldShort">
+								<path class="build-menu-gold" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 A 4.5 4.5 0 1 1 5 9.5 A 4.5 4.5 0 1 1 5 0.5 Z"/><span data-noloc>{{ it.Gold }}</span>
 							</span>
-							<span class="cost c-text" data-if="it.Wood &gt; 0" data-class-short-cost="it.bWoodShort">
-								<path class="tree" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 L 9.2 7 L 6 7 L 6 9.5 L 4 9.5 L 4 7 L 0.8 7 Z"/><span data-noloc>{{ it.Wood }}</span>
+							<span class="build-menu-cost c-text" data-if="it.Wood &gt; 0" data-class-build-menu-short-cost="it.bWoodShort">
+								<path class="build-menu-wood" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 L 9.2 7 L 6 7 L 6 9.5 L 4 9.5 L 4 7 L 0.8 7 Z"/><span data-noloc>{{ it.Wood }}</span>
 							</span>
 						</div>
 					</div>
 					<div class="t-label c-muted" data-if="Items.size == 0" data-loc="build_none">Nothing to build here yet.</div>
 				</div>
 
-				<div class="details">
+				<div class="build-menu-details">
 					<div class="t-heading c-text">{{ SelectedName }}</div>
-					<div class="details-line t-small c-muted">{{ SelectedText }}</div>
-					<div class="details-cost t-label">
-						<span class="cost c-text" data-if="SelectedGold &gt; 0">
-							<path class="coin" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 A 4.5 4.5 0 1 1 5 9.5 A 4.5 4.5 0 1 1 5 0.5 Z"/><span data-noloc>{{ SelectedGold }}</span>
+					<div class="build-menu-details-line t-small c-muted">{{ SelectedText }}</div>
+					<div class="build-menu-details-cost t-label">
+						<span class="build-menu-cost c-text" data-if="SelectedGold &gt; 0">
+							<path class="build-menu-gold" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 A 4.5 4.5 0 1 1 5 9.5 A 4.5 4.5 0 1 1 5 0.5 Z"/><span data-noloc>{{ SelectedGold }}</span>
 						</span>
-						<span class="cost c-text" data-if="SelectedWood &gt; 0">
-							<path class="tree" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 L 9.2 7 L 6 7 L 6 9.5 L 4 9.5 L 4 7 L 0.8 7 Z"/><span data-noloc>{{ SelectedWood }}</span>
+						<span class="build-menu-cost c-text" data-if="SelectedWood &gt; 0">
+							<path class="build-menu-wood" folio-hidden viewbox="0 0 10 10" d="M 5 0.5 L 9.2 7 L 6 7 L 6 9.5 L 4 9.5 L 4 7 L 0.8 7 Z"/><span data-noloc>{{ SelectedWood }}</span>
 						</span>
-						<span class="cost c-muted"><span data-noloc>{{ SelectedTime }}</span></span>
+						<span class="build-menu-cost c-muted"><span data-noloc>{{ SelectedTime }}</span></span>
 					</div>
-					<div class="details-line t-label c-danger" data-if="SelectedReason != ''">{{ SelectedReason }}</div>
+					<div class="build-menu-details-line t-label c-danger" data-if="SelectedReason != ''">{{ SelectedReason }}</div>
 				</div>
 			</div>
 
-			<div class="queue">
-				<span class="queue-label t-caption c-dim" data-loc="build_queue">Queue</span>
-				<div class="slot focusable c-sunken" data-for="q : Queue"
+			<div class="build-menu-queue">
+				<span class="build-menu-queue-label t-caption c-dim" data-loc="build_queue">Queue</span>
+				<div class="build-menu-queue-slot focusable c-sunken" data-for="q : Queue"
 					data-attr-folio-label="q.Name"
 					data-event-click="Cancel(it_index)">
-					<div class="q-art" folio-hidden>
+					<div class="build-menu-queue-art" folio-hidden>
 						<path data-if="q.Icon == 'spear'" viewbox="0 0 24 24" d="M 12 1 L 15.5 8.5 L 13.4 8.5 L 13.4 23 L 10.6 23 L 10.6 8.5 L 8.5 8.5 Z"/>
 						<path data-if="q.Icon == 'bow'" viewbox="0 0 24 24" d="M 5.5 1.5 C 19 4.5 19 19.5 5.5 22.5 L 7.5 19 C 13.8 16 13.8 8 7.5 5 Z M 2.5 10.8 L 16.5 10.8 L 16.5 8.3 L 22 12 L 16.5 15.7 L 16.5 13.2 L 2.5 13.2 Z"/>
 						<path data-if="q.Icon == 'sword'" viewbox="0 0 24 24" d="M 18.5 2.5 L 21.5 2.5 L 21.5 5.5 L 10.5 16.5 L 7.5 13.5 Z M 5 12.5 L 11.5 19 L 10 20.5 L 8 18.5 L 4.5 22 L 2 19.5 L 5.5 16 L 3.5 14 Z"/>
@@ -319,20 +319,20 @@
 						<path data-if="q.Icon == 'tower'" viewbox="0 0 24 24" d="M 4 22 L 4 8 L 7 8 L 7 4 L 9.5 4 L 9.5 8 L 10.75 8 L 10.75 4 L 13.25 4 L 13.25 8 L 14.5 8 L 14.5 4 L 17 4 L 17 8 L 20 8 L 20 22 Z"/>
 						<path data-if="q.Icon == 'cross'" viewbox="0 0 24 24" d="M 9.25 3 L 14.75 3 L 14.75 9.25 L 21 9.25 L 21 14.75 L 14.75 14.75 L 14.75 21 L 9.25 21 L 9.25 14.75 L 3 14.75 L 3 9.25 L 9.25 9.25 Z"/>
 					</div>
-					<span class="q-time c-text" data-if="it_index == 0" data-noloc>{{ q.Remaining }}</span>
-					<div class="q-track c-raised" data-if="it_index == 0">
-						<div class="q-fill c-fill-accent" data-style-transform="'scaleX(' + q.Progress + ')'"></div>
+					<span class="build-menu-queue-time c-text" data-if="it_index == 0" data-noloc>{{ q.Remaining }}</span>
+					<div class="build-menu-queue-track c-raised" data-if="it_index == 0">
+						<div class="build-menu-queue-fill c-fill-accent" data-style-transform="'scaleX(' + q.Progress + ')'"></div>
 					</div>
 				</div>
-				<span class="q-count t-label c-dim" data-noloc>{{ Queue.size }}/{{ QueueMax }}</span>
+				<span class="build-menu-queue-count t-label c-dim" data-noloc>{{ Queue.size }}/{{ QueueMax }}</span>
 			</div>
 
-			<div class="prompts">
-				<div class="prompt-row prompt-keys">
+			<div class="build-menu-prompts">
+				<div class="prompt-row build-menu-key-prompts">
 					<span class="prompt"><span class="pg pg-key" data-noloc>ENTER</span><span class="pg-label" data-loc="build_build">Build</span></span>
 					<span class="prompt"><span class="pg pg-key" data-noloc>ESC</span><span class="pg-label" data-loc="build_close">Close</span></span>
 				</div>
-				<div class="prompt-row prompt-pad">
+				<div class="prompt-row build-menu-pad-prompts">
 					<span class="prompt"><span class="pg pg-face" data-noloc>A</span><span class="pg-label" data-loc="build_build_pad">Build</span></span>
 					<span class="prompt"><span class="pg pg-face" data-noloc>B</span><span class="pg-label" data-loc="build_close_pad">Close</span></span>
 				</div>

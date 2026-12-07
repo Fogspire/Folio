@@ -181,8 +181,8 @@ Bind the panel as `selection` and host it like any HUD document, with `SetPassTh
 
 ## Tune it
 
-- **Health colours:** `.hp-fill`, `.hp-fill.hurt` below 60% and `.hp-fill.low` below 30%. The bar's length shows the health, so the colour is a second cue.
-- **Portraits:** a `<path>` per kind in a 24-unit box under `.art`. Replace them with sprites from your atlas: `<img data-attr-sprite="u.Kind"/>`.
-- **How many per row:** the panel is 760dp wide and a portrait 52dp with its margin. Change `.selection`'s `width` and its `margin-left` together.
-- **Stats:** each is a `.stat` with a caption and a value. Add or remove them in the single-unit block.
-- **Gap between types:** `margin-left` on `.unit.group-start`.
+- **Health colours:** `.unit-selection-health-fill`, `.unit-selection-health-fill.unit-selection-hurt` below 60% and `.unit-selection-health-fill.unit-selection-low` below 30%. The bar's length shows the health, so the colour is a second cue.
+- **Portraits:** a `<path>` per kind in a 24-unit box under `.unit-selection-art`. Replace them with sprites from your atlas: `<img data-attr-sprite="u.Kind"/>`.
+- **How many per row:** the panel is 760dp wide and a portrait 52dp with its margin. Change `.unit-selection`'s `width` and its `margin-left` together.
+- **Stats:** each is a `.unit-selection-stat` with a caption and a value. Add or remove them in the single-unit block.
+- **Gap between types:** `margin-left` on `.unit-selection-unit.unit-selection-group-start`.

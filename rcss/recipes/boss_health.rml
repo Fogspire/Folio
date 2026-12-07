@@ -34,7 +34,7 @@
 			focus: none;
 		}
 
-		.boss {
+		.boss-health {
 			position: absolute;
 			left: 50%;
 			bottom: 72dp;
@@ -44,7 +44,7 @@
 		}
 
 		/* The base transform is the end of the rise: an animation has no fill mode. */
-		.boss.shown {
+		.boss-health.boss-health-shown {
 			visibility: visible;
 			transform: translateY(0dp);
 			animation: 0.35s cubic-out boss-rise;
@@ -55,7 +55,7 @@
 			to   { transform: translateY(0dp); }
 		}
 
-		.head {
+		.boss-health-head {
 			display: flex;
 			flex-direction: row;
 			align-items: flex-end;
@@ -63,7 +63,7 @@
 			margin: 0 2dp 6dp 2dp;
 		}
 
-		.name {
+		.boss-health-name {
 			font-size: 1.1rem;
 			font-weight: 700;
 			letter-spacing: 1dp;
@@ -72,7 +72,7 @@
 			font-effect: outline(1dp #000000c0);
 		}
 
-		.phase {
+		.boss-health-phase {
 			font-size: 0.85rem;
 			font-weight: 600;
 			font-style: italic;
@@ -81,7 +81,7 @@
 			transform: translateX(0dp);
 			animation: 0.5s cubic-out phase-text;
 		}
-		.flip .phase { animation: 0.501s cubic-out phase-text; }
+		.boss-health-flip .boss-health-phase { animation: 0.501s cubic-out phase-text; }
 
 		@keyframes phase-text {
 			from { transform: translateX(-16dp); color: #ffffff; }
@@ -89,14 +89,17 @@
 		}
 
 		/* The track. Everything inside is the same box, stacked. */
-		.bar {
+		.boss-health-bar {
 			position: relative;
+			box-sizing: border-box;
 			height: 14dp;
+			overflow: hidden;
+			border-radius: 6dp;
 			background-color: #0a0a0cd8;
 			border: 1dp #f2ece055;
 		}
 
-		.chunk, .fill, .flash {
+		.boss-health-chunk, .boss-health-fill, .boss-health-flash {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -105,11 +108,11 @@
 			transform-origin: 0% 50%;
 		}
 
-		.chunk { background-color: #f0dca0; }
-		.fill  { decorator: vertical-gradient(#d8484a #8e1f26); }
+		.boss-health-chunk { background-color: #f0dca0; }
+		.boss-health-fill  { decorator: vertical-gradient(#d8484a #8e1f26); }
 
 		/* A notch reaches past the bar's edges, so it reads over both the fill and the track. */
-		.notch {
+		.boss-health-notch {
 			position: absolute;
 			top: -4dp;
 			width: 3dp;
@@ -117,23 +120,23 @@
 			margin-left: -1dp;
 			background-color: #f2ece0;
 		}
-		.notch.passed { background-color: #f2ece050; }
+		.boss-health-notch.boss-health-passed { background-color: #f2ece050; }
 
 		/* The flourish: the whole bar flashes and a light runs along it. Both are single leaves, since
 		   opacity over overlapping children fades unevenly. */
-		.flash {
+		.boss-health-flash {
 			background-color: #ffffff;
 			opacity: 0;
 			animation: 0.45s quadratic-out boss-flash;
 		}
-		.flip .flash { animation: 0.451s quadratic-out boss-flash; }
+		.boss-health-flip .boss-health-flash { animation: 0.451s quadratic-out boss-flash; }
 
 		@keyframes boss-flash {
 			from { opacity: 0.85; }
 			to   { opacity: 0; }
 		}
 
-		.sweep {
+		.boss-health-sweep {
 			position: absolute;
 			left: 0;
 			top: -6dp;
@@ -144,7 +147,7 @@
 			transform: translateX(640dp);
 			animation: 0.6s cubic-in-out boss-sweep;
 		}
-		.flip .sweep { animation: 0.601s cubic-in-out boss-sweep; }
+		.boss-health-flip .boss-health-sweep { animation: 0.601s cubic-in-out boss-sweep; }
 
 		@keyframes boss-sweep {
 			0%   { transform: translateX(-120dp); opacity: 1; }
@@ -154,35 +157,35 @@
 
 		@media (theme: reduced-motion)
 		{
-			.boss.shown                  { animation: none; }
-			.phase, .flip .phase         { animation: none; }
-			.flash, .flip .flash         { animation: none; }
-			.sweep, .flip .sweep         { animation: none; }
+			.boss-health.boss-health-shown                  { animation: none; }
+			.boss-health-phase, .boss-health-flip .boss-health-phase         { animation: none; }
+			.boss-health-flash, .boss-health-flip .boss-health-flash         { animation: none; }
+			.boss-health-sweep, .boss-health-flip .boss-health-sweep         { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.bar          { background-color: #000000; border-color: #ffffff; }
-			.name         { color: #ffffff; }
-			.phase        { color: #ffc0a8; }
-			.notch        { background-color: #ffffff; }
-			.notch.passed { background-color: #ffffff70; }
+			.boss-health-bar          { background-color: #000000; border-color: #ffffff; }
+			.boss-health-name         { color: #ffffff; }
+			.boss-health-phase        { color: #ffc0a8; }
+			.boss-health-notch        { background-color: #ffffff; }
+			.boss-health-notch.boss-health-passed { background-color: #ffffff70; }
 		}
 	</style>
 </head>
 
 <body data-model="boss_health">
-	<div class="boss" data-class-shown="bShown" data-class-flip="bFlip">
-		<div class="head">
-			<span class="name">{{ Name }}</span>
-			<span class="phase" folio-announce data-if="PhaseText != ''">{{ PhaseText }}</span>
+	<div class="boss-health" data-class-boss-health-shown="bShown" data-class-boss-health-flip="bFlip">
+		<div class="boss-health-head">
+			<span class="boss-health-name">{{ Name }}</span>
+			<span class="boss-health-phase" folio-announce data-if="PhaseText != ''">{{ PhaseText }}</span>
 		</div>
-		<div class="bar" folio-hidden>
-			<div class="chunk" data-style-transform="'scaleX(' + Chunk + ')'"/>
-			<div class="fill" data-style-transform="'scaleX(' + Health + ')'"/>
-			<div class="notch" data-for="p : Phases" data-class-passed="p.bPassed" data-style-left="p.At * 100 + '%'"></div>
-			<div class="flash"/>
-			<div class="sweep"/>
+		<div class="boss-health-bar" folio-hidden>
+			<div class="boss-health-chunk" data-style-transform="'scaleX(' + Chunk + ')'"/>
+			<div class="boss-health-fill" data-style-transform="'scaleX(' + Health + ')'"/>
+			<div class="boss-health-notch" data-for="p : Phases" data-class-boss-health-passed="p.bPassed" data-style-left="p.At * 100 + '%'"></div>
+			<div class="boss-health-flash"/>
+			<div class="boss-health-sweep"/>
 		</div>
 	</div>
 </body>

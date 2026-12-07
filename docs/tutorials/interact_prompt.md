@@ -224,10 +224,10 @@ Put the component on the player's pawn, and use a scene component on each intera
 
 ## Tune it
 
-- **Ring thickness:** the first two stops of the `.ring` mask, `84%` and `87%`. Lower is thicker.
+- **Ring thickness:** the first two stops of the `.interact-prompt-ring` mask, `84%` and `87%`. Lower is thicker.
 - **Ring colours:** the fill `#f0c674` and the track `#ffffff40` in the ring's `data-style-decorator`.
-- **Size:** `.badge`, `.ring` and `.disc`, then `Size` and `Anchor` on the marker to match.
+- **Size:** `.interact-prompt-badge`, `.interact-prompt-ring` and `.interact-prompt-disc`, then `Size` and `Anchor` on the marker to match.
 - **How fast a released hold drains:** the `-4.f` in `TickComponent`.
-- **The pop-in:** the `transition` on `.interact`. Reduced motion turns it off.
+- **The pop-in:** the `transition` on `.interact-prompt`. Reduced motion turns it off.
 - **Distance fade:** **Fade Start Distance** and **Fade End Distance** on the marker. See [distance](../markers.md#distance).
 - **Screen readers:** the verb has `folio-announce`. A player using one hears each new prompt.

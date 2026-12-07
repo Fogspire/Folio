@@ -10,7 +10,7 @@ The markup is the `kill_feed.rml` recipe, with a mock in `UI/mock/kill_feed.json
 
 ## 1. Put the feed in your HUD
 
-Copy `rcss/recipes/kill_feed.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.feed` block into an existing HUD document.
+Copy `rcss/recipes/kill_feed.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.kill-feed` block into an existing HUD document.
 
 The model it binds:
 
@@ -271,16 +271,16 @@ A line that has finished sliding out gets row -1, which hides its slot until `Ad
 
 - **Lines swap places or restart their slide when an old one goes:** something removed a row from `Entries`. Keep the array at `PoolSize` and free a slot with `Row = -1`.
 - **A reused slot appears with no slide in:** `bFlip` was not toggled. The slide restarts only when that class changes.
-- **New lines appear at the top but the others jump down instead of moving:** that is the reduced-motion setting, which the recipe answers by dropping the movement. Otherwise check that the rows change by class (`r0` to `r5`). A transition only runs when a class changes, so a position written with `data-style-transform` would jump.
+- **New lines appear at the top but the others jump down instead of moving:** that is the reduced-motion setting, which the recipe answers by dropping the movement. Otherwise check that the rows change by class (`kill-feed-r0` to `kill-feed-r5`). A transition only runs when a class changes, so a position written with `data-style-transform` would jump.
 - **A line vanishes partway through sliding out:** `LeaveTime` is shorter than the recipe's `feed-out` animation, and the slot was hidden before the slide finished.
-- **The feed overlaps the edge of a TV picture:** `.feed`'s `right: 96dp; top: 54dp` is the 5% safe area at 1080p. Keep it inside the safe area on other sizes too.
+- **The feed overlaps the edge of a TV picture:** `.kill-feed`'s `right: 96dp; top: 54dp` is the 5% safe area at 1080p. Keep it inside the safe area on other sizes too.
 
 ## Tune it
 
 - **How long a line stays:** `Lifetime`.
-- **How many lines show:** `MaxRows`, with an `.r` rule per row and a `data-class-r` line for each in the markup, and `.feed`'s height.
-- **Team colours:** `.name` and `.name.enemy`. Position tells killer from victim, and the colour only adds the team.
-- **The player's own lines:** `.entry.mine`.
-- **Slide timing:** `feed-in` and `feed-out`. A changed `feed-in` duration also goes on `.entry.flip`, a millisecond longer. Keep `LeaveTime` longer than `feed-out`.
-- **Icons from your own art:** replace the `.weapon` path with `<img data-attr-sprite="e.Weapon"/>` and put sprite names in `Weapon`. See [images](../images.md).
-- **More markers:** copy the `.headshot` path with its own `data-if` for each, such as a kill through a wall.
+- **How many lines show:** `MaxRows`, with a `.kill-feed-r` rule per row and a `data-class-kill-feed-r` line for each in the markup, and `.kill-feed`'s height.
+- **Team colours:** `.kill-feed-name` and `.kill-feed-name.kill-feed-enemy`. Position tells killer from victim, and the colour only adds the team.
+- **The player's own lines:** `.kill-feed-entry.kill-feed-mine`.
+- **Slide timing:** `feed-in` and `feed-out`. A changed `feed-in` duration also goes on `.kill-feed-entry.kill-feed-flip`, a millisecond longer. Keep `LeaveTime` longer than `feed-out`.
+- **Icons from your own art:** replace the `.kill-feed-weapon` path with `<img data-attr-sprite="e.Weapon"/>` and put sprite names in `Weapon`. See [images](../images.md).
+- **More markers:** copy the `.kill-feed-headshot` path with its own `data-if` for each, such as a kill through a wall.

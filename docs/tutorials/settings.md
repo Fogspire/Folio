@@ -413,7 +413,7 @@ The shoulder buttons move focus through the tab order unless the screen claims t
 - **A toggle shows off in the preview when its mock value is true:** the toggle lost its `value="1"`. The preview's mock returns bools as the text `1`, and `data-checked` compares that text with the value.
 - **A slider or toggle does not move in the game:** its property is `BlueprintReadOnly`. A control writes its value back and needs `BlueprintReadWrite`. The log names the field when the document opens.
 - **Apply and Revert stay greyed out:** `Refresh` is not running. Call it every frame the screen is up.
-- **Up from the top of a page lands on the wrong tab:** a new first row lost its `up-video`, `up-audio`, `up-controls` or `up-access` class, which sends up to that page's own tab.
+- **Up from the top of a page lands on the wrong tab:** a new first row lost its `settings-up-video`, `settings-up-audio`, `settings-up-controls` or `settings-up-access` class, which sends up to that page's own tab.
 - **Pressing back with changes pending leaves focus behind the dialog:** `PendingFocus` is not being consumed. The dialog only exists from the next frame. Keep calling `FocusElement` until it returns true.
 - **The shoulder buttons jump focus between controls instead of switching tabs:** the keys were not claimed and arrived as Tab and Shift+Tab.
 - **Every open document redraws every frame while the screen is up:** `SetHighContrast` or `SetScreenEffects` is being called each frame. Call them only when the value changes, as `Preview` does.

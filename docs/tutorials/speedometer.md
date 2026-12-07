@@ -81,13 +81,13 @@ void UMyHud::UpdateSpeedometer(float DeltaTime)
 - **The needle swings past the last number:** the value is over the range. Clamp it before writing it.
 - **The gear flashes in top gear:** `bShift` ignores the gear. There is nothing to shift into, so leave it off in top gear.
 - **No revs arc and a warning naming `arc`:** the model was not created by `BindViewModel`. Call `Folio::RegisterPathTransforms` on a model you construct yourself.
-- **The needles sit in a corner of the cluster:** a rule for `.cluster path` overrides the needle's position. The recipe positions needles with `.cluster .speedo-needle` and `.cluster .tach-needle` for that reason.
+- **The needles sit in a corner of the cluster:** a rule for `.speedometer path` overrides the needle's position. The recipe positions needles with `.speedometer .speedometer-speed-needle` and `.speedometer .speedometer-tach-needle` for that reason.
 
 ## Tune it
 
 - **Ranges:** the `<scale>` attributes (`from`, `to`, `step`, `major`) and the matching numbers in the needle, arc and band expressions. Angles run clockwise from straight up, -135 to 135.
 - **mph:** use 0.02237 as the conversion and change the `speedometer_kmh` text to mph. If the top speed changes, change the speedometer's `to`, its needle's 300 and the clamp with it.
 - **Redline:** `Redline`, from the engine or a fixed fraction of its maximum.
-- **Colours:** `.revs` and `.revs.over` colour the revs arc and `.band` the redline. The ticks and numbers are the scale's `.minor`, `.major` and `.label`.
+- **Colours:** `.speedometer-revs` and `.speedometer-revs.speedometer-over` colour the revs arc and `.speedometer-band` the redline. The ticks and numbers are the scale's `.minor`, `.major` and `.label`.
 - **The shift flash:** `gear-shift`, two flashes a second. Under reduced motion the gear box stays red without flashing.
 - **Needle length:** the `d` on each needle. The needles start away from the centre so they never cross the readouts.

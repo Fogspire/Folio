@@ -282,14 +282,14 @@ Bind `OnBack` to close the menu, since Escape and the pad's back button arrive t
 - **A hotkey moves focus instead of building:** the key was not claimed. `W`, `A`, `S` and `D` navigate unless the document claims them.
 - **The shoulder buttons move focus instead of switching category:** they were not claimed. Unclaimed, they move through the tab order.
 - **Clicks on the world do nothing while the menu is open:** `bPassThroughEmptySpace` is off, and the full-screen document takes the clicks.
-- **A locked item cannot be focused:** it was given the `disabled` attribute or `.is-disabled`, which takes it out of navigation. The recipe uses `.short` for the look and leaves it focusable.
+- **A locked item cannot be focused:** it was given the `disabled` attribute or `.is-disabled`, which takes it out of navigation. The recipe uses `.build-menu-short` for the look and leaves it focusable.
 - **The pane shows the wrong item after switching category:** `Selected` is an index into the old page. Reset it in `SetCategory`.
 - **Confirm does nothing in Studio:** expected. The commands only run once the game binds the model.
 
 ## Tune it
 
-- **Columns:** `.grid` is 360dp wide for four 84dp tiles with 8dp between. Add 92dp per column.
-- **Icons:** each is a `<path>` in a 24-unit box under `.art`, picked by `data-if` on `Icon`. The queue repeats them under `.q-art`.
-- **Costs:** a third resource is another `.cost` span with its own icon, and another `bShort` field. The `short-cost` red is the recipe's own, brighter than the theme's danger red, because the theme's is too dark on a raised tile.
-- **Hotkey badges:** `.key`. They hide while a pad is in use, from the `folio-input-gamepad` body class.
+- **Columns:** `.build-menu-grid` is 360dp wide for four 84dp tiles with 8dp between. Add 92dp per column.
+- **Icons:** each is a `<path>` in a 24-unit box under `.build-menu-art`, picked by `data-if` on `Icon`. The queue repeats them under `.build-menu-queue-art`.
+- **Costs:** a third resource is another `.build-menu-cost` span with its own icon, and another `bShort` field. The `build-menu-short-cost` red is the recipe's own, brighter than the theme's danger red, because the theme's is too dark on a raised tile.
+- **Hotkey badges:** `.build-menu-key`. They hide while a pad is in use, from the `folio-input-gamepad` body class.
 - **Queue length:** `QueueMax`.

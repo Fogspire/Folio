@@ -45,7 +45,7 @@
 		 */
 		body { height: 100%; nav: auto; }
 
-		.it-screen {
+		.item-tooltip {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -58,14 +58,14 @@
 			padding-right: 120dp;
 		}
 
-		.it-bag {
+		.item-tooltip-bag {
 			padding: 16dp 18dp 20dp 18dp;
 			border-radius: 10dp;
 			background-color: #15151ce8;
 			border: 1dp #ffffff1c;
 		}
 
-		.it-heading {
+		.item-tooltip-heading {
 			margin-bottom: 12dp;
 			font-size: 0.8rem;
 			font-weight: 700;
@@ -74,7 +74,7 @@
 		}
 
 		/* Six slots of 64dp and five gaps of 6dp. */
-		.it-grid {
+		.item-tooltip-grid {
 			display: flex;
 			flex-direction: row;
 			flex-wrap: wrap;
@@ -82,7 +82,7 @@
 			width: 414dp;
 		}
 
-		.it-slot {
+		.item-tooltip-slot {
 			position: relative;
 			flex: 0 0 auto;
 			width: 64dp;
@@ -97,21 +97,21 @@
 			transition: transform 0.1s cubic-out, border-color 0.1s cubic-out;
 		}
 
-		.it-slot.uncommon  { border-color: #3e8a3a; decorator: vertical-gradient(#1e1e27 #1f3a1e); }
-		.it-slot.rare      { border-color: #2f6cc0; decorator: vertical-gradient(#1e1e27 #182c4a); }
-		.it-slot.epic      { border-color: #7d45b8; decorator: vertical-gradient(#1e1e27 #301a48); }
-		.it-slot.legendary { border-color: #c8701e; decorator: vertical-gradient(#1e1e27 #4a2a0e); }
+		.item-tooltip-slot.item-tooltip-uncommon  { border-color: #3e8a3a; decorator: vertical-gradient(#1e1e27 #1f3a1e); }
+		.item-tooltip-slot.item-tooltip-rare      { border-color: #2f6cc0; decorator: vertical-gradient(#1e1e27 #182c4a); }
+		.item-tooltip-slot.item-tooltip-epic      { border-color: #7d45b8; decorator: vertical-gradient(#1e1e27 #301a48); }
+		.item-tooltip-slot.item-tooltip-legendary { border-color: #c8701e; decorator: vertical-gradient(#1e1e27 #4a2a0e); }
 
 		/* Focus is a white frame and a step forward, so it differs from every rarity's frame in more
 		   than colour. Hover gets the same, since hovering a slot opens its card. */
-		.it-slot:hover, .it-slot:focus-visible {
+		.item-tooltip-slot:hover, .item-tooltip-slot:focus-visible {
 			border-color: #ffffff;
 			transform: scale(1.08);
 			z-index: 1;
 		}
-		.it-slot:active, .it-slot:focus-visible:active { transform: scale(0.96); }
+		.item-tooltip-slot:active, .item-tooltip-slot:focus-visible:active { transform: scale(0.96); }
 
-		.it-icon {
+		.item-tooltip-icon {
 			position: absolute;
 			left: 10dp;
 			top: 10dp;
@@ -120,7 +120,7 @@
 			image-color: #eeeef4;
 		}
 
-		.it-count {
+		.item-tooltip-count {
 			position: absolute;
 			right: 4dp;
 			bottom: 1dp;
@@ -130,11 +130,11 @@
 			font-effect: outline(1.3dp #000000);
 		}
 
-		.it-pips { position: absolute; left: 5dp; bottom: 5dp; display: flex; flex-direction: row; gap: 2dp; }
-		.it-pip  { width: 5dp; height: 5dp; transform: rotate(45deg); background-color: #e8e8f0; }
+		.item-tooltip-pips { position: absolute; left: 5dp; bottom: 5dp; display: flex; flex-direction: row; gap: 2dp; }
+		.item-tooltip-pip  { width: 5dp; height: 5dp; transform: rotate(45deg); background-color: #e8e8f0; }
 
 		/* The card hangs off the focused slot, by default to its right with their tops level. */
-		.it-card {
+		.item-tooltip-card {
 			position: absolute;
 			left: 74dp;
 			top: -2dp;
@@ -149,27 +149,27 @@
 			transform: translateX(0dp);
 			animation: 0.12s cubic-out it-card-in;
 		}
-		.it-card.left { left: auto; right: 74dp; animation: 0.12s cubic-out it-card-in-left; }
-		.it-card.up   { top: auto; bottom: -2dp; }
+		.item-tooltip-card.item-tooltip-card-left { left: auto; right: 74dp; animation: 0.12s cubic-out it-card-in-left; }
+		.item-tooltip-card.item-tooltip-card-up   { top: auto; bottom: -2dp; }
 
-		.it-card.uncommon  { border-color: #3e8a3a; }
-		.it-card.rare      { border-color: #2f6cc0; }
-		.it-card.epic      { border-color: #7d45b8; }
-		.it-card.legendary { border-color: #c8701e; }
+		.item-tooltip-card.item-tooltip-uncommon  { border-color: #3e8a3a; }
+		.item-tooltip-card.item-tooltip-rare      { border-color: #2f6cc0; }
+		.item-tooltip-card.item-tooltip-epic      { border-color: #7d45b8; }
+		.item-tooltip-card.item-tooltip-legendary { border-color: #c8701e; }
 
 		@keyframes it-card-in      { from { transform: translateX(-8dp); } to { transform: translateX(0dp); } }
 		@keyframes it-card-in-left { from { transform: translateX(8dp); } to { transform: translateX(0dp); } }
 
-		.it-name { font-size: 1rem; font-weight: 700; line-height: 1.25; color: #e0e0e6; }
-		.it-name.uncommon  { color: #6edc68; }
-		.it-name.rare      { color: #5eaaff; }
-		.it-name.epic      { color: #c58cff; }
-		.it-name.legendary { color: #ffa24a; }
+		.item-tooltip-name { font-size: 1rem; font-weight: 700; line-height: 1.25; color: #e0e0e6; }
+		.item-tooltip-name.item-tooltip-uncommon  { color: #6edc68; }
+		.item-tooltip-name.item-tooltip-rare      { color: #5eaaff; }
+		.item-tooltip-name.item-tooltip-epic      { color: #c58cff; }
+		.item-tooltip-name.item-tooltip-legendary { color: #ffa24a; }
 
-		.it-kind  { margin-top: 2dp; font-size: 0.7rem; color: #b8b8c6; }
-		.it-level { font-size: 0.65rem; color: #9a9aaa; }
+		.item-tooltip-kind  { margin-top: 2dp; font-size: 0.7rem; color: #b8b8c6; }
+		.item-tooltip-level { font-size: 0.65rem; color: #9a9aaa; }
 
-		.it-tag {
+		.item-tooltip-tag {
 			display: inline-block;
 			margin-top: 6dp;
 			padding: 1dp 6dp;
@@ -180,20 +180,20 @@
 			background-color: #d8d8e0;
 		}
 
-		.it-rule { height: 1dp; margin: 10dp 0dp; background-color: #ffffff1c; }
+		.item-tooltip-rule { height: 1dp; margin: 10dp 0dp; background-color: #ffffff1c; }
 
-		.it-stat {
+		.item-tooltip-stat {
 			position: relative;
 			height: 1.4em;
 			font-size: 0.75rem;
 			color: #e8e8f0;
 		}
 
-		.it-stat-name  { position: absolute; left: 0; top: 0; }
-		.it-stat-value { position: absolute; right: 4.2em; top: 0; font-weight: 700; }
+		.item-tooltip-stat-name  { position: absolute; left: 0; top: 0; }
+		.item-tooltip-stat-value { position: absolute; right: 4.2em; top: 0; font-weight: 700; }
 
 		/* Up or down, plus or minus, and green or red: three cues, so the delta survives with colour off. */
-		.it-delta {
+		.item-tooltip-delta {
 			position: absolute;
 			right: 0;
 			top: 0;
@@ -201,90 +201,90 @@
 			text-align: right;
 			font-weight: 700;
 		}
-		.it-delta.up   { color: #7ddc6a; }
-		.it-delta.down { color: #ff7a6e; }
-		.it-delta.same { color: #9a9aaa; }
+		.item-tooltip-delta.item-tooltip-better { color: #7ddc6a; }
+		.item-tooltip-delta.item-tooltip-worse  { color: #ff7a6e; }
+		.item-tooltip-delta.item-tooltip-equal  { color: #9a9aaa; }
 
-		.it-arrow {
+		.item-tooltip-arrow {
 			display: inline-block;
 			width: 0.7em;
 			height: 0.7em;
 			margin-right: 3dp;
 			path-width: 0dp;
 		}
-		.it-delta.up .it-arrow   { path-fill: #7ddc6a; }
-		.it-delta.down .it-arrow { path-fill: #ff7a6e; }
+		.item-tooltip-delta.item-tooltip-better .item-tooltip-arrow { path-fill: #7ddc6a; }
+		.item-tooltip-delta.item-tooltip-worse .item-tooltip-arrow  { path-fill: #ff7a6e; }
 
-		.it-compare { margin-top: 10dp; font-size: 0.6rem; color: #9a9aaa; }
+		.item-tooltip-compare { margin-top: 10dp; font-size: 0.6rem; color: #9a9aaa; }
 
 		@media (theme: reduced-motion)
 		{
-			.it-card, .it-card.left { animation: none; }
-			.it-slot { transition: none; }
+			.item-tooltip-card, .item-tooltip-card.item-tooltip-card-left { animation: none; }
+			.item-tooltip-slot { transition: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.it-kind, .it-level, .it-compare, .it-delta.same { color: #c8c8d4; }
-			.it-heading { color: #d0d0d8; }
+			.item-tooltip-kind, .item-tooltip-level, .item-tooltip-compare, .item-tooltip-delta.item-tooltip-equal { color: #c8c8d4; }
+			.item-tooltip-heading { color: #d0d0d8; }
 		}
 	</style>
 </head>
 
 <body data-model="item_tooltip">
-	<div class="it-screen">
-		<div class="it-bag">
-			<div class="it-heading" data-loc="inventory_title">INVENTORY</div>
-			<div class="it-grid">
-				<div class="it-slot" data-for="i : Items" autofocus
+	<div class="item-tooltip">
+		<div class="item-tooltip-bag">
+			<div class="item-tooltip-heading" data-loc="inventory_title">INVENTORY</div>
+			<div class="item-tooltip-grid">
+				<div class="item-tooltip-slot" data-for="i : Items" autofocus
 					data-attr-id="'it-slot-' + it_index"
 					data-attr-folio-label="i.bEmpty ? 'Empty' : i.Name"
-					data-class-uncommon="i.Rarity == 'uncommon'"
-					data-class-rare="i.Rarity == 'rare'"
-					data-class-epic="i.Rarity == 'epic'"
-					data-class-legendary="i.Rarity == 'legendary'"
+					data-class-item-tooltip-uncommon="i.Rarity == 'uncommon'"
+					data-class-item-tooltip-rare="i.Rarity == 'rare'"
+					data-class-item-tooltip-epic="i.Rarity == 'epic'"
+					data-class-item-tooltip-legendary="i.Rarity == 'legendary'"
 					data-event-focus="FocusSlot(it_index)"
 					data-event-mouseover="FocusSlot(it_index)"
 					data-event-click="UseSlot(it_index)">
-					<img class="it-icon" data-if="!i.bEmpty" data-attr-sprite="i.Icon"/>
-					<div class="it-pips" data-if="i.Tier &gt; 0" folio-hidden>
-						<div class="it-pip"></div>
-						<div class="it-pip" data-if="i.Tier &gt; 1"></div>
-						<div class="it-pip" data-if="i.Tier &gt; 2"></div>
-						<div class="it-pip" data-if="i.Tier &gt; 3"></div>
+					<img class="item-tooltip-icon" data-if="!i.bEmpty" data-attr-sprite="i.Icon"/>
+					<div class="item-tooltip-pips" data-if="i.Tier &gt; 0" folio-hidden>
+						<div class="item-tooltip-pip"></div>
+						<div class="item-tooltip-pip" data-if="i.Tier &gt; 1"></div>
+						<div class="item-tooltip-pip" data-if="i.Tier &gt; 2"></div>
+						<div class="item-tooltip-pip" data-if="i.Tier &gt; 3"></div>
 					</div>
-					<span class="it-count" data-noloc data-if="i.Count &gt; 1">{{ i.Count }}</span>
+					<span class="item-tooltip-count" data-noloc data-if="i.Count &gt; 1">{{ i.Count }}</span>
 
-					<div class="it-card" id="it-card" data-if="it_index == Focused &amp;&amp; !i.bEmpty"
-						data-class-left="bCardLeft"
-						data-class-up="bCardUp"
-						data-class-uncommon="CardRarity == 'uncommon'"
-						data-class-rare="CardRarity == 'rare'"
-						data-class-epic="CardRarity == 'epic'"
-						data-class-legendary="CardRarity == 'legendary'">
-						<div class="it-name" data-noloc
-							data-class-uncommon="CardRarity == 'uncommon'"
-							data-class-rare="CardRarity == 'rare'"
-							data-class-epic="CardRarity == 'epic'"
-							data-class-legendary="CardRarity == 'legendary'">{{ CardName }}</div>
-						<div class="it-kind" data-noloc>{{ CardRarityName }} {{ CardKind }}</div>
-						<div class="it-level" data-noloc>{{ CardLevel }}</div>
-						<span class="it-tag" data-loc="inventory_equipped" data-if="bCardEquipped">EQUIPPED</span>
-						<div class="it-rule"></div>
-						<div class="it-stat" data-for="s : CardStats">
-							<span class="it-stat-name" data-noloc>{{ s.Name }}</span>
-							<span class="it-stat-value" data-noloc>{{ s.Value }}</span>
-							<span class="it-delta" data-if="!bCardEquipped"
-								data-class-up="s.Dir == 1"
-								data-class-down="s.Dir == -1"
-								data-class-same="s.Dir == 0">
-								<path class="it-arrow" data-if="s.Dir == 1" viewbox="0 0 12 12" d="M 1 10 L 6 2 L 11 10 Z"/>
-								<path class="it-arrow" data-if="s.Dir == -1" viewbox="0 0 12 12" d="M 1 2 L 11 2 L 6 10 Z"/>
+					<div class="item-tooltip-card" id="it-card" data-if="it_index == Focused &amp;&amp; !i.bEmpty"
+						data-class-item-tooltip-card-left="bCardLeft"
+						data-class-item-tooltip-card-up="bCardUp"
+						data-class-item-tooltip-uncommon="CardRarity == 'uncommon'"
+						data-class-item-tooltip-rare="CardRarity == 'rare'"
+						data-class-item-tooltip-epic="CardRarity == 'epic'"
+						data-class-item-tooltip-legendary="CardRarity == 'legendary'">
+						<div class="item-tooltip-name" data-noloc
+							data-class-item-tooltip-uncommon="CardRarity == 'uncommon'"
+							data-class-item-tooltip-rare="CardRarity == 'rare'"
+							data-class-item-tooltip-epic="CardRarity == 'epic'"
+							data-class-item-tooltip-legendary="CardRarity == 'legendary'">{{ CardName }}</div>
+						<div class="item-tooltip-kind" data-noloc>{{ CardRarityName }} {{ CardKind }}</div>
+						<div class="item-tooltip-level" data-noloc>{{ CardLevel }}</div>
+						<span class="item-tooltip-tag" data-loc="inventory_equipped" data-if="bCardEquipped">EQUIPPED</span>
+						<div class="item-tooltip-rule"></div>
+						<div class="item-tooltip-stat" data-for="s : CardStats">
+							<span class="item-tooltip-stat-name" data-noloc>{{ s.Name }}</span>
+							<span class="item-tooltip-stat-value" data-noloc>{{ s.Value }}</span>
+							<span class="item-tooltip-delta" data-if="!bCardEquipped"
+								data-class-item-tooltip-better="s.Dir == 1"
+								data-class-item-tooltip-worse="s.Dir == -1"
+								data-class-item-tooltip-equal="s.Dir == 0">
+								<path class="item-tooltip-arrow" data-if="s.Dir == 1" viewbox="0 0 12 12" d="M 1 10 L 6 2 L 11 10 Z"/>
+								<path class="item-tooltip-arrow" data-if="s.Dir == -1" viewbox="0 0 12 12" d="M 1 2 L 11 2 L 6 10 Z"/>
 								<span data-noloc data-if="s.Dir != 0">{{ s.Delta }}</span>
 								<span data-noloc data-if="s.Dir == 0">=</span>
 							</span>
 						</div>
-						<div class="it-compare" data-noloc data-if="CardCompare != '' &amp;&amp; !bCardEquipped">{{ CardCompare }}</div>
+						<div class="item-tooltip-compare" data-noloc data-if="CardCompare != '' &amp;&amp; !bCardEquipped">{{ CardCompare }}</div>
 					</div>
 				</div>
 			</div>

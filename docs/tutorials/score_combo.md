@@ -10,7 +10,7 @@ The markup is the `score_combo.rml` recipe, with a mock in `UI/mock/score_combo.
 
 ## 1. Put it in your HUD
 
-Copy `rcss/recipes/score_combo.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.hud` block into an existing HUD document.
+Copy `rcss/recipes/score_combo.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.score-combo` block into an existing HUD document.
 
 The model it binds:
 
@@ -202,6 +202,6 @@ Combo->Break();                     // when the player is hurt
 - **Combo window:** `Window`. Shrink it as the multiplier climbs for a harder game.
 - **Multiplier steps:** `HitsPerStep` and `MaxMultiplier`.
 - **Count-up speed:** the `8.0` and `60.0` in `Tick`. Set `Shown = Score` to jump instead.
-- **When the bar warns:** `Decay &lt; 0.3` on `.combo` in the recipe, and the red in `.low .decay-fill`.
-- **Punch strength:** the first keyframe of `count-punch` and `mult-punch`. A changed duration goes on the `.hit` or `.mult-up` rule too, a millisecond longer.
+- **When the bar warns:** `Decay &lt; 0.3` on `.score-combo-counter` in the recipe, and the red in `.score-combo-low .score-combo-decay-fill`.
+- **Punch strength:** the first keyframe of `count-punch` and `mult-punch`. A changed duration goes on the `.score-combo-hit` or `.score-combo-mult-up` rule too, a millisecond longer.
 - **The break word:** `combo_break` in the recipe, and `break-stamp` for its timing.

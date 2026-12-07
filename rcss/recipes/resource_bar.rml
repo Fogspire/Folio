@@ -34,7 +34,7 @@
 			focus: none;
 		}
 
-		.res-bar {
+		.resource-bar {
 			position: absolute;
 			left: 5%;
 			top: 5%;
@@ -45,7 +45,7 @@
 			background-color: #0d0f14d8;
 		}
 
-		.res {
+		.resource-bar-item {
 			position: relative;
 			display: flex;
 			flex-direction: row;
@@ -56,7 +56,7 @@
 		}
 
 		/* Behind the content, so the pulse can colour it without fading the text. */
-		.plate {
+		.resource-bar-plate {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -65,20 +65,20 @@
 			border-radius: 6dp;
 			background-color: #e0303000;
 		}
-		.res.short .plate { animation: 0.6s sine-in-out infinite alternate res-short; }
+		.resource-bar-item.resource-bar-short .resource-bar-plate { animation: 0.6s sine-in-out infinite alternate res-short; }
 		@keyframes res-short {
 			from { background-color: #e0303018; }
 			to   { background-color: #e0303066; }
 		}
 
-		.icon-box {
+		.resource-bar-icon {
 			position: relative;
 			width: 30dp;
 			height: 30dp;
 			margin-right: 8dp;
 			flex: 0 0 auto;
 		}
-		.icon-box path {
+		.resource-bar-icon path {
 			position: absolute;
 			display: block;
 			left: 0;
@@ -89,38 +89,38 @@
 			path-width: 1.5dp;
 			path-join: round;
 		}
-		.i-gold    { path-fill: #f2c14e; }
-		.i-gold-in { path-fill: #00000000; color: #b5832a; }
-		.i-wood    { path-fill: #b9824c; }
-		.i-wood-end { path-fill: #e6bd85; }
-		.i-stone   { path-fill: #a3acb7; }
-		.i-food    { path-fill: #e8784e; }
-		.i-leaf    { path-fill: #7fcf5c; }
-		.i-supply  { path-fill: #d8dde6; }
+		.resource-bar-gold    { path-fill: #f2c14e; }
+		.resource-bar-gold-inner { path-fill: #00000000; color: #b5832a; }
+		.resource-bar-wood    { path-fill: #b9824c; }
+		.resource-bar-wood-end { path-fill: #e6bd85; }
+		.resource-bar-stone   { path-fill: #a3acb7; }
+		.resource-bar-food    { path-fill: #e8784e; }
+		.resource-bar-leaf    { path-fill: #7fcf5c; }
+		.resource-bar-supply  { path-fill: #d8dde6; }
 
-		.text { position: relative; }
+		.resource-bar-text { position: relative; }
 
-		.amount {
+		.resource-bar-amount {
 			font-size: 1.05rem;
 			font-weight: bold;
 			line-height: 1.15;
 			color: #f2f2f6;
 			white-space: nowrap;
 		}
-		.cap { color: #b4bac6; font-weight: normal; }
+		.resource-bar-cap { color: #b4bac6; font-weight: normal; }
 
-		.income {
+		.resource-bar-income {
 			font-size: 0.7rem;
 			line-height: 1.2;
 			color: #b4bac6;
 			white-space: nowrap;
 		}
-		.income.upkeep { color: #ff8a80; }
+		.resource-bar-income.resource-bar-upkeep { color: #ff8a80; }
 
-		.res.short .amount { color: #ff6b5e; }
+		.resource-bar-item.resource-bar-short .resource-bar-amount { color: #ff6b5e; }
 
 		/* A triangle beside the amount, so short is not told by colour alone. */
-		.warn {
+		.resource-bar-warn {
 			display: inline-block;
 			vertical-align: middle;
 			width: 0.85em;
@@ -134,7 +134,7 @@
 
 		/* The delta drops away from the bar, down from the amount, and fades. The base style is the
 		   end of the animation, since nothing holds the last keyframe. */
-		.delta {
+		.resource-bar-delta {
 			position: absolute;
 			left: 44dp;
 			top: 100%;
@@ -148,8 +148,8 @@
 			animation: 1.4s linear res-delta;
 		}
 		/* An identical animation value does not restart, so the other half runs a millisecond longer. */
-		.delta.flip { animation: 1.401s linear res-delta; }
-		.delta.spend { color: #ff8a80; }
+		.resource-bar-delta.resource-bar-flip { animation: 1.401s linear res-delta; }
+		.resource-bar-delta.resource-bar-spend { color: #ff8a80; }
 
 		@keyframes res-delta {
 			0%   { transform: translateY(-4dp) scale(1.15); opacity: 1; }
@@ -165,53 +165,53 @@
 
 		@media (theme: reduced-motion)
 		{
-			.res.short .plate { animation: none; background-color: #e0303050; }
-			.delta            { transform: translateY(6dp); animation: 1.4s linear res-delta-fade; }
-			.delta.flip       { animation: 1.401s linear res-delta-fade; }
+			.resource-bar-item.resource-bar-short .resource-bar-plate { animation: none; background-color: #e0303050; }
+			.resource-bar-delta            { transform: translateY(6dp); animation: 1.4s linear res-delta-fade; }
+			.resource-bar-delta.resource-bar-flip       { animation: 1.401s linear res-delta-fade; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.res-bar             { background-color: #000000f0; }
-			.amount              { color: #ffffff; }
-			.income, .cap        { color: #d8dce4; }
-			.income.upkeep       { color: #ffb4ae; }
-			.res.short .amount   { color: #ffb4ae; }
-			.delta               { color: #b4f5aa; }
-			.delta.spend         { color: #ffb4ae; }
+			.resource-bar             { background-color: #000000f0; }
+			.resource-bar-amount              { color: #ffffff; }
+			.resource-bar-income, .resource-bar-cap        { color: #d8dce4; }
+			.resource-bar-income.resource-bar-upkeep       { color: #ffb4ae; }
+			.resource-bar-item.resource-bar-short .resource-bar-amount   { color: #ffb4ae; }
+			.resource-bar-delta               { color: #b4f5aa; }
+			.resource-bar-delta.resource-bar-spend         { color: #ffb4ae; }
 		}
 	</style>
 </head>
 
 <body data-model="resources">
-	<div class="res-bar">
-		<div class="res" data-for="r : Resources"
-			data-class-short="r.bShort"
+	<div class="resource-bar">
+		<div class="resource-bar-item" data-for="r : Resources"
+			data-class-resource-bar-short="r.bShort"
 			data-attr-folio-label="r.Name">
-			<div class="plate"></div>
+			<div class="resource-bar-plate"></div>
 
-			<div class="icon-box" folio-hidden>
-				<path class="i-gold" data-if="r.Icon == 'gold'" viewbox="0 0 24 24" d="M 12 2.5 A 9.5 9.5 0 1 1 12 21.5 A 9.5 9.5 0 1 1 12 2.5 Z"/>
-				<path class="i-gold-in" data-if="r.Icon == 'gold'" viewbox="0 0 24 24" d="M 12 6.5 A 5.5 5.5 0 1 1 12 17.5 A 5.5 5.5 0 1 1 12 6.5 Z"/>
-				<path class="i-wood" data-if="r.Icon == 'wood'" viewbox="0 0 24 24" d="M 5 7 L 18 7 A 3 5 0 0 1 18 17 L 5 17 A 3 5 0 0 1 5 7 Z"/>
-				<path class="i-wood-end" data-if="r.Icon == 'wood'" viewbox="0 0 24 24" d="M 18 7 A 3 5 0 0 1 18 17 A 3 5 0 0 1 18 7 Z"/>
-				<path class="i-stone" data-if="r.Icon == 'stone'" viewbox="0 0 24 24" d="M 5 18 L 3 11 L 8 5 L 15 4 L 21 9 L 20 17 L 13 20 Z"/>
-				<path class="i-food" data-if="r.Icon == 'food'" viewbox="0 0 24 24" d="M 12 8 C 8 5 3 7 3 13 C 3 19 8 22 12 20 C 16 22 21 19 21 13 C 21 7 16 5 12 8 Z"/>
-				<path class="i-leaf" data-if="r.Icon == 'food'" viewbox="0 0 24 24" d="M 12 8 C 12 5 14 2.5 18 2.5 C 18 5.5 15.5 8 12 8 Z"/>
-				<path class="i-supply" data-if="r.Icon == 'supply'" viewbox="0 0 24 24" d="M 2.5 12 L 12 3 L 21.5 12 L 19 12 L 19 21 L 5 21 L 5 12 Z"/>
+			<div class="resource-bar-icon" folio-hidden>
+				<path class="resource-bar-gold" data-if="r.Icon == 'gold'" viewbox="0 0 24 24" d="M 12 2.5 A 9.5 9.5 0 1 1 12 21.5 A 9.5 9.5 0 1 1 12 2.5 Z"/>
+				<path class="resource-bar-gold-inner" data-if="r.Icon == 'gold'" viewbox="0 0 24 24" d="M 12 6.5 A 5.5 5.5 0 1 1 12 17.5 A 5.5 5.5 0 1 1 12 6.5 Z"/>
+				<path class="resource-bar-wood" data-if="r.Icon == 'wood'" viewbox="0 0 24 24" d="M 5 7 L 18 7 A 3 5 0 0 1 18 17 L 5 17 A 3 5 0 0 1 5 7 Z"/>
+				<path class="resource-bar-wood-end" data-if="r.Icon == 'wood'" viewbox="0 0 24 24" d="M 18 7 A 3 5 0 0 1 18 17 A 3 5 0 0 1 18 7 Z"/>
+				<path class="resource-bar-stone" data-if="r.Icon == 'stone'" viewbox="0 0 24 24" d="M 5 18 L 3 11 L 8 5 L 15 4 L 21 9 L 20 17 L 13 20 Z"/>
+				<path class="resource-bar-food" data-if="r.Icon == 'food'" viewbox="0 0 24 24" d="M 12 8 C 8 5 3 7 3 13 C 3 19 8 22 12 20 C 16 22 21 19 21 13 C 21 7 16 5 12 8 Z"/>
+				<path class="resource-bar-leaf" data-if="r.Icon == 'food'" viewbox="0 0 24 24" d="M 12 8 C 12 5 14 2.5 18 2.5 C 18 5.5 15.5 8 12 8 Z"/>
+				<path class="resource-bar-supply" data-if="r.Icon == 'supply'" viewbox="0 0 24 24" d="M 2.5 12 L 12 3 L 21.5 12 L 19 12 L 19 21 L 5 21 L 5 12 Z"/>
 			</div>
 
-			<div class="text">
-				<div class="amount" data-noloc>{{ r.Amount }}<span class="cap" data-if="r.Cap &gt; 0"> / {{ r.Cap }}</span><path class="warn" data-if="r.bShort" folio-hidden fill-rule="evenodd" viewbox="0 0 14 14" d="M 7 0.8 L 13.4 12.8 L 0.6 12.8 Z M 6.1 4.6 L 7.9 4.6 L 7.6 9 L 6.4 9 Z M 6.2 10 L 7.8 10 L 7.8 11.6 L 6.2 11.6 Z"/></div>
-				<div class="income" data-if="r.Cap == 0" data-class-upkeep="r.Income &lt; 0">
+			<div class="resource-bar-text">
+				<div class="resource-bar-amount" data-noloc>{{ r.Amount }}<span class="resource-bar-cap" data-if="r.Cap &gt; 0"> / {{ r.Cap }}</span><path class="resource-bar-warn" data-if="r.bShort" folio-hidden fill-rule="evenodd" viewbox="0 0 14 14" d="M 7 0.8 L 13.4 12.8 L 0.6 12.8 Z M 6.1 4.6 L 7.9 4.6 L 7.6 9 L 6.4 9 Z M 6.2 10 L 7.8 10 L 7.8 11.6 L 6.2 11.6 Z"/></div>
+				<div class="resource-bar-income" data-if="r.Cap == 0" data-class-resource-bar-upkeep="r.Income &lt; 0">
 					<span data-noloc>{{ r.Income &gt; 0 ? '+' : '' }}{{ r.Income }}</span><span data-loc="resources_per_minute">/min</span>
 				</div>
 			</div>
 
 
-			<span class="delta" data-noloc
-				data-class-flip="r.bFlip"
-				data-class-spend="!r.bGain">{{ r.Delta }}</span>
+			<span class="resource-bar-delta" data-noloc
+				data-class-resource-bar-flip="r.bFlip"
+				data-class-resource-bar-spend="!r.bGain">{{ r.Delta }}</span>
 		</div>
 	</div>
 </body>

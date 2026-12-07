@@ -35,7 +35,7 @@
 
 		/* Everything inside is placed in dp from this box's corner. The speedometer is centred on
 		   120,160 and the tachometer on 350,140. */
-		.cluster {
+		.speedometer {
 			position: absolute;
 			right: 5%;
 			bottom: 5%;
@@ -43,35 +43,35 @@
 			height: 280dp;
 		}
 
-		.face {
+		.speedometer-face {
 			position: absolute;
 			border-radius: 50%;
 			background-color: #0b0d12e0;
 			border: 2dp #2a2f3a;
 		}
-		.speedo-face { left: 8dp; top: 48dp; width: 224dp; height: 224dp; }
-		.tach-face   { left: 220dp; top: 10dp; width: 260dp; height: 260dp; }
+		.speedometer-speed-face { left: 8dp; top: 48dp; width: 224dp; height: 224dp; }
+		.speedometer-tach-face   { left: 220dp; top: 10dp; width: 260dp; height: 260dp; }
 
-		.cluster path, .cluster scale {
+		.speedometer path, .speedometer scale {
 			position: absolute;
 			left: 0;
 			top: 0;
 		}
 
-		scale .minor { color: #8b93a3; path-width: 1.5dp; }
-		scale .major { color: #f2f4f8; path-width: 3dp; }
-		scale .label { font-size: 0.7rem; font-weight: bold; color: #dfe3ea; }
-		.tach scale .label { font-size: 0.85rem; }
+		.speedometer scale .minor { color: #8b93a3; path-width: 1.5dp; }
+		.speedometer scale .major { color: #f2f4f8; path-width: 3dp; }
+		.speedometer scale .label { font-size: 0.7rem; font-weight: bold; color: #dfe3ea; }
+		.speedometer-tach scale .label { font-size: 0.85rem; }
 
-		.track     { color: #ffffff1a; path-width: 6dp; }
-		.revs      { color: #4fc3ff; path-width: 6dp; path-cap: round; }
-		.revs.over { color: #ff4a3d; }
-		.band      { path-width: 0dp; path-fill: #ff4a3dc0; }
+		.speedometer-track     { color: #ffffff1a; path-width: 6dp; }
+		.speedometer-revs      { color: #4fc3ff; path-width: 6dp; path-cap: round; }
+		.speedometer-revs.speedometer-over { color: #ff4a3d; }
+		.speedometer-band      { path-width: 0dp; path-fill: #ff4a3dc0; }
 
 		/* A needle is a short line drawn upward from its own corner, and that corner is the dial's
 		   centre, so rotating it turns it about the centre. It stops short of the middle, which holds
 		   the readout. */
-		.needle {
+		.speedometer-needle {
 			width: 0;
 			height: 0;
 			color: #ff6a3d;
@@ -79,29 +79,29 @@
 			path-cap: round;
 			transform-origin: 0 0;
 		}
-		.cluster .speedo-needle { left: 120dp; top: 160dp; }
-		.cluster .tach-needle   { left: 350dp; top: 140dp; }
+		.speedometer .speedometer-speed-needle { left: 120dp; top: 160dp; }
+		.speedometer .speedometer-tach-needle   { left: 350dp; top: 140dp; }
 
-		.speed {
+		.speedometer-speed {
 			position: absolute;
 			left: 60dp;
 			top: 130dp;
 			width: 120dp;
 			text-align: center;
 		}
-		.speed-value {
+		.speedometer-speed-value {
 			font-family: Roboto Mono;
 			font-size: 1.7rem;
 			font-weight: bold;
 			line-height: 1.1;
 			color: #ffffff;
 		}
-		.unit, .caption {
+		.speedometer-unit, .speedometer-caption {
 			font-size: 0.65rem;
 			color: #b4bac6;
 			line-height: 1.2;
 		}
-		.caption {
+		.speedometer-caption {
 			position: absolute;
 			left: 290dp;
 			top: 222dp;
@@ -109,7 +109,7 @@
 			text-align: center;
 		}
 
-		.gear {
+		.speedometer-gear {
 			position: absolute;
 			left: 322dp;
 			top: 104dp;
@@ -127,7 +127,7 @@
 		}
 
 		/* Two flashes a second, under the three a second that is a seizure risk. */
-		.gear.shift {
+		.speedometer-gear.speedometer-shift {
 			border-color: #ff4a3d;
 			animation: 0.25s sine-in-out infinite alternate gear-shift;
 		}
@@ -138,42 +138,42 @@
 
 		@media (theme: reduced-motion)
 		{
-			.gear.shift { animation: none; background-color: #c8231a; }
+			.speedometer-gear.speedometer-shift { animation: none; background-color: #c8231a; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.face              { background-color: #000000f4; border-color: #8a93a6; }
-			scale .label       { color: #ffffff; }
-			.unit, .caption    { color: #e0e4ec; }
+			.speedometer-face              { background-color: #000000f4; border-color: #8a93a6; }
+			.speedometer scale .label       { color: #ffffff; }
+			.speedometer-unit, .speedometer-caption    { color: #e0e4ec; }
 		}
 	</style>
 </head>
 
 <body data-model="speedometer">
-	<div class="cluster">
-		<div class="face speedo-face" folio-hidden></div>
-		<path class="track" folio-hidden data-attr-d="1 | arc(120, 160, 104, -135, 135)"/>
+	<div class="speedometer">
+		<div class="speedometer-face speedometer-speed-face" folio-hidden></div>
+		<path class="speedometer-track" folio-hidden data-attr-d="1 | arc(120, 160, 104, -135, 135)"/>
 		<scale kind="arc" from="0" to="300" step="10" major="50" centre="120 160" radius="96"
 			start-angle="-135" end-angle="135" minor-length="6" major-length="12" label-offset="26"/>
-		<path class="needle speedo-needle" folio-hidden d="M 0 -42 L 0 -94"
+		<path class="speedometer-needle speedometer-speed-needle" folio-hidden d="M 0 -42 L 0 -94"
 			data-style-transform="'rotate(' + (-135 + Speed / 300 * 270) + 'deg)'"/>
-		<div class="speed">
-			<div class="speed-value" data-noloc>{{ Speed | format(0) }}</div>
-			<div class="unit" data-loc="speedometer_kmh">km/h</div>
+		<div class="speedometer-speed">
+			<div class="speedometer-speed-value" data-noloc>{{ Speed | format(0) }}</div>
+			<div class="speedometer-unit" data-loc="speedometer_kmh">km/h</div>
 		</div>
 
-		<div class="tach">
-			<div class="face tach-face" folio-hidden></div>
-			<path class="track" folio-hidden data-attr-d="1 | arc(350, 140, 124, -135, 135)"/>
-			<path class="band" folio-hidden data-attr-d="1 | wedge(350, 140, 116, -135 + Redline / 9 * 270, 135, 100)"/>
-			<path class="revs" folio-hidden data-class-over="Rpm &gt;= Redline" data-attr-d="(Rpm / 9) | arc(350, 140, 124, -135, 135)"/>
+		<div class="speedometer-tach">
+			<div class="speedometer-face speedometer-tach-face" folio-hidden></div>
+			<path class="speedometer-track" folio-hidden data-attr-d="1 | arc(350, 140, 124, -135, 135)"/>
+			<path class="speedometer-band" folio-hidden data-attr-d="1 | wedge(350, 140, 116, -135 + Redline / 9 * 270, 135, 100)"/>
+			<path class="speedometer-revs" folio-hidden data-class-speedometer-over="Rpm &gt;= Redline" data-attr-d="(Rpm / 9) | arc(350, 140, 124, -135, 135)"/>
 			<scale kind="arc" from="0" to="9" step="0.5" major="1" centre="350 140" radius="116"
 				start-angle="-135" end-angle="135" minor-length="8" major-length="16" label-offset="32"/>
-			<path class="needle tach-needle" folio-hidden d="M 0 -50 L 0 -112"
+			<path class="speedometer-needle speedometer-tach-needle" folio-hidden d="M 0 -50 L 0 -112"
 				data-style-transform="'rotate(' + (-135 + Rpm / 9 * 270) + 'deg)'"/>
-			<div class="gear" data-noloc data-class-shift="bShift">{{ Gear }}</div>
-			<div class="caption" data-loc="speedometer_rpm">r/min × 1000</div>
+			<div class="speedometer-gear" data-noloc data-class-speedometer-shift="bShift">{{ Gear }}</div>
+			<div class="speedometer-caption" data-loc="speedometer_rpm">r/min × 1000</div>
 		</div>
 	</div>
 </body>

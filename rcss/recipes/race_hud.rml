@@ -33,7 +33,7 @@
 			focus: none;
 		}
 
-		.plate {
+		.race-hud-plate {
 			position: absolute;
 			border-radius: 10dp;
 			background-color: #0b0d12d0;
@@ -41,7 +41,7 @@
 			color: #ffffff;
 		}
 
-		.label {
+		.race-hud-label {
 			font-size: 0.65rem;
 			font-weight: bold;
 			letter-spacing: 1.5dp;
@@ -49,32 +49,32 @@
 			color: #b4bac6;
 		}
 
-		.place {
+		.race-hud-place {
 			left: 5%;
 			top: 5%;
 		}
-		.place-row { display: flex; flex-direction: row; align-items: baseline; }
-		.place-value {
+		.race-hud-place-row { display: flex; flex-direction: row; align-items: baseline; }
+		.race-hud-place-value {
 			font-size: 3.2rem;
 			font-weight: 800;
 			line-height: 1;
 		}
-		.of {
+		.race-hud-place-of {
 			margin-left: 4dp;
 			font-size: 1.2rem;
 			font-weight: bold;
 			color: #b4bac6;
 		}
 
-		.laps {
+		.race-hud-laps {
 			right: 5%;
 			top: 5%;
 			min-width: 220dp;
 		}
-		.lap-row { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; }
-		.lap-value { font-size: 2rem; font-weight: 800; line-height: 1.1; }
-		.lap-of    { font-size: 1.1rem; font-weight: bold; color: #b4bac6; }
-		.final {
+		.race-hud-lap-row { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; }
+		.race-hud-lap-value { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+		.race-hud-lap-of    { font-size: 1.1rem; font-weight: bold; color: #b4bac6; }
+		.race-hud-final {
 			margin-left: 10dp;
 			padding: 2dp 8dp;
 			border-radius: 4dp;
@@ -84,24 +84,24 @@
 			font-weight: bold;
 		}
 
-		.times { margin-top: 8dp; }
-		.time-row {
+		.race-hud-times { margin-top: 8dp; }
+		.race-hud-time-row {
 			display: flex;
 			flex-direction: row;
 			justify-content: space-between;
 			align-items: baseline;
 			line-height: 1.5;
 		}
-		.time {
+		.race-hud-time {
 			font-family: Roboto Mono;
 			font-size: 1rem;
 			font-weight: bold;
 			margin-left: 16dp;
 		}
-		.time.best { color: #c9b8ff; }
+		.race-hud-time.race-hud-best { color: #c9b8ff; }
 
 		/* Hangs under the lap plate. The sign carries ahead and behind as well as the colour. */
-		.delta {
+		.race-hud-delta {
 			position: absolute;
 			right: 0;
 			top: 100%;
@@ -114,11 +114,11 @@
 			color: #ffffff;
 			transform-origin: 100% 0%;
 		}
-		.delta.ahead  { background-color: #17683a; animation: 0.9s cubic-out delta-ahead; }
-		.delta.behind { background-color: #9c1f18; animation: 0.9s cubic-out delta-behind; }
+		.race-hud-delta.race-hud-ahead  { background-color: #17683a; animation: 0.9s cubic-out delta-ahead; }
+		.race-hud-delta.race-hud-behind { background-color: #9c1f18; animation: 0.9s cubic-out delta-behind; }
 		/* An identical animation value does not restart, so the flipped half runs a millisecond longer. */
-		.delta.ahead.flip  { animation: 0.901s cubic-out delta-ahead; }
-		.delta.behind.flip { animation: 0.901s cubic-out delta-behind; }
+		.race-hud-delta.race-hud-ahead.race-hud-flip  { animation: 0.901s cubic-out delta-ahead; }
+		.race-hud-delta.race-hud-behind.race-hud-flip { animation: 0.901s cubic-out delta-behind; }
 
 		/* Two flashes, then it settles on the last keyframe's colour, which is the base style. */
 		@keyframes delta-ahead {
@@ -134,7 +134,7 @@
 			100% { background-color: #9c1f18; transform: scale(1); }
 		}
 
-		.wrong-way {
+		.race-hud-wrong-way {
 			position: absolute;
 			left: 50%;
 			top: 22%;
@@ -157,14 +157,14 @@
 			from { background-color: #8c1a13; }
 			to   { background-color: #a8241b; }
 		}
-		.u-turn {
+		.race-hud-u-turn {
 			position: relative;
 			width: 40dp;
 			height: 40dp;
 			margin-right: 14dp;
 			flex: 0 0 auto;
 		}
-		.u-turn path {
+		.race-hud-u-turn path {
 			position: absolute;
 			display: block;
 			left: 0;
@@ -176,8 +176,8 @@
 			path-cap: round;
 			path-join: round;
 		}
-		.u-turn .head { path-width: 0dp; path-fill: #ffffff; }
-		.wrong-way-text {
+		.race-hud-u-turn .race-hud-arrowhead { path-width: 0dp; path-fill: #ffffff; }
+		.race-hud-wrong-way-text {
 			font-size: 1.6rem;
 			font-weight: 800;
 			letter-spacing: 2dp;
@@ -186,61 +186,61 @@
 
 		@media (theme: reduced-motion)
 		{
-			.delta.ahead, .delta.ahead.flip   { animation: none; }
-			.delta.behind, .delta.behind.flip { animation: none; }
-			.wrong-way                        { animation: none; }
+			.race-hud-delta.race-hud-ahead, .race-hud-delta.race-hud-ahead.race-hud-flip   { animation: none; }
+			.race-hud-delta.race-hud-behind, .race-hud-delta.race-hud-behind.race-hud-flip { animation: none; }
+			.race-hud-wrong-way                        { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.plate                 { background-color: #000000f4; }
-			.label, .of, .lap-of   { color: #e0e4ec; }
-			.time.best             { color: #e2d9ff; }
-			.delta.ahead           { background-color: #0d4d29; }
-			.delta.behind          { background-color: #7a1510; }
-			.wrong-way             { background-color: #8c1a13; animation: 0.5s sine-in-out infinite alternate wrong-way-hc; }
+			.race-hud-plate                 { background-color: #000000f4; }
+			.race-hud-label, .race-hud-place-of, .race-hud-lap-of   { color: #e0e4ec; }
+			.race-hud-time.race-hud-best             { color: #e2d9ff; }
+			.race-hud-delta.race-hud-ahead           { background-color: #0d4d29; }
+			.race-hud-delta.race-hud-behind          { background-color: #7a1510; }
+			.race-hud-wrong-way             { background-color: #8c1a13; animation: 0.5s sine-in-out infinite alternate wrong-way-hc; }
 		}
 	</style>
 </head>
 
 <body data-model="race">
-	<div class="plate place">
-		<div class="label" data-loc="race_position">POSITION</div>
-		<div class="place-row">
-			<span class="place-value" data-noloc>{{ Position }}</span>
-			<span class="of" data-noloc>/{{ Racers }}</span>
+	<div class="race-hud-plate race-hud-place">
+		<div class="race-hud-label" data-loc="race_position">POSITION</div>
+		<div class="race-hud-place-row">
+			<span class="race-hud-place-value" data-noloc>{{ Position }}</span>
+			<span class="race-hud-place-of" data-noloc>/{{ Racers }}</span>
 		</div>
 	</div>
 
-	<div class="plate laps">
-		<div class="lap-row">
-			<span class="label" data-loc="race_lap">LAP</span>
-			<span class="final" data-if="Lap == Laps" data-loc="race_final_lap">FINAL LAP</span>
+	<div class="race-hud-plate race-hud-laps">
+		<div class="race-hud-lap-row">
+			<span class="race-hud-label" data-loc="race_lap">LAP</span>
+			<span class="race-hud-final" data-if="Lap == Laps" data-loc="race_final_lap">FINAL LAP</span>
 		</div>
-		<div><span class="lap-value" data-noloc>{{ Lap }}</span><span class="lap-of" data-noloc>/{{ Laps }}</span></div>
-		<div class="times">
-			<div class="time-row">
-				<span class="label" data-loc="race_time">TIME</span>
-				<span class="time" data-noloc>{{ LapTime }}</span>
+		<div><span class="race-hud-lap-value" data-noloc>{{ Lap }}</span><span class="race-hud-lap-of" data-noloc>/{{ Laps }}</span></div>
+		<div class="race-hud-times">
+			<div class="race-hud-time-row">
+				<span class="race-hud-label" data-loc="race_time">TIME</span>
+				<span class="race-hud-time" data-noloc>{{ LapTime }}</span>
 			</div>
-			<div class="time-row" data-if="BestLap != ''">
-				<span class="label" data-loc="race_best">BEST</span>
-				<span class="time best" data-noloc>{{ BestLap }}</span>
+			<div class="race-hud-time-row" data-if="BestLap != ''">
+				<span class="race-hud-label" data-loc="race_best">BEST</span>
+				<span class="race-hud-time race-hud-best" data-noloc>{{ BestLap }}</span>
 			</div>
 		</div>
-		<div class="delta" data-noloc folio-announce
+		<div class="race-hud-delta" data-noloc folio-announce
 			data-visible="bDeltaShown"
-			data-class-ahead="bAhead"
-			data-class-behind="!bAhead"
-			data-class-flip="bDeltaFlip">{{ Delta }}</div>
+			data-class-race-hud-ahead="bAhead"
+			data-class-race-hud-behind="!bAhead"
+			data-class-race-hud-flip="bDeltaFlip">{{ Delta }}</div>
 	</div>
 
-	<div class="wrong-way" data-if="bWrongWay" folio-announce="assertive">
-		<div class="u-turn" folio-hidden>
+	<div class="race-hud-wrong-way" data-if="bWrongWay" folio-announce="assertive">
+		<div class="race-hud-u-turn" folio-hidden>
 			<path viewbox="0 0 40 40" d="M 28 34 L 28 16 A 8 8 0 0 0 12 16 L 12 24"/>
-			<path class="head" viewbox="0 0 40 40" d="M 4.5 23 L 19.5 23 L 12 34 Z"/>
+			<path class="race-hud-arrowhead" viewbox="0 0 40 40" d="M 4.5 23 L 19.5 23 L 12 34 Z"/>
 		</div>
-		<span class="wrong-way-text" data-loc="race_wrong_way">WRONG WAY</span>
+		<span class="race-hud-wrong-way-text" data-loc="race_wrong_way">WRONG WAY</span>
 	</div>
 </body>
 </rml>

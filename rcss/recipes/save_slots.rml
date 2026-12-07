@@ -26,11 +26,11 @@
 		 */
 		body { justify-content: center; align-items: center; }
 
-		.saves { width: 720dp; max-width: 94%; }
+		.save-slots { width: 720dp; max-width: 94%; }
 
-		.saves-head { margin-bottom: 16dp; }
+		.save-slots-head { margin-bottom: 16dp; }
 
-		.slot
+		.save-slots-slot
 		{
 			display: flex;
 			flex-direction: row;
@@ -43,7 +43,7 @@
 		}
 
 		/* 16:9, the shape of the screen the picture was taken from. */
-		.thumb
+		.save-slots-thumb
 		{
 			flex: 0 0 auto;
 			width: 144dp;
@@ -51,72 +51,72 @@
 			border-radius: 6dp;
 		}
 
-		.thumb img { display: block; width: 144dp; height: 81dp; border-radius: 6dp; }
+		.save-slots-thumb img { display: block; width: 144dp; height: 81dp; border-radius: 6dp; }
 
-		.slot.empty .thumb { decorator: dashed-border(#5c5c6b 2dp 8dp 6dp); }
+		.save-slots-slot.save-slots-empty .save-slots-thumb { decorator: dashed-border(#5c5c6b 2dp 8dp 6dp); }
 
-		.info { flex: 1 1 0; }
+		.save-slots-info { flex: 1 1 0; }
 
-		.where
+		.save-slots-where
 		{
 			white-space: nowrap;
 			overflow: hidden;
 			text-overflow: ellipsis;
 		}
 
-		.when { margin-top: 4dp; }
+		.save-slots-when { margin-top: 4dp; }
 
 		/* Clickable for a mouse; a pad and a keyboard press the buttons they show. */
-		.prompt-row { margin-top: 20dp; }
-		.prompt { cursor: pointer; }
+		.save-slots .prompt-row { margin-top: 20dp; }
+		.save-slots .prompt { cursor: pointer; }
 
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-kbm { display: none; }
+		.save-slots-pad { display: none; }
+		body.folio-input-gamepad .save-slots-pad { display: inline-block; }
+		body.folio-input-gamepad .save-slots-kbm { display: none; }
 	</style>
 </head>
 
 <body class="screen c-scrim" data-model="save_slots">
-	<div class="saves" data-class-is-inert="Confirm != ''">
-		<div class="saves-head">
+	<div class="save-slots" data-class-is-inert="Confirm != ''">
+		<div class="save-slots-head">
 			<h1 class="t-title c-text" data-if="Mode == 'save'" data-loc="saves_title_save">Save game</h1>
 			<h1 class="t-title c-text" data-if="Mode == 'load'" data-loc="saves_title_load">Load game</h1>
 		</div>
 
-		<div class="slot c-surface focusable" autofocus
+		<div class="save-slots-slot c-surface focusable" autofocus
 			data-for="s : Slots"
 			data-attr-id="'slot-' + it_index"
-			data-class-empty="s.bEmpty"
+			data-class-save-slots-empty="s.bEmpty"
 			data-attrif-disabled="Mode == 'load' &amp;&amp; s.bEmpty"
 			data-event-focus="Select(it_index)"
 			data-event-mouseover="Select(it_index)"
 			data-event-click="Choose(it_index)">
-			<div class="thumb c-sunken">
+			<div class="save-slots-thumb c-sunken">
 				<img data-if="!s.bEmpty" data-attr-src="s.Thumbnail" folio-hidden/>
 			</div>
-			<div class="info">
-				<div class="where t-heading c-text" data-if="!s.bEmpty" data-noloc>{{ s.Location }}</div>
-				<div class="when t-small c-muted" data-if="!s.bEmpty" data-noloc>{{ s.Timestamp }}  ·  {{ s.PlayTime }}</div>
-				<div class="where t-heading c-muted" data-if="s.bEmpty" data-loc="saves_empty">Empty slot</div>
-				<div class="when t-small c-muted" data-if="s.bEmpty &amp;&amp; Mode == 'save'" data-loc="saves_new">Start a new save here</div>
+			<div class="save-slots-info">
+				<div class="save-slots-where t-heading c-text" data-if="!s.bEmpty" data-noloc>{{ s.Location }}</div>
+				<div class="save-slots-when t-small c-muted" data-if="!s.bEmpty" data-noloc>{{ s.Timestamp }}  ·  {{ s.PlayTime }}</div>
+				<div class="save-slots-where t-heading c-muted" data-if="s.bEmpty" data-loc="saves_empty">Empty slot</div>
+				<div class="save-slots-when t-small c-muted" data-if="s.bEmpty &amp;&amp; Mode == 'save'" data-loc="saves_new">Start a new save here</div>
 			</div>
 		</div>
 
 		<div class="prompt-row">
 			<span class="prompt" data-event-click="Choose(-1)">
-				<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
-				<span class="pg pg-face pg-pad" data-noloc>A</span>
+				<span class="pg pg-key save-slots-kbm" data-noloc>Enter</span>
+				<span class="pg pg-face save-slots-pad" data-noloc>A</span>
 				<span class="pg-label" data-if="Mode == 'save'" data-loc="saves_save">Save</span>
 				<span class="pg-label" data-if="Mode == 'load'" data-loc="saves_load">Load</span>
 			</span>
 			<span class="prompt" data-if="bCanDelete" data-event-click="Delete">
-				<span class="pg pg-key pg-kbm" data-noloc>Del</span>
-				<span class="pg pg-face pg-pad" data-noloc>X</span>
+				<span class="pg pg-key save-slots-kbm" data-noloc>Del</span>
+				<span class="pg pg-face save-slots-pad" data-noloc>X</span>
 				<span class="pg-label" data-loc="saves_delete">Delete</span>
 			</span>
 			<span class="prompt" data-event-click="Back">
-				<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
-				<span class="pg pg-face pg-pad" data-noloc>B</span>
+				<span class="pg pg-key save-slots-kbm" data-noloc>Esc</span>
+				<span class="pg pg-face save-slots-pad" data-noloc>B</span>
 				<span class="pg-label" data-loc="saves_back">Back</span>
 			</span>
 		</div>

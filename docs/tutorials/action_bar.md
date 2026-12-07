@@ -177,10 +177,10 @@ Set `bNoResource`, `bOutOfRange` and `bPressed` from the same place. A data mode
 
 ## Tune it
 
-- **School colours:** the `.ab-slot.fire` to `.ab-slot.nature` gradients. Add a school with a rule and a `data-class-*` line on `.ab-slot`.
+- **School colours:** the `.action-bar-slot.action-bar-fire` to `.action-bar-slot.action-bar-nature` gradients. Add a school with a rule and a `data-class-*` line on `.action-bar-slot`.
 - **Sweep darkness:** the `#000000c0` (no charges) and `#00000060` (charges left) stops in the sweep's `data-style-decorator`.
 - **When the seconds show tenths:** the `3.f` in `SetCooldown`.
-- **Out of resource and out of range:** `.ab-slot.starved` and `.ab-range`.
-- **The flash:** `slot-flash` and `slot-burst`. A changed duration goes on the `.ready-b` rule too, a millisecond longer.
-- **Slot size:** 60dp on `.ab-cell` and `.ab-slot`, with the icon at 40dp and the keycap's `top`.
-- **Where the bar sits:** `bottom` on `.ab-bar`.
+- **Out of resource and out of range:** `.action-bar-slot.action-bar-starved` and `.action-bar-range`.
+- **The flash:** `slot-flash` and `slot-burst`. A changed duration goes on the `.action-bar-ready-b` rule too, a millisecond longer.
+- **Slot size:** 60dp on `.action-bar-cell` and `.action-bar-slot`, with the icon at 40dp and the keycap's `top`.
+- **Where the bar sits:** `bottom` on `.action-bar`.

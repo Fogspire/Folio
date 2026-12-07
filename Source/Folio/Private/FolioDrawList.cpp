@@ -75,13 +75,14 @@ void FFolioDrawList::Convert(const TArray<FSlateVertex>& Vertices, const TArray<
 
 FFolioDraw& FFolioDrawList::StartDraw()
 {
-	if (Spare.IsEmpty())
+	if (NumUsed >= NumRecycled)
 	{
+		TrimRecycled();
 		return Draws.AddDefaulted_GetRef();
 	}
 
-	// A recycled draw keeps the capacity of its vertex and index arrays, which is the point of recycling it.
-	FFolioDraw& Draw = Draws.Add_GetRef(Spare.Pop(EAllowShrinking::No));
+	// Reused in place: a recycled draw keeps the capacity of its vertex and index arrays, which is the point.
+	FFolioDraw& Draw = Draws[NumUsed++];
 	Draw.Kind = FFolioDraw::EKind::Geometry;
 	Draw.Vertices.Reset();
 	Draw.Indices.Reset();
@@ -98,7 +99,13 @@ FFolioDraw& FFolioDrawList::StartDraw()
 
 void FFolioDrawList::Recycle(TArray<FFolioDraw>&& Old)
 {
-	Spare = MoveTemp(Old);
+	if (!Draws.IsEmpty() || Old.IsEmpty())
+	{
+		return;
+	}
+	Draws = MoveTemp(Old);
+	NumRecycled = Draws.Num();
+	NumUsed = 0;
 }
 
 void FFolioDrawList::AddTriangles(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
@@ -189,6 +196,7 @@ void FFolioDrawList::AddClipMask(const Rml::ClipMaskOperation Operation,
 int32 FFolioDrawList::CountTriangles() const
 {
 	int32 Total = 0;
+	TrimRecycled();
 	for (const FFolioDraw& Draw : Draws)
 	{
 		if (Draw.Kind == FFolioDraw::EKind::Geometry || Draw.Kind == FFolioDraw::EKind::Field)

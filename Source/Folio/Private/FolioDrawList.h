@@ -106,15 +106,15 @@ public:
 	void SetDecodeSrgb(const bool bDecode) { bDecodeSrgb = bDecode; }
 	bool ShouldDecodeSrgb() const { return bDecodeSrgb; }
 
-	void Reset() { Draws.Reset(); }
+	void Reset() { Draws.Reset(); NumRecycled = 0; NumUsed = 0; }
 
 	/** Draws from a recording nobody reads any more, whose arrays the next draws reuse instead of allocating. */
 	void Recycle(TArray<FFolioDraw>&& Old);
-	bool IsEmpty() const { return Draws.IsEmpty(); }
-	int32 Num() const { return Draws.Num(); }
+	bool IsEmpty() const { return Num() == 0; }
+	int32 Num() const { return NumRecycled > 0 ? NumUsed : Draws.Num(); }
 
-	const TArray<FFolioDraw>& GetDraws() const { return Draws; }
-	TArray<FFolioDraw>& GetDraws() { return Draws; }
+	const TArray<FFolioDraw>& GetDraws() const { TrimRecycled(); return Draws; }
+	TArray<FFolioDraw>& GetDraws() { TrimRecycled(); return Draws; }
 
 	/** Total triangles across every recorded draw, for reporting rather than for drawing. */
 	int32 CountTriangles() const;
@@ -126,8 +126,19 @@ public:
 private:
 	FIntRect Scissor = FIntRect(0, 0, 0, 0);
 
-	TArray<FFolioDraw> Draws;
-	TArray<FFolioDraw> Spare;
+	/** With recycled draws in it, only the first NumUsed are this recording's; the rest are waiting to be reused. */
+	mutable TArray<FFolioDraw> Draws;
+	mutable int32 NumRecycled = 0;
+	int32 NumUsed = 0;
+
+	void TrimRecycled() const
+	{
+		if (NumRecycled > 0)
+		{
+			Draws.SetNum(NumUsed, EAllowShrinking::No);
+			NumRecycled = 0;
+		}
+	}
 	bool bDecodeSrgb = true;
 
 	/** A new draw at the end of the list, recycled when there is one to recycle. */

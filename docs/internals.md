@@ -280,6 +280,16 @@ uipreview <doc> --font-report
 
 Numbers there are inclusive, so a parent scope contains its children.
 
+RmlUi's own zones (data views, element updates, layout, render) reach Insights when `folio.Trace.RmlUi` is on, through two function pointers patch 0050 puts behind its profiling macros. RmlUi is linked into each Folio module separately, so the pointers have to be set in the copy that updates and draws documents, which is the `Folio` module's. `uipreview --font-report` totals them as well.
+
+## What a busy document skips
+
+Three things keep a document that changes every frame from paying for all of itself:
+
+- **A changed row value dirties only the views that read it** (patch 0051). `FFolioObjectModel` reports each moved value as an address, `{"Members", 3, "Health"}`, through `DataModelHandle::DirtyAddress`, and a view updates when one of its addresses is that value, inside it, or contains it. A change of length still dirties the whole array.
+- **Layout reuses what did not change** (patch 0052). An element formatted in an independent formatting context keeps its results by input, and formatting it again with the same input reuses them until `DirtyLayout` reaches it or a descendant. A result is not kept when its subtree handed an absolutely positioned element to a container outside it, and tables are not cached. `ElementDocument::DirtyLayout` discards everything, because it has no element to say where the change was. `folio.Layout.CacheVerify` and `uipreview --layout-cache-check` lay out every pass again without the cache and report any element that lands differently, and `verify.sh` passes with `UIPREVIEW_LAYOUT_CACHE_CHECK=1` set.
+- **A settled document's paint is replayed.** `FFolioRenderInterface::RecordPaint` keeps what a paint handed to Slate, and the canvas and the marker layer hand it over again while the document's render revision, texture epoch, geometry and alpha are unchanged. A paint with a layer composite or a backdrop blur is not kept, because those targets go back to the pool a frame later. A document is only recorded once it has gone a frame without updating, so one that updates every frame pays nothing for it.
+
 ## Toolchain
 
 **The MSVC toolset must match whatever UnrealBuildTool picks; do not guess it.** On this machine UE 5.8's UBT uses **14.50.35717**, from a Visual Studio 18 BuildTools install, not 14.38.33130. RmlUi built with 14.38 linked into modules built with 14.50 without complaint, which is the danger: RmlUi's interface passes `std::string` and `std::vector` across that boundary, and a layout change corrupts rather than fails.

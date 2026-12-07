@@ -11,7 +11,7 @@ Hover states, pulses, entries and exits, written in the stylesheet with no anima
 .btn:active { transform: scale(0.97); }
 ```
 
-`transition` fires **only when a class or pseudo-class changes**. For continuous motion use keyframes.
+`transition` fires **only when a class or pseudo-class changes**, unless its timing is a [spring](#springs). For continuous motion use keyframes.
 
 ```css
 @keyframes pulse {
@@ -35,7 +35,7 @@ The set is `<family>-in`, `<family>-out` or `<family>-in-out` for each of:
 
 `back` `bounce` `circular` `cubic` `elastic` `exponential` `linear` `quadratic` `quartic` `quintic` `sine`
 
-The everyday ones: **`cubic-out`** for something arriving, **`cubic-in`** for something leaving, and `cubic-in-out` for something moving between two places.
+The everyday ones: **`cubic-out`** for something arriving, **`cubic-in`** for something leaving, and `cubic-in-out` for something moving between two places. `spring(stiffness, damping)` takes arguments. See [springs](#springs).
 
 **3D transforms work.** `perspective()` (or the `perspective` property on the parent) with `rotateX`, `rotateY` and `translateZ` tilts an element like a card in space: `transform: perspective(400dp) rotateY(-30deg)`. The renderer projects a tilted element point by point on the CPU, so a large one tilted steeply costs more; a panel or a card is cheap.
 
@@ -91,47 +91,90 @@ A health bar's fill is the exception: it wants `width`, because the bar has to e
 
 **`transition: all 0.12s` is legal and wrong.** It transitions the layout properties too. Name the properties.
 
-## Animating something out
-
-A removed element cannot animate. Folio's close and drop behaviours set a class and *wait*:
-
-```css
-@keyframes suck { to { transform: translateY(520dp) scale(0.04); opacity: 0; } }
-.window.folio-closing { animation: 0.5s cubic-in suck; }
-```
-
-`folio-closing` goes on anything on its way out, by a `folio-close` click **or** by a `folio-drop`, and the removal waits for the animation to finish. Without an animation on the class, the element hides at once. See **[drag, drop and resize](drag_and_resize.md)**.
-
-For anything else, do it by hand: add a class, listen for the animation to end, then remove.
-
 ## Driving animation from game state
 
-A transition fires on a class change, and `data-class-*` changes a class from a bound value. No animation code:
+A curve transition fires on a class change, and `data-class-*` changes a class from a bound value:
 
 ```html
-<div class="bar-fill"
-	data-style-width="Health + '%'"
-	data-class-critical="Health &lt; 20"></div>
+<div class="bar-fill" data-class-critical="Health &lt; 20"></div>
 ```
 
 ```css
-.bar-fill          { transition: width 0.15s cubic-out, background-color 0.3s cubic-out; }
+.bar-fill          { transition: background-color 0.3s cubic-out; }
 .bar-fill.critical { background-color: #e06c75; }
 ```
 
-See **[data binding](data_binding.md)**.
+A value bound with `data-style-*` changes no class, so only a [spring](#springs) animates it. See **[data binding](data_binding.md)**.
+
+## Springs
+
+A spring follows a value that keeps changing, such as a bar tracking health or a HUD trailing the camera, and keeps its speed when the value changes again before it settles.
+
+```html
+<div class="fill" data-style-width="Health + '%'"></div>
+```
+
+```css
+.fill { transition: width spring(300, 26); }
+```
+
+`spring(stiffness, damping)` takes an optional third number, the mass, which defaults to 1. The spring decides how long it runs. A duration you write squeezes or stretches the same motion to fit.
+
+A spring transition also follows values set by `data-style-*` or by `SetProperty` from code, which a curve transition ignores. Set a new target each frame and the element chases it.
+
+Tuning:
+
+| | |
+|---|---|
+| `spring(300, 26)` | Quick and firm. Bars and readouts. |
+| `spring(170, 12)` | Overshoots a little and settles. Things with weight. |
+| `spring(120, 10)` | Loose and slow. A HUD trailing a turn. |
+
+More stiffness is faster. Less damping overshoots more. With mass 1, damping of `2 * sqrt(stiffness)` is the fastest motion that does not overshoot.
+
+A spring works as an easing in `animation` too: `animation: spring(260, 14) pop;` plays the spring's motion over each keyframe step, for as long as the spring takes. With a duration, `animation: 0.25s spring(260, 14) pop;`, it plays the same curve in that time.
 
 ## Sequencing
 
-With no timeline and no JavaScript, sequences are built from delays:
+`animation-stagger` delays each element's animation by its place among the siblings that start with it:
 
 ```css
-.row-1 { animation: 0.3s cubic-out 0.00s enter; }
-.row-2 { animation: 0.3s cubic-out 0.06s enter; }
-.row-3 { animation: 0.3s cubic-out 0.12s enter; }
+.row { animation: 0.3s cubic-out enter; animation-stagger: 0.06s; }
 ```
 
-For a list, generate the classes or use `data-for` with an index and `data-style-*`. For anything complex, set classes from C++ on a timer.
+The first row starts at once, the second after `0.06s` and the third after `0.12s`. It works on `data-for` rows and on transitions too.
+
+- **Only siblings starting together count.** A row added to a list later starts at once, and so does a hover.
+- **Siblings without `animation-stagger`, or hidden, are skipped.** A heading above the list does not take a slot.
+- **A second time caps the delay**: `animation-stagger: 0.06s 0.4s` means no row waits more than `0.4s`, however long the list.
+- **A row waiting its turn shows its first keyframe.**
+- **Exits run last to first.** A list leaves the way it arrived, backwards.
+
+## Animating something out
+
+`exit-animation` plays when an element goes away, and the element goes once it ends:
+
+```css
+@keyframes leave { to { transform: translateY(40dp) scale(0.6); opacity: 0; } }
+.toast { exit-animation: 0.3s cubic-in leave; }
+```
+
+It plays when:
+
+- the element gets `display: none`, from `data-if`, a class or code
+- a `data-for` list gets shorter, on the rows past its new end
+- code removes it with `Element::RemoveChildAfterExit` (`RemoveChild` removes it at once)
+- its document is hidden or closed with `ElementDocument::Hide` or `Close`. The elements in it with an `exit-animation` play theirs, and the document goes when the last one ends.
+
+Meanwhile the element keeps its place in the layout, and the elements around it close up when it has gone. It takes no clicks, and its `animationend` fires before it goes. It ends on its last keyframe, then goes back to its normal style once it is hidden.
+
+**Bring it back before the end and the exit stops.** `data-if` turning true or the class coming off shows the element again straight away, in its normal style. A `data-for` list growing again drops the rows still leaving.
+
+**`data-for` has no keys.** Removing the third of five items shifts the data up a row and removes the last row. The last row animates out. An exit on a `data-for` row reads right for lists that grow and shrink at the end.
+
+`folio-close` and `folio-drop` animate with the `folio-closing` class. See **[drag, drop and resize](drag_and_resize.md)**. A `folio-close` on an element with an `exit-animation` and no `folio-closing` animation plays the exit, because the close sets `display: none`.
+
+**[Reduced motion](presentation_settings.md#reduced-motion) turns springs, staggers and exits off** along with other transitions and animations: values jump to their targets, and elements leave at once.
 
 ## Checking it
 
@@ -147,17 +190,19 @@ On the command line, for a diff or a bug report:
 
 One PNG per frame, plus a `filmstrip.json` naming them and the step between them. Time is simulated and fixed-step, so the same command always produces the same frames: `--dt` is the sampling interval, not the game's frame rate.
 
+To check an exit or a spring changing course, script the state changes. `data:<file>` assigns the data model from a JSON file next to the document, and `hide` and `show` hide and show the document:
+
+```bash
+./bin/win64/uipreview.exe UI/screens/hud.rml --root . --data UI/mock/hud.json --keys "data:hud_hurt.json,wait:3,wait:3,wait:3" --shot-each out/
+```
+
+Each step also prints `next=`, the time until the document next needs an update. It reads `never` once the motion has settled.
+
 A document that never idles is usually one element still transitioning something invisible. Find it with `folio.Invalidation.Trace`; see **[performance](performance_profiling.md)**.
-
-## What transitions cannot do
-
-A transition runs a fixed curve to completion with no notion of current velocity, so it cannot follow a signal that never settles, such as a HUD trailing a moving camera.
-
-That needs a spring, which is a component rather than a stylesheet feature. See **[a HUD that responds to the camera](hud_motion.md)**.
 
 ## Where to go next
 
-- **[A HUD that responds to the camera](hud_motion.md)**: springs, for motion a curve cannot describe.
+- **[A HUD that responds to the camera](hud_motion.md)**: a component that drives a spring from the camera and the player's movement.
 - **[Flipbooks](flipbook.md)**: frame-by-frame animation from a sheet.
 - **[Drag, drop and resize](drag_and_resize.md)**: `folio-closing` and animated removal.
 - **[Data binding](data_binding.md)**: driving classes from gameplay.

@@ -16,6 +16,9 @@ And these are wrong in ways that look right:
 |---|---|
 | `transition: opacity 120ms` | **No animation.** Times are seconds; `ms` does not exist. Write `0.12s`. |
 | `transition: opacity 0.12s ease-out` | **No animation.** Easings are RmlUi's. Write `cubic-out`. |
+| `data-style-width="..."` with `transition: width 0.2s cubic-out` | **No animation.** A curve transition ignores bound and inline values. Write `transition: width spring(300, 26)`. |
+| `animation-stagger: 60ms` | **Ignored.** Seconds only. Write `0.06s`. |
+| `exit-animation` on an element removed with `RemoveChild` | **Vanishes at once.** Use `RemoveChildAfterExit`, or `display: none`. |
 | `rgba(0, 0, 0, 0.5)` | **Fully transparent.** Alpha is 0-255. Write `#0000007f`. |
 | `line-height: normal` | No such value. Give a number. |
 | `font-family: Inter, sans-serif` | One family only. No stacks. |

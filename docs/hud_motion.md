@@ -4,7 +4,17 @@ A visor that lags a hard turn. A reticle that drifts and settles. A readout that
 
 https://github.com/user-attachments/assets/6a28104d-f75e-4d6d-82de-1aaeb25269ce
 
-None of it is expressible in RCSS: a **transition** fires on a state change and runs a fixed curve to completion. This needs a continuous response to a signal that gets kicked again before it settles, which requires velocity carried between frames, and a stylesheet has nowhere to put velocity. So it is a component, and it drives one property.
+**If you already compute where the element should be, you do not need this component.** Give the element a spring transition and set its transform each frame. The spring keeps its speed each time the target moves:
+
+```css
+#visor_frame { transition: transform spring(120, 10); }
+```
+
+```cpp
+Element->SetProperty("transform", Folio::ToRmlString(FString::Printf(TEXT("translate(%.2fdp, %.2fdp)"), TargetX, TargetY)));
+```
+
+See **[springs](animation.md#springs)**. The component below works out the target for you, from the camera's turn rate and the player's movement, with a spring per layer.
 
 ## The shortest version
 
@@ -86,6 +96,6 @@ It integrates semi-implicitly and substeps long frames, so a 200 ms hitch settle
 
 ## Where to go next
 
-- **[Animation](animation.md)**: transitions and keyframes, which are the right tool for state changes and the wrong one for this.
+- **[Animation](animation.md)**: transitions, keyframes and `spring()` timing.
 - **[Nameplates and markers](markers.md)**: the other component that moves a document from game state.
 - **[Documents in the world](world_documents.md)**: a helmet HUD that is genuinely in the scene.

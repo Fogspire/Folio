@@ -141,17 +141,23 @@ namespace FolioDocSamples
 	// docs/hud_motion.md#0
 	inline void Sample_docs_hud_motion_md_0()
 	{
-		Motion->SetDocumentSource(Document);
+		Element->SetProperty("transform", Folio::ToRmlString(FString::Printf(TEXT("translate(%.2fdp, %.2fdp)"), TargetX, TargetY)));
 	}
 
 	// docs/hud_motion.md#1
 	inline void Sample_docs_hud_motion_md_1()
 	{
-		Motion->SnapToRest();
+		Motion->SetDocumentSource(Document);
 	}
 
 	// docs/hud_motion.md#2
 	inline void Sample_docs_hud_motion_md_2()
+	{
+		Motion->SnapToRest();
+	}
+
+	// docs/hud_motion.md#3
+	inline void Sample_docs_hud_motion_md_3()
 	{
 		// Two axes, always - a spring here is a point chasing a point. Drive one axis and ignore the other
 		// if that is all you need.

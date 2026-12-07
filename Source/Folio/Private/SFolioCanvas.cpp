@@ -46,12 +46,6 @@ namespace
 			"document every frame Slate paints it, which is what to compare against if one shows a stale frame."),
 		ECVF_Default);
 
-	TAutoConsoleVariable<bool> CVarPaintSingleElement(
-		TEXT("folio.Paint.SingleElement"), false,
-		TEXT("Experimental. Records a screen document's draws and hands Slate one element that draws them on the "
-			"render thread, instead of one element per draw."),
-		ECVF_Default);
-
 	TAutoConsoleVariable<int32> CVarNativeText(
 		TEXT("folio.Supersample.NativeText"), 1,
 		TEXT("Whether a supersampled document draws its text at the screen's own resolution rather "
@@ -903,7 +897,7 @@ int32 SFolioCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 		PaintCache = MakeShared<FFolioPaintCache>();
 	}
 
-	if (bGameThread && CVarPaintSingleElement.GetValueOnGameThread()
+	if (bGameThread && Folio::IsSingleElementEnabled()
 		&& PaintSingleElement(Paint, CullingRect, OutDrawElements, LayerId, ContextSize))
 	{
 		PaintAccessibility(Args, AllottedGeometry, CullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);

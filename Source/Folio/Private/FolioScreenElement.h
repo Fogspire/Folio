@@ -35,6 +35,9 @@ namespace Folio
 	 */
 	void HoldScreenElement(const TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>& Element);
 
+	/** folio.Paint.SingleElement, unless the output is HDR, which the replay does not encode for. */
+	bool IsSingleElementEnabled();
+
 	/** Places a document's recorded draws in window space and fades them, for documents that share one element. */
 	void PlaceDraws(TArray<FFolioDraw>& Draws, FVector2f Scale, FVector2f Offset, float Opacity);
 }

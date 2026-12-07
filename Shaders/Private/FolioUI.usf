@@ -23,8 +23,8 @@ float4 MsdfField;
 float4 MsdfEffect;
 
 // x: 1 when the sample is straight alpha and has to be premultiplied before it is blended.
-// y: 1 when drawing straight into Slate's output, which Slate fills as it does: the vertex colour decoded from
-//    sRGB, multiplied by the linear sample, and the product encoded again.
+// y: 1 when drawing straight into Slate's output, which is filled as Slate fills it: the vertex colour decoded from
+//    sRGB before it is interpolated, multiplied by the linear sample, and the product encoded again.
 float4 UIOptions;
 
 float3 FolioSrgbToLinear(float3 C)
@@ -48,7 +48,9 @@ void MainVS(
 {
 	OutPosition = float4(InPosition * ClipTransform.xy + ClipTransform.zw, 0.0f, 1.0f);
 	OutUV = InUV;
-	OutColor = InColor;
+	// Slate decodes the vertex colour before it is interpolated, so a gradient drawn with vertex colours is
+	// interpolated in linear.
+	OutColor = UIOptions.y > 0.5f ? float4(FolioSrgbToLinear(InColor.rgb), InColor.a) : InColor;
 }
 
 float4 MainPS(
@@ -59,7 +61,7 @@ float4 MainPS(
 	Texel.rgb = lerp(Texel.rgb, Texel.rgb * Texel.a, UIOptions.x);
 	if (UIOptions.y > 0.5f)
 	{
-		float4 Out = Texel * float4(FolioSrgbToLinear(Color.rgb), Color.a);
+		float4 Out = Texel * Color;
 		return float4(FolioLinearToSrgb(Out.rgb), Out.a);
 	}
 	return Texel * Color;
@@ -73,8 +75,7 @@ float4 MsdfPS(
 {
 	// Into Slate's output the edge is blended as Slate's own text material blends it: in linear, then encoded.
 	const bool bSlateGamma = UIOptions.y > 0.5f;
-	float3 Straight = bSlateGamma ? FolioSrgbToLinear(Color.rgb) : Color.rgb;
-	float4 Premultiplied = float4(Straight * Color.a, Color.a);
+	float4 Premultiplied = float4(Color.rgb * Color.a, Color.a);
 
 	// No fill pattern on this path. A layer already means a filter or a mask is in play, and
 	// binding a second texture here would need a second sampler through the layer's own state.

@@ -2,6 +2,7 @@
 
 #include "FolioLayerStack.h"
 
+#include "HAL/IConsoleManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "RenderGraphBuilder.h"
 #include "RenderUtils.h"
@@ -10,6 +11,18 @@
 namespace
 {
 	TArray<TPair<uint64, TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>>> HeldScreenElements;
+
+	TAutoConsoleVariable<bool> CVarPaintSingleElement(
+		TEXT("folio.Paint.SingleElement"), false,
+		TEXT("Records each screen document, and the markers together, and hands Slate one element that draws them on "
+			"the render thread, instead of one element per draw. Off draws through one Slate element per draw."),
+		ECVF_Default);
+}
+
+bool Folio::IsSingleElementEnabled()
+{
+	static const IConsoleVariable* HdrOutput = IConsoleManager::Get().FindConsoleVariable(TEXT("r.HDR.EnableHDROutput"));
+	return CVarPaintSingleElement.GetValueOnGameThread() && !(HdrOutput && HdrOutput->GetInt() != 0);
 }
 
 Folio::FScreenElement::FScreenElement(TArray<FScreenDrawsPtr>&& InLists, const FVector2f InScale, const FVector2f InOffset,

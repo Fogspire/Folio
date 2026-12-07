@@ -100,8 +100,7 @@ int32 SFolioMarkerLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	static const IConsoleVariable* Replay = IConsoleManager::Get().FindConsoleVariable(TEXT("folio.Paint.Replay"));
 	const bool bReplay = Folio::InvalidationEnabled() && (!Replay || Replay->GetBool());
 
-	static const IConsoleVariable* Single = IConsoleManager::Get().FindConsoleVariable(TEXT("folio.Paint.SingleElement"));
-	if (Single && Single->GetBool() && IsInGameThread()
+	if (IsInGameThread() && Folio::IsSingleElementEnabled()
 		&& PaintSingleElement(Visible, AllottedGeometry, CullingRect, OutDrawElements, LayerId, bReplay))
 	{
 		return LayerId;

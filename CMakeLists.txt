@@ -76,6 +76,12 @@ FetchContent_Declare(harfbuzz
 	GIT_TAG        "${FOLIO_HARFBUZZ_TAG}"
 	SOURCE_SUBDIR  "folio-no-cmake"
 )
+# Built by folio_add_sheenbidi below, from its amalgam.
+FetchContent_Declare(sheenbidi
+	GIT_REPOSITORY "${FOLIO_SHEENBIDI_REPOSITORY}"
+	GIT_TAG        "${FOLIO_SHEENBIDI_TAG}"
+	SOURCE_SUBDIR  "folio-no-cmake"
+)
 # Headers only, like lodepng.
 FetchContent_Declare(nanosvg
 	GIT_REPOSITORY "${FOLIO_NANOSVG_REPOSITORY}"
@@ -119,12 +125,13 @@ else()
 	FetchContent_MakeAvailable(glfw)
 endif()
 
-FetchContent_MakeAvailable(RmlUi nlohmann_json lodepng msdfgen nanosvg harfbuzz)
+FetchContent_MakeAvailable(RmlUi nlohmann_json lodepng msdfgen nanosvg harfbuzz sheenbidi)
 
 add_library(lodepng STATIC "${lodepng_SOURCE_DIR}/lodepng.cpp")
 target_include_directories(lodepng PUBLIC "${lodepng_SOURCE_DIR}")
 
 folio_add_harfbuzz("${harfbuzz_SOURCE_DIR}")
+folio_add_sheenbidi("${sheenbidi_SOURCE_DIR}")
 
 # nanosvg is header-only, and only the vector baking tool includes it.
 add_library(nanosvg INTERFACE)
@@ -141,7 +148,7 @@ target_include_directories(folio_core PUBLIC
 	"${FOLIO_ROOT}/Source/FolioCore/Public"
 	"${FOLIO_ROOT}/Source/FolioCore/Private"
 )
-target_link_libraries(folio_core PUBLIC RmlUi::Core Freetype::Freetype msdfgen::msdfgen harfbuzz)
+target_link_libraries(folio_core PUBLIC RmlUi::Core Freetype::Freetype msdfgen::msdfgen harfbuzz sheenbidi)
 target_compile_definitions(folio_core PRIVATE FOLIO_WITH_FREETYPE=1 FOLIO_WITH_HARFBUZZ=1)
 target_compile_features(folio_core PUBLIC cxx_std_20)
 

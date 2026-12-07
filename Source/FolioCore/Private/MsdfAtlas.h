@@ -22,7 +22,8 @@ namespace Folio
 	class FMsdfAtlas
 	{
 	public:
-		FMsdfAtlas(IMsdfTextureSink& InSink, const FMsdfAtlasParams& InParams, int InPageSize);
+		/// bCoverage makes the pages single-channel coverage for hinted bitmaps rather than fields.
+		FMsdfAtlas(IMsdfTextureSink& InSink, const FMsdfAtlasParams& InParams, int InPageSize, bool bInCoverage = false);
 		~FMsdfAtlas();
 
 		FMsdfAtlas(const FMsdfAtlas&) = delete;
@@ -31,6 +32,9 @@ namespace Folio
 		/// Packs and uploads one field. An empty bitmap consumes no space but still yields a box,
 		/// so a space behaves like any other glyph to the caller.
 		bool Add(const FMsdfGlyphBitmap& Bitmap, float AdvanceEm, FGlyphBox& OutBox);
+
+		/// Packs and uploads one coverage bitmap into a coverage atlas. Width and Height are nonzero.
+		bool AddCoverage(const unsigned char* Pixels, int Width, int Height, int Pitch, int& OutPage, int& OutX, int& OutY);
 
 		FMsdfHandle GetPageHandle(int Page) const;
 		/// The renderer, so an effect can be aliased onto a page without going back through the set.
@@ -59,6 +63,9 @@ namespace Folio
 			std::vector<FSkylineNode> Skyline;
 		};
 
+		/// Finds room for a rectangle, opening a page when none has it, and marks it taken.
+		bool Place(int Width, int Height, int& OutPage, int& OutX, int& OutY);
+
 		/// Lowest position the rectangle fits at, or false if it does not fit on this page.
 		bool FindPlacement(const FPage& Page, int Width, int Height, int& OutX, int& OutY, int& OutNodeIndex) const;
 		void Occupy(FPage& Page, int NodeIndex, int X, int Y, int Width, int Height);
@@ -68,6 +75,7 @@ namespace Folio
 		FMsdfAtlasParams Params;
 		int PageSize = 1024;
 		int PackedGlyphs = 0;
+		bool bCoverage = false;
 		std::vector<FPage> Pages;
 	};
 
@@ -81,8 +89,8 @@ namespace Folio
 	class FMsdfAtlasSet
 	{
 	public:
-		FMsdfAtlasSet(IMsdfTextureSink& InSink, const FMsdfAtlasParams& InParams, int InPageSize)
-			: Atlas(InSink, InParams, InPageSize)
+		FMsdfAtlasSet(IMsdfTextureSink& InSink, const FMsdfAtlasParams& InParams, int InPageSize, bool bCoverage = false)
+			: Atlas(InSink, InParams, InPageSize, bCoverage)
 		{
 		}
 

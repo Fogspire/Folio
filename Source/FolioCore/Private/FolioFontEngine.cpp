@@ -7,6 +7,7 @@
 #include "FolioCore/FolioHost.h"
 #include "FolioCore/FolioTrace.h"
 
+#include "FolioBidi.h"
 #include "FolioFontFace.h"
 #include "FolioShaper.h"
 
@@ -81,14 +82,22 @@ namespace Folio
 		bool bFront = false;
 	};
 
-	/// One stretch of a string that a single face can draw.
-	struct FFolioFontEngine::FSegment
+	/// One glyph of a laid-out string and the face that draws it. CharIndex counts codepoints from
+	/// the start of the whole string.
+	struct FFolioFontEngine::FLaidGlyph
 	{
 		FFolioFontFace* Face = nullptr;
-		Rml::StringView Text;
-		/// Where the stretch starts in codepoints, so a glyph still reports its position in the
-		/// whole string rather than in the piece it happened to land in.
-		unsigned int CharOffset = 0;
+		FShapedGlyph Glyph;
+	};
+
+	/// A string shaped and ordered for display: glyphs left to right on screen.
+	struct FFolioFontEngine::FLayout
+	{
+		std::vector<FLaidGlyph> Glyphs;
+		unsigned int CharCount = 0;
+		/// True when the first glyph is the string's first character, so kerning against whatever
+		/// precedes the string applies to it.
+		bool bStartsLogically = true;
 	};
 
 	/// A face instance resolved at one size. Handles are cheap: the atlas they read from is
@@ -98,14 +107,14 @@ namespace Folio
 		FFaceEntry* Entry = nullptr;
 		FFolioFontFace* Face = nullptr;
 		int Size = 0;
+		/// The size in dp, which drives opsz.
+		float OpticalSize = 0.0f;
 		Rml::Style::FontWeight Weight = Rml::Style::FontWeight::Normal;
 		Rml::FontMetrics Metrics{};
 
 		/// Which face draws a codepoint this one has no glyph for. A null value is a remembered
 		/// "nobody does", so a missing character costs one scan rather than one per line.
 		std::unordered_map<char32_t, FFolioFontFace*> GlyphFallback;
-		/// Reused so segmenting a string does not allocate on every measure and every pass.
-		std::vector<FSegment> Segments;
 	};
 
 	struct FFolioFontEngine::FImpl
@@ -125,6 +134,24 @@ namespace Folio
 		std::unique_ptr<FShapedTextCache> Shaper;
 		bool bComplexShaping = true;
 
+		/// Hinted glyph bitmaps, a single-channel atlas shared by every face like the fields are.
+		std::unique_ptr<FMsdfAtlasSet> CoverageAtlas;
+		/// In physical pixels; zero turns hinting off.
+		float HintThreshold = 0.0f;
+		/// Cleared for good the first time the renderer cannot make a coverage page.
+		bool bCoverageSupported = true;
+
+		/// Laid-out strings, keyed by handle, shaping context and text. Dropped wholesale for the
+		/// same reason as the shaped runs.
+		std::unordered_map<std::string, FLayout> Layouts;
+		std::string LayoutKey;
+		/// Scratch for laying out, reused so a measure does not allocate.
+		std::vector<char32_t> Codepoints;
+		std::vector<FFolioFontFace*> CodepointFaces;
+		std::vector<std::uint32_t> Scripts;
+		std::vector<FBidiRun> Runs;
+		FBidiText Bidi;
+
 		/// Effect sets, indexed by handle. Entry zero is "no effects", so a handle of 0 keeps
 		/// meaning plain text and RmlUi's default needs no special case.
 		std::vector<std::vector<FEffectLayer>> EffectSets;
@@ -136,6 +163,42 @@ namespace Folio
 
 	namespace
 	{
+		/// Text at this size or smaller is hinted by default. 12 to 14 dp body text reaches 18 px on
+		/// a 1440p display at its usual ratio; above that, fields resolve stems as well as hinting does.
+		constexpr float DefaultHintThreshold = 18.0f;
+
+		constexpr std::size_t MaxLayouts = 8192;
+
+		/// An effect a hinted bitmap can draw: the glyph itself, moved and recoloured. Anything
+		/// that thresholds, blurs or textures the glyph needs the field.
+		bool IsHardShadow(const FMsdfEffectParams& Params)
+		{
+			return Params.Effect == EMsdfEffect::Fill && Params.OffsetEm == 0.0f && Params.SoftnessEm == 0.0f
+				&& Params.FillImage.empty();
+		}
+
+		/// A paragraph resolved for RmlUi's line layout and text input.
+		class FBidiParagraph final : public Rml::BidiParagraph
+		{
+		public:
+			FBidiText Text;
+
+			int GetBaseLevel() const override { return Text.GetBaseLevel(); }
+
+			void GetVisualRuns(const int Begin, const int End, Rml::Vector<Rml::BidiRun>& OutRuns) const override
+			{
+				std::vector<FBidiRun> Runs;
+				Text.GetVisualRuns(std::size_t(std::max(Begin, 0)), std::size_t(std::max(End, 0)), Runs);
+
+				OutRuns.clear();
+				OutRuns.reserve(Runs.size());
+				for (const FBidiRun& Run : Runs)
+				{
+					OutRuns.push_back(Rml::BidiRun{ int(Run.Begin), int(Run.End), int(Run.Level) });
+				}
+			}
+		};
+
 		/// FontWeight::Auto means "whatever the author did not say", which CSS resolves to normal.
 		int ResolveWeight(Rml::Style::FontWeight Weight)
 		{
@@ -242,6 +305,8 @@ namespace Folio
 		Impl->Params = InParams;
 		Impl->PageSize = InPageSize;
 		Impl->Atlas = std::make_unique<FMsdfAtlasSet>(InSink, InParams, InPageSize);
+		Impl->CoverageAtlas = std::make_unique<FMsdfAtlasSet>(InSink, InParams, InPageSize, true);
+		Impl->HintThreshold = DefaultHintThreshold;
 		BuildShaper();
 
 		if (FT_Init_FreeType(&Impl->Library) != 0)
@@ -273,6 +338,7 @@ namespace Folio
 			Shaper = MakeSimpleShaper();
 		}
 		Impl->Shaper = std::make_unique<FShapedTextCache>(std::move(Shaper));
+		Impl->Layouts.clear();
 	}
 
 	void FFolioFontEngine::SetComplexShaping(bool bEnabled)
@@ -299,9 +365,11 @@ namespace Folio
 		}
 
 		// Faces hold FT_Face objects, so they must go before the library that owns them.
+		Impl->Layouts.clear();
 		Impl->Shaper.reset();
 		Impl->Handles.clear();
 		Impl->Faces.clear();
+		Impl->CoverageAtlas.reset();
 		Impl->Atlas.reset();
 
 		if (Impl->Library != nullptr)
@@ -346,7 +414,7 @@ namespace Folio
 	/// the only things an axis can be driven from. font-weight maps to wght because they share a
 	/// scale, and font-size maps to opsz because that is what an optical size axis is for.
 	FVariationCoords FFolioFontEngine::BuildCoords(const FFaceEntry& Entry, Rml::Style::FontWeight Weight,
-		int Size) const
+		float OpticalSize) const
 	{
 		FVariationCoords Coords = Entry.PinnedAxes;
 		if (Entry.Axes.empty())
@@ -375,7 +443,7 @@ namespace Folio
 		if (const FVariationAxis* Opsz = Entry.FindAxis("opsz"); Opsz != nullptr && !AlreadyPinned("opsz"))
 		{
 			const float Range = Opsz->Maximum - Opsz->Minimum;
-			float Value = Clamp(float(Size), Opsz->Minimum, Opsz->Maximum);
+			float Value = Clamp(OpticalSize, Opsz->Minimum, Opsz->Maximum);
 			if (Range > 0.0f)
 			{
 				const float Steps = float(OpticalSizeBuckets - 1);
@@ -424,6 +492,7 @@ namespace Folio
 			// Shaped runs are keyed by face address, and this frees one, so anything measured
 			// against it has to go with it.
 			Impl->Shaper->Clear();
+			Impl->Layouts.clear();
 			Raw->Instances.clear();
 		}
 
@@ -578,15 +647,23 @@ namespace Folio
 	Rml::FontFaceHandle FFolioFontEngine::GetFontFaceHandle(const Rml::String& Family,
 		Rml::Style::FontStyle Style, Rml::Style::FontWeight Weight, int Size)
 	{
+		return GetFontFaceHandle(Family, Style, Weight, Size, 1.0f);
+	}
+
+	Rml::FontFaceHandle FFolioFontEngine::GetFontFaceHandle(const Rml::String& Family,
+		Rml::Style::FontStyle Style, Rml::Style::FontWeight Weight, int Size, float DpRatio)
+	{
 		FFaceEntry* Entry = FindFace(Family, Style, Weight);
 		if (Entry == nullptr || Size <= 0)
 		{
 			return 0;
 		}
 
+		const float OpticalSize = float(Size) / (DpRatio > 0.0f ? DpRatio : 1.0f);
+
 		// The weight and size choose the instance, so two weights of one variable file resolve to
 		// different faces and different atlases.
-		FFolioFontFace* Instance = GetInstance(*Entry, BuildCoords(*Entry, Weight, Size));
+		FFolioFontFace* Instance = GetInstance(*Entry, BuildCoords(*Entry, Weight, OpticalSize));
 		if (Instance == nullptr)
 		{
 			return 0;
@@ -605,6 +682,7 @@ namespace Folio
 		Handle->Entry = Entry;
 		Handle->Face = Instance;
 		Handle->Size = Size;
+		Handle->OpticalSize = OpticalSize;
 		Handle->Weight = Weight;
 
 		const FFolioFontFace& Face = *Instance;
@@ -757,7 +835,7 @@ namespace Folio
 					continue;
 				}
 
-				Answer = GetInstance(*Entry, BuildCoords(*Entry, Resolved.Weight, Resolved.Size));
+				Answer = GetInstance(*Entry, BuildCoords(*Entry, Resolved.Weight, Resolved.OpticalSize));
 				if (Answer != nullptr)
 				{
 					break;
@@ -769,59 +847,158 @@ namespace Folio
 		return Answer;
 	}
 
-	const std::vector<FFolioFontEngine::FSegment>& FFolioFontEngine::SegmentByFace(FHandle& Resolved,
-		Rml::StringView String)
+	const FFolioFontEngine::FLayout& FFolioFontEngine::LayoutString(FHandle& Resolved, Rml::StringView String,
+		const Rml::TextShapingContext& TextShapingContext)
 	{
-		std::vector<FSegment>& Segments = Resolved.Segments;
-		Segments.clear();
+		std::string& Key = Impl->LayoutKey;
+		Key.clear();
+		const void* HandleAddress = &Resolved;
+		Key.append(reinterpret_cast<const char*>(&HandleAddress), sizeof(HandleAddress));
+		Key.push_back(char(int(TextShapingContext.text_direction) * 2
+			+ (TextShapingContext.font_kerning == Rml::Style::FontKerning::None ? 1 : 0)));
+		Key.append(TextShapingContext.language);
+		Key.push_back('\0');
+		Key.append(TextShapingContext.context_before.begin(), TextShapingContext.context_before.size());
+		Key.push_back('\0');
+		Key.append(TextShapingContext.context_after.begin(), TextShapingContext.context_after.size());
+		Key.push_back('\0');
+		Key.append(String.begin(), String.size());
 
+		if (const auto Found = Impl->Layouts.find(Key); Found != Impl->Layouts.end())
+		{
+			return Found->second;
+		}
+
+		FOLIO_TRACE_SCOPE("Folio/LayoutString");
+
+		if (Impl->Layouts.size() >= MaxLayouts)
+		{
+			Impl->Layouts.clear();
+		}
+		FLayout& Layout = Impl->Layouts[Key];
+
+		// The string with its context either side: the context is shaped against and never drawn.
+		std::vector<char32_t>& Codepoints = Impl->Codepoints;
+		Codepoints.clear();
+		for (auto It = Rml::StringIteratorU8(TextShapingContext.context_before); It; ++It)
+		{
+			Codepoints.push_back(char32_t(*It));
+		}
+		const std::size_t Lead = Codepoints.size();
+		for (auto It = Rml::StringIteratorU8(String); It; ++It)
+		{
+			Codepoints.push_back(char32_t(*It));
+		}
+		const std::size_t Count = Codepoints.size() - Lead;
+		for (auto It = Rml::StringIteratorU8(TextShapingContext.context_after); It; ++It)
+		{
+			Codepoints.push_back(char32_t(*It));
+		}
+		const char32_t* Text = Codepoints.data() + Lead;
+
+		Layout.CharCount = unsigned(Count);
+		if (Count == 0)
+		{
+			return Layout;
+		}
+
+		// Faces first. The face the document asked for answers for everything it has, and for
+		// everything no face has: a character nobody covers stays with the primary, so it is
+		// missing in one predictable way rather than differently wherever it appears. A mark or a
+		// joiner goes with the character before it whenever that face can take it, so a cluster
+		// is never split across two faces.
 		FFolioFontFace& Primary = *Resolved.Face;
-		const char* Begin = String.begin();
-		FFolioFontFace* Face = nullptr;
-		unsigned int FirstChar = 0;
-		unsigned int CharIndex = 0;
-
-		const auto Flush = [&Segments, &Begin, &Face, &FirstChar](const char* End)
+		std::vector<FFolioFontFace*>& Faces = Impl->CodepointFaces;
+		Faces.assign(Count, &Primary);
+		for (std::size_t Index = 0; Index < Count; ++Index)
 		{
-			if (Face != nullptr && End > Begin)
+			const char32_t Codepoint = Text[Index];
+			if (Index > 0 && IsClusterExtender(Codepoint) && Faces[Index - 1] != &Primary
+				&& Faces[Index - 1]->GetGlyphIndex(Codepoint) != 0)
 			{
-				FSegment& Segment = Segments.emplace_back();
-				Segment.Face = Face;
-				Segment.Text = Rml::StringView(Begin, End);
-				Segment.CharOffset = FirstChar;
+				Faces[Index] = Faces[Index - 1];
 			}
-		};
-
-		for (auto It = Rml::StringIteratorU8(String); It; ++It, ++CharIndex)
-		{
-			const char32_t Codepoint = char32_t(*It);
-
-			// The face the document asked for answers for everything it has, and for everything
-			// no face has: a character nobody covers stays with the primary, so it is missing in
-			// one predictable way rather than differently wherever it appears.
-			FFolioFontFace* Wanted = &Primary;
-			if (Primary.GetGlyphIndex(Codepoint) == 0)
+			else if (Primary.GetGlyphIndex(Codepoint) == 0)
 			{
-				if (FFolioFontFace* Fallback = FindGlyphFallback(Resolved, Codepoint))
+				if (Index > 0 && IsClusterExtender(Codepoint))
 				{
-					Wanted = Fallback;
+					Faces[Index] = Faces[Index - 1];
 				}
-			}
-
-			if (Wanted != Face)
-			{
-				Flush(It.get());
-				Begin = It.get();
-				Face = Wanted;
-				FirstChar = CharIndex;
+				else if (FFolioFontFace* Fallback = FindGlyphFallback(Resolved, Codepoint))
+				{
+					Faces[Index] = Fallback;
+				}
 			}
 		}
 
-		Flush(String.end());
-		return Segments;
+		// Then the order runs are drawn in. A string with nothing right to left and a left-to-right
+		// base is one run at level 0, which is every string most games ever draw.
+		const int BaseLevel = TextShapingContext.text_direction == Rml::Style::Direction::Rtl ? 1
+			: (TextShapingContext.text_direction == Rml::Style::Direction::Ltr ? 0 : -1);
+		std::vector<FBidiRun>& Runs = Impl->Runs;
+		Runs.clear();
+		if (BaseLevel != 1 && !MayNeedBidi(Text, Count))
+		{
+			Runs.push_back(FBidiRun{ 0, Count, 0 });
+		}
+		else
+		{
+			Impl->Bidi.Analyse(Text, Count, FBidiText::EEncoding::Utf32, BaseLevel);
+			Impl->Bidi.GetVisualRuns(0, Count, Runs);
+		}
+
+		// Over the context too, so a string opening with punctuation takes the script around it.
+		ResolveScripts(Codepoints.data(), Codepoints.size(), Impl->Scripts);
+		const std::uint32_t* Scripts = Impl->Scripts.data() + Lead;
+
+		Layout.bStartsLogically = !Runs.empty() && Runs.front().Begin == 0 && !Runs.front().IsRtl();
+
+		// Every stretch of one face and one script within a run is shaped on its own, with the
+		// whole string as context, and a right-to-left run's stretches are laid down last first.
+		std::vector<FShapeItem> Items;
+		for (const FBidiRun& Run : Runs)
+		{
+			Items.clear();
+			for (std::size_t Begin = Run.Begin; Begin < Run.End;)
+			{
+				std::size_t End = Begin + 1;
+				while (End < Run.End && Faces[End] == Faces[Begin] && Scripts[End] == Scripts[Begin])
+				{
+					++End;
+				}
+
+				FShapeItem& Item = Items.emplace_back();
+				Item.Text = Codepoints.data();
+				Item.Count = unsigned(Codepoints.size());
+				Item.Begin = unsigned(Lead + Begin);
+				Item.End = unsigned(Lead + End);
+				Item.Script = Scripts[Begin];
+				Item.bRtl = Run.IsRtl();
+				Begin = End;
+			}
+
+			if (Run.IsRtl())
+			{
+				std::reverse(Items.begin(), Items.end());
+			}
+
+			for (const FShapeItem& Item : Items)
+			{
+				FFolioFontFace* Face = Faces[Item.Begin - Lead];
+				for (const FShapedGlyph& Glyph : Impl->Shaper->Get(*Face, Item, TextShapingContext))
+				{
+					FLaidGlyph& Laid = Layout.Glyphs.emplace_back();
+					Laid.Face = Face;
+					Laid.Glyph = Glyph;
+					Laid.Glyph.CharIndex += Item.Begin - unsigned(Lead);
+				}
+			}
+		}
+
+		return Layout;
 	}
 
-	int FFolioFontEngine::GetStringWidth(Rml::FontFaceHandle Handle, Rml::StringView String,
+	float FFolioFontEngine::GetStringWidthExact(Rml::FontFaceHandle Handle, Rml::StringView String,
 		const Rml::TextShapingContext& TextShapingContext, Rml::Character PriorCharacter)
 	{
 		FOLIO_TRACE_SCOPE("Folio/GetStringWidth");
@@ -829,51 +1006,124 @@ namespace Folio
 		FHandle* Resolved = ResolveHandle(Handle);
 		if (Resolved == nullptr)
 		{
-			return 0;
+			return 0.0f;
 		}
 
 		const float Scale = float(Resolved->Size);
+		const FLayout& Layout = LayoutString(*Resolved, String, TextShapingContext);
 
-		// Advances accumulate as whole pixels, matching RmlUi's own engine. Layout, caret
-		// positions and hit testing are all integer, so accumulating in float here would put this
-		// engine half a pixel out from everything that measures text.
-		int Width = 0;
-		bool bLeading = true;
+		// Advances accumulate in fractional pixels and round once, at the end of whatever is being
+		// measured. Rounded per glyph, a line's width would depend on how its rounding errors add
+		// up at that size, and words would move between lines when the ratio changed.
+		float Width = 0.0f;
 
-		for (const FSegment& Segment : SegmentByFace(*Resolved, String))
+		// The character before the string is the previous line's last, and it is not part of the
+		// run, so its kerning pair is resolved on its own. Only the `kern` table can answer that,
+		// which is what RmlUi's own engine does here too.
+		if (!Layout.Glyphs.empty() && Layout.bStartsLogically && PriorCharacter != Rml::Character::Null
+			&& TextShapingContext.font_kerning != Rml::Style::FontKerning::None)
 		{
-			FFolioFontFace& Face = *Segment.Face;
-			const FShapedRun& Run = Impl->Shaper->Get(Face, Segment.Text, TextShapingContext);
-
-			// The character before the string is the previous line's last, and it is not part of
-			// the run, so its kerning pair is resolved on its own. Only the `kern` table can
-			// answer that, which is what RmlUi's own engine does here too. Only the first segment
-			// is adjacent to it; a later one is preceded by a different face, and there is no
-			// kerning across that boundary to find.
-			if (bLeading && !Run.empty() && PriorCharacter != Rml::Character::Null
-				&& TextShapingContext.font_kerning != Rml::Style::FontKerning::None)
+			const FLaidGlyph& First = Layout.Glyphs.front();
+			const unsigned int PriorGlyph = First.Face->GetGlyphIndex(char32_t(PriorCharacter));
+			if (PriorGlyph != 0)
 			{
-				const unsigned int PriorGlyph = Face.GetGlyphIndex(char32_t(PriorCharacter));
-				if (PriorGlyph != 0)
-				{
-					Width += RoundToPixels(Face.GetKerningEm(PriorGlyph, Run.front().GlyphIndex) * Scale);
-				}
-			}
-			bLeading = false;
-
-			for (const FShapedGlyph& Glyph : Run)
-			{
-				if (Face.GetOrAppendGlyph(Glyph.GlyphIndex) == nullptr)
-				{
-					continue;
-				}
-
-				Width += RoundToPixels(Glyph.AdvanceEm * Scale);
-				Width += int(TextShapingContext.letter_spacing);
+				Width += First.Face->GetKerningEm(PriorGlyph, First.Glyph.GlyphIndex) * Scale;
 			}
 		}
 
-		return Rml::Math::Max(Width, 0);
+		for (const FLaidGlyph& Laid : Layout.Glyphs)
+		{
+			if (Laid.Face->GetOrAppendGlyph(Laid.Glyph.GlyphIndex) == nullptr)
+			{
+				continue;
+			}
+
+			Width += Laid.Glyph.AdvanceEm * Scale + TextShapingContext.letter_spacing;
+		}
+
+		return std::max(Width, 0.0f);
+	}
+
+	int FFolioFontEngine::GetStringWidth(Rml::FontFaceHandle Handle, Rml::StringView String,
+		const Rml::TextShapingContext& TextShapingContext, Rml::Character PriorCharacter)
+	{
+		return RoundToPixels(GetStringWidthExact(Handle, String, TextShapingContext, PriorCharacter));
+	}
+
+	void FFolioFontEngine::GetCaretOffsets(Rml::FontFaceHandle Handle, Rml::StringView String,
+		const Rml::TextShapingContext& TextShapingContext, Rml::Vector<float>& OutOffsets)
+	{
+		FOLIO_TRACE_SCOPE("Folio/GetCaretOffsets");
+
+		OutOffsets.assign(String.size() + 1, 0.0f);
+
+		FHandle* Resolved = ResolveHandle(Handle);
+		if (Resolved == nullptr || String.size() == 0)
+		{
+			return;
+		}
+
+		const float Scale = float(Resolved->Size);
+		const FLayout& Layout = LayoutString(*Resolved, String, TextShapingContext);
+		const std::size_t Count = Layout.CharCount;
+
+		// Each glyph's advance belongs to the character its cluster starts at; a cluster is that
+		// character up to the next one any glyph starts at.
+		std::vector<float> Advance(Count, 0.0f);
+		std::vector<bool> Starts(Count + 1, false);
+		Starts[Count] = true;
+		for (const FLaidGlyph& Laid : Layout.Glyphs)
+		{
+			if (Laid.Glyph.CharIndex < Count)
+			{
+				Advance[Laid.Glyph.CharIndex] += Laid.Glyph.AdvanceEm * Scale + TextShapingContext.letter_spacing;
+				Starts[Laid.Glyph.CharIndex] = true;
+			}
+		}
+
+		// A ligature's advance is shared evenly between the characters it stands for, which is
+		// where a browser puts a caret inside one too.
+		std::vector<float> Before(Count + 1, 0.0f);
+		for (std::size_t Index = 0; Index < Count;)
+		{
+			std::size_t End = Index + 1;
+			while (!Starts[End])
+			{
+				++End;
+			}
+			const float Share = Advance[Index] / float(End - Index);
+			for (std::size_t Inside = Index; Inside < End; ++Inside)
+			{
+				Before[Inside + 1] = Before[Inside] + Share;
+			}
+			Index = End;
+		}
+
+		std::size_t Char = 0;
+		for (std::size_t Byte = 0; Byte <= String.size(); ++Byte)
+		{
+			const bool bBoundary = Byte == String.size() || (static_cast<unsigned char>(String.begin()[Byte]) & 0xC0) != 0x80;
+			if (bBoundary && Byte > 0)
+			{
+				++Char;
+			}
+			OutOffsets[Byte] = Before[std::min(Char, Count)];
+		}
+	}
+
+	Rml::UniquePtr<Rml::BidiParagraph> FFolioFontEngine::AnalyseBidi(Rml::StringView Text, Rml::Style::Direction Direction)
+	{
+		FOLIO_TRACE_SCOPE("Folio/AnalyseBidi");
+
+		const int BaseLevel = Direction == Rml::Style::Direction::Rtl ? 1 : (Direction == Rml::Style::Direction::Ltr ? 0 : -1);
+		if (BaseLevel != 1 && !MayNeedBidiUtf8(Text.begin(), Text.size()))
+		{
+			return nullptr;
+		}
+
+		auto Paragraph = Rml::MakeUnique<FBidiParagraph>();
+		Paragraph->Text.Analyse(Text.begin(), Text.size(), FBidiText::EEncoding::Utf8, BaseLevel);
+		return Paragraph;
 	}
 
 	int FFolioFontEngine::GenerateString(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
@@ -898,6 +1148,36 @@ namespace Folio
 			TextShapingContext, &Painter, MeshList);
 	}
 
+	bool FFolioFontEngine::ShouldHint(const FHandle& Resolved, Rml::FontEffectsHandle EffectsHandle,
+		const Rml::TextShapingContext& TextShapingContext, const IGlyphPainter* Painter) const
+	{
+		if (!TextShapingContext.pixel_aligned || !Impl->bCoverageSupported || Impl->HintThreshold <= 0.0f
+			|| float(Resolved.Size) > Impl->HintThreshold)
+		{
+			return false;
+		}
+
+		if (Painter != nullptr && Painter->MovesGlyphs())
+		{
+			return false;
+		}
+
+		// All passes take the same path, or an outline drawn from the field would sit a fraction
+		// of a pixel off the hinted glyph it surrounds.
+		if (EffectsHandle != 0 && std::size_t(EffectsHandle) <= Impl->EffectSets.size())
+		{
+			for (const FEffectLayer& Layer : Impl->EffectSets[std::size_t(EffectsHandle) - 1])
+			{
+				if (!IsHardShadow(Layer.Params))
+				{
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
 	int FFolioFontEngine::GenerateInternal(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 		Rml::FontEffectsHandle EffectsHandle, Rml::StringView String, Rml::Vector2f Position,
 		Rml::ColourbPremultiplied Colour, const Rml::TextShapingContext& TextShapingContext,
@@ -908,6 +1188,8 @@ namespace Folio
 		{
 			return 0;
 		}
+
+		const bool bHinted = ShouldHint(*Resolved, EffectsHandle, TextShapingContext, Painter);
 
 		// Deliberately not cleared. RmlUi calls this once per laid-out line with one accumulating
 		// list, so clearing it drops every line but the last - correct layout, and only the final
@@ -923,13 +1205,13 @@ namespace Folio
 				if (!Layer.bFront)
 				{
 					AppendPass(RenderManager, *Resolved, String, Position + Rml::Vector2f(Layer.OffsetX, Layer.OffsetY),
-						Layer.Colour, TextShapingContext, &Layer.Params, Painter, MeshList);
+						Layer.Colour, TextShapingContext, &Layer.Params, Painter, bHinted, MeshList);
 				}
 			}
 		}
 
 		const int Width = AppendPass(RenderManager, *Resolved, String, Position, Colour, TextShapingContext,
-			nullptr, Painter, MeshList);
+			nullptr, Painter, bHinted, MeshList);
 
 		// After the glyph, not before. RmlUi lets an effect choose a side and every one it ships
 		// picks the back, which is why drawing them all behind went unnoticed - until a fill
@@ -941,7 +1223,7 @@ namespace Folio
 				if (Layer.bFront)
 				{
 					AppendPass(RenderManager, *Resolved, String, Position + Rml::Vector2f(Layer.OffsetX, Layer.OffsetY),
-						Layer.Colour, TextShapingContext, &Layer.Params, Painter, MeshList);
+						Layer.Colour, TextShapingContext, &Layer.Params, Painter, bHinted, MeshList);
 				}
 			}
 		}
@@ -952,151 +1234,189 @@ namespace Folio
 	int FFolioFontEngine::AppendPass(Rml::RenderManager& RenderManager, FHandle& Resolved,
 		Rml::StringView String, Rml::Vector2f Position, Rml::ColourbPremultiplied Colour,
 		const Rml::TextShapingContext& TextShapingContext, const FMsdfEffectParams* Effect,
-		const IGlyphPainter* Painter, Rml::TexturedMeshList& MeshList)
+		const IGlyphPainter* Painter, bool bHinted, Rml::TexturedMeshList& MeshList)
 	{
 		const float Scale = float(Resolved.Size);
+		const float Texels = float(Impl->PageSize);
+		FMsdfAtlas& CoverageAtlas = Impl->CoverageAtlas->GetAtlas();
 
-		// One mesh per atlas page per pass, held across the segments: pages belong to the shared
-		// atlas rather than to a face, so a string that borrows a glyph from a second face still
-		// draws as one quad batch. A string almost always sits on a single page; it only splits
-		// when a face has outgrown one.
-		std::vector<int> MeshForPage;
-
-		int Width = 0;
-
-		for (const FSegment& Segment : SegmentByFace(Resolved, String))
+		// A hinted shadow is the bitmap again, so its offset lands on whole pixels like the glyph.
+		if (bHinted)
 		{
-			FFolioFontFace& Face = *Segment.Face;
-			const FShapedRun& Run = Impl->Shaper->Get(Face, Segment.Text, TextShapingContext);
+			Position = Rml::Vector2f(std::round(Position.x), std::round(Position.y));
+		}
 
-			unsigned int PreviousCharIndex = ~0u;
+		// One mesh per atlas page per pass: pages belong to the shared atlas rather than to a
+		// face, so a string that borrows a glyph from a second face still draws as one quad batch.
+		// A string almost always sits on a single page; it only splits when a face has outgrown one.
+		std::vector<int> MeshForFieldPage;
+		std::vector<int> MeshForCoveragePage;
 
-			for (const FShapedGlyph& Glyph : Run)
+		const auto MeshFor = [&](std::vector<int>& MeshForPage, int Page, const Rml::Texture Texture) -> Rml::Mesh&
+		{
+			if (std::size_t(Page) >= MeshForPage.size())
 			{
-				const unsigned int CharIndex = Glyph.CharIndex + Segment.CharOffset;
-				const bool bClusterTail = CharIndex == PreviousCharIndex;
-				PreviousCharIndex = CharIndex;
+				MeshForPage.resize(std::size_t(Page) + 1, -1);
+			}
 
-				const FGlyphBox* Box = Face.GetOrAppendGlyph(Glyph.GlyphIndex);
-				if (Box == nullptr)
+			if (MeshForPage[std::size_t(Page)] < 0)
+			{
+				// A mesh already in the list for this texture belongs to an earlier line of the
+				// same element, and joining it keeps a paragraph to one draw rather than one per
+				// line. Order is unaffected: every pass of every line resolves to the same entry.
+				int Existing = -1;
+				for (std::size_t Index = 0; Index < MeshList.size(); ++Index)
 				{
-					continue;
-				}
-
-				Rml::ColourbPremultiplied GlyphColour = Colour;
-				Rml::Vector2f GlyphOffset(0.0f, 0.0f);
-				bool bDraw = true;
-
-				if (Painter != nullptr)
-				{
-					float Alpha = 1.0f;
-					bDraw = Painter->PaintGlyph(CharIndex, Alpha, GlyphOffset);
-
-					// Every channel, because the colour is premultiplied: scaling alpha alone would
-					// leave the colour brighter than its coverage and the glyph would glow as it
-					// faded rather than dissolving.
-					if (bDraw && Alpha < 1.0f)
+					if (MeshList[Index].texture == Texture)
 					{
-						const float Clamped = Alpha > 0.0f ? Alpha : 0.0f;
-						GlyphColour = Rml::ColourbPremultiplied(
-							Rml::byte(float(Colour.red) * Clamped),
-							Rml::byte(float(Colour.green) * Clamped),
-							Rml::byte(float(Colour.blue) * Clamped),
-							Rml::byte(float(Colour.alpha) * Clamped));
-						bDraw = GlyphColour.alpha > 0;
-					}
-
-					if (bDraw)
-					{
-						if (const char32_t Substitute = Painter->SubstituteGlyph(CharIndex))
-						{
-							// One substitute per cluster: the marks and ligature parts after the first
-							// glyph would otherwise each draw a random character of their own.
-							const unsigned int SubstituteIndex = bClusterTail ? 0 : Face.GetGlyphIndex(Substitute);
-							const FGlyphBox* SubstituteBox = SubstituteIndex != 0 ? Face.GetOrAppendGlyph(SubstituteIndex) : nullptr;
-							if (SubstituteBox != nullptr)
-							{
-								GlyphOffset.x += (Glyph.AdvanceEm - SubstituteBox->AdvanceEm) * Scale * 0.5f;
-								Box = SubstituteBox;
-							}
-							else
-							{
-								bDraw = false;
-							}
-						}
+						Existing = int(Index);
+						break;
 					}
 				}
 
-				if (!Box->bEmpty && bDraw)
+				if (Existing < 0)
 				{
-					if (std::size_t(Box->Page) >= MeshForPage.size())
+					Existing = int(MeshList.size());
+					MeshList.emplace_back();
+					MeshList.back().texture = Texture;
+				}
+
+				MeshForPage[std::size_t(Page)] = Existing;
+			}
+
+			return MeshList[std::size_t(MeshForPage[std::size_t(Page)])].mesh;
+		};
+
+		const FLayout& Layout = LayoutString(Resolved, String, TextShapingContext);
+
+		float Pen = 0.0f;
+		unsigned int PreviousCharIndex = ~0u;
+
+		for (const FLaidGlyph& Laid : Layout.Glyphs)
+		{
+			FFolioFontFace& Face = *Laid.Face;
+			const FShapedGlyph& Glyph = Laid.Glyph;
+
+			const unsigned int CharIndex = Glyph.CharIndex;
+			const bool bClusterTail = CharIndex == PreviousCharIndex;
+			PreviousCharIndex = CharIndex;
+
+			const FGlyphBox* Box = Face.GetOrAppendGlyph(Glyph.GlyphIndex);
+			if (Box == nullptr)
+			{
+				continue;
+			}
+
+			unsigned int DrawnGlyph = Glyph.GlyphIndex;
+			Rml::ColourbPremultiplied GlyphColour = Colour;
+			Rml::Vector2f GlyphOffset(0.0f, 0.0f);
+			bool bDraw = true;
+
+			if (Painter != nullptr)
+			{
+				float Alpha = 1.0f;
+				bDraw = Painter->PaintGlyph(CharIndex, Alpha, GlyphOffset);
+
+				// Every channel, because the colour is premultiplied: scaling alpha alone would
+				// leave the colour brighter than its coverage and the glyph would glow as it
+				// faded rather than dissolving.
+				if (bDraw && Alpha < 1.0f)
+				{
+					const float Clamped = Alpha > 0.0f ? Alpha : 0.0f;
+					GlyphColour = Rml::ColourbPremultiplied(
+						Rml::byte(float(Colour.red) * Clamped),
+						Rml::byte(float(Colour.green) * Clamped),
+						Rml::byte(float(Colour.blue) * Clamped),
+						Rml::byte(float(Colour.alpha) * Clamped));
+					bDraw = GlyphColour.alpha > 0;
+				}
+
+				if (bDraw)
+				{
+					if (const char32_t Substitute = Painter->SubstituteGlyph(CharIndex))
 					{
-						MeshForPage.resize(std::size_t(Box->Page) + 1, -1);
-					}
-
-					if (MeshForPage[Box->Page] < 0)
-					{
-						const Rml::Texture Texture = Effect != nullptr
-							? Face.GetEffectTexture(RenderManager, Box->Page, *Effect)
-							: Face.GetPageTexture(RenderManager, Box->Page);
-
-						// A mesh already in the list for this texture belongs to an earlier line of the
-						// same element, and joining it keeps a paragraph to one draw rather than one per
-						// line. Order is unaffected: every pass of every line resolves to the same entry.
-						int Existing = -1;
-						for (std::size_t Index = 0; Index < MeshList.size(); ++Index)
+						// One substitute per cluster: the marks and ligature parts after the first
+						// glyph would otherwise each draw a random character of their own.
+						const unsigned int SubstituteIndex = bClusterTail ? 0 : Face.GetGlyphIndex(Substitute);
+						const FGlyphBox* SubstituteBox = SubstituteIndex != 0 ? Face.GetOrAppendGlyph(SubstituteIndex) : nullptr;
+						if (SubstituteBox != nullptr)
 						{
-							if (MeshList[Index].texture == Texture)
-							{
-								Existing = int(Index);
-								break;
-							}
+							GlyphOffset.x += (Glyph.AdvanceEm - SubstituteBox->AdvanceEm) * Scale * 0.5f;
+							Box = SubstituteBox;
+							DrawnGlyph = SubstituteIndex;
 						}
-
-						if (Existing < 0)
+						else
 						{
-							Existing = int(MeshList.size());
-							MeshList.emplace_back();
-							MeshList.back().texture = Texture;
+							bDraw = false;
 						}
-
-						MeshForPage[Box->Page] = Existing;
 					}
+				}
+			}
 
-					Rml::Mesh& Mesh = MeshList[std::size_t(MeshForPage[Box->Page])].mesh;
+			// Snap the pen, not the glyph. Rounding a composed origin quantises each glyph's own
+			// bearing along with the pen, so characters meant to share a baseline land on slightly
+			// different ones. It is invisible at text sizes and unmistakable once a transform
+			// magnifies it.
+			//
+			// Plane bounds are y-up from the baseline; RmlUi's y runs down the screen. So is the
+			// shaper's offset, which only a mark attached to another glyph carries.
+			const float PenX = std::round(Position.x + Pen + Glyph.OffsetXEm * Scale);
+			const float BaselineY = std::round(Position.y - Glyph.OffsetYEm * Scale);
 
-					// Snap the pen, not the glyph. Rounding a composed origin quantises each glyph's
-					// own bearing along with the pen, so characters meant to share a baseline land on
-					// slightly different ones. It is invisible at text sizes and unmistakable once a
-					// transform magnifies it.
-					//
-					// Plane bounds are y-up from the baseline; RmlUi's y runs down the screen. So is
-					// the shaper's offset, which only a mark attached to another glyph carries.
-					const float PenX = std::round(Position.x + float(Width) + Glyph.OffsetXEm * Scale);
-					const float BaselineY = std::round(Position.y - Glyph.OffsetYEm * Scale);
+			const FRasterGlyph* Raster = bHinted && bDraw && !Box->bEmpty
+				? Face.GetOrRasterGlyph(DrawnGlyph, Resolved.Size, CoverageAtlas) : nullptr;
+			if (bHinted && bDraw && !Box->bEmpty && Raster == nullptr && CoverageAtlas.GetPageCount() == 0)
+			{
+				// The renderer has no coverage pages at all; this glyph and everything after it
+				// stays on fields.
+				Impl->bCoverageSupported = false;
+			}
 
-					// Added after the snap rather than before it: a glyph the painter is moving is
-					// moving smoothly, and quantising that to whole pixels would make it judder.
+			if (Raster != nullptr)
+			{
+				if (!Raster->bEmpty)
+				{
+					const Rml::Texture Texture = Impl->CoverageAtlas->GetPageTexture(RenderManager, Raster->Page);
+					Rml::Mesh& Mesh = MeshFor(MeshForCoveragePage, Raster->Page, Texture);
+
+					// Whole pixels throughout, texel for pixel, or the bitmap blurs.
 					const Rml::Vector2f Origin(
-						PenX + Box->PlaneLeft * Scale + GlyphOffset.x,
-						BaselineY - Box->PlaneTop * Scale + GlyphOffset.y);
-					const Rml::Vector2f Dimensions(
-						(Box->PlaneRight - Box->PlaneLeft) * Scale,
-						(Box->PlaneTop - Box->PlaneBottom) * Scale);
-
-					const float Texels = float(Impl->PageSize);
-					const Rml::Vector2f TopLeftUv(Box->AtlasLeft / Texels, Box->AtlasTop / Texels);
-					const Rml::Vector2f BottomRightUv(Box->AtlasRight / Texels, Box->AtlasBottom / Texels);
+						PenX + float(Raster->Left) + std::round(GlyphOffset.x),
+						BaselineY - float(Raster->Top) + std::round(GlyphOffset.y));
+					const Rml::Vector2f Dimensions(float(Raster->Width), float(Raster->Height));
+					const Rml::Vector2f TopLeftUv(float(Raster->AtlasX) / Texels, float(Raster->AtlasY) / Texels);
+					const Rml::Vector2f BottomRightUv(float(Raster->AtlasX + Raster->Width) / Texels,
+						float(Raster->AtlasY + Raster->Height) / Texels);
 
 					Rml::MeshUtilities::GenerateQuad(Mesh, Origin, Dimensions, GlyphColour, TopLeftUv, BottomRightUv);
 				}
-
-				Width += RoundToPixels(Glyph.AdvanceEm * Scale);
-				Width += int(TextShapingContext.letter_spacing);
 			}
+			else if (!Box->bEmpty && bDraw)
+			{
+				const Rml::Texture Texture = Effect != nullptr
+					? Face.GetEffectTexture(RenderManager, Box->Page, *Effect)
+					: Face.GetPageTexture(RenderManager, Box->Page);
+				Rml::Mesh& Mesh = MeshFor(MeshForFieldPage, Box->Page, Texture);
+
+				// Added after the snap rather than before it: a glyph the painter is moving is
+				// moving smoothly, and quantising that to whole pixels would make it judder.
+				const Rml::Vector2f Origin(
+					PenX + Box->PlaneLeft * Scale + GlyphOffset.x,
+					BaselineY - Box->PlaneTop * Scale + GlyphOffset.y);
+				const Rml::Vector2f Dimensions(
+					(Box->PlaneRight - Box->PlaneLeft) * Scale,
+					(Box->PlaneTop - Box->PlaneBottom) * Scale);
+
+				const Rml::Vector2f TopLeftUv(Box->AtlasLeft / Texels, Box->AtlasTop / Texels);
+				const Rml::Vector2f BottomRightUv(Box->AtlasRight / Texels, Box->AtlasBottom / Texels);
+
+				Rml::MeshUtilities::GenerateQuad(Mesh, Origin, Dimensions, GlyphColour, TopLeftUv, BottomRightUv);
+			}
+
+			Pen += Glyph.AdvanceEm * Scale + TextShapingContext.letter_spacing;
 		}
 
-		return Rml::Math::Max(Width, 0);
+		return RoundToPixels(std::max(Pen, 0.0f));
 	}
 
 	int FFolioFontEngine::GetVersion(Rml::FontFaceHandle Handle)
@@ -1117,6 +1437,7 @@ namespace Folio
 		// worth keeping.
 		Impl->Handles.clear();
 		Impl->Shaper->Clear();
+		Impl->Layouts.clear();
 
 		// Write the fields back before anything is torn down, so a run that generated glyphs is
 		// the last one that has to.
@@ -1132,6 +1453,17 @@ namespace Folio
 		// callback texture survived it, so holding on to them reports a leak and warns about
 		// memory corruption on the way out.
 		Impl->Atlas->ReleaseTextures();
+		Impl->CoverageAtlas->ReleaseTextures();
+	}
+
+	void FFolioFontEngine::SetHintingThreshold(const float MaxPixels)
+	{
+		Impl->HintThreshold = std::max(MaxPixels, 0.0f);
+	}
+
+	float FFolioFontEngine::GetHintingThreshold() const
+	{
+		return Impl->HintThreshold;
 	}
 
 	std::string FFolioFontEngine::GetReport() const
@@ -1145,6 +1477,12 @@ namespace Folio
 			+ " atlas=" + std::to_string(Atlas.GetByteSize() / (1024 * 1024)) + "MB"
 			+ " glyphs=" + std::to_string(Atlas.GetGlyphCount());
 
+		const FMsdfAtlas& Coverage = Impl->CoverageAtlas->GetAtlas();
+		Report += " hint-below=" + std::to_string(int(Impl->HintThreshold)) + "px"
+			+ " coverage-pages=" + std::to_string(Coverage.GetPageCount())
+			+ " coverage=" + std::to_string(Coverage.GetByteSize() / 1024) + "KB"
+			+ " hinted=" + std::to_string(Coverage.GetGlyphCount());
+
 		for (const auto& Entry : Impl->Faces)
 		{
 			for (const auto& Instance : Entry->Instances)
@@ -1155,6 +1493,7 @@ namespace Folio
 					+ " variable=" + (Face.IsVariable() ? "yes" : "no")
 					+ " axes=" + (Instance.first.empty() ? Rml::String("default") : Instance.first)
 					+ " glyphs=" + std::to_string(Face.GetGlyphCount())
+					+ " hinted=" + std::to_string(Face.GetRasterGlyphCount())
 					+ " cached=" + std::to_string(Face.GetCacheHits())
 					+ " generated=" + std::to_string(Face.GetCacheMisses());
 			}

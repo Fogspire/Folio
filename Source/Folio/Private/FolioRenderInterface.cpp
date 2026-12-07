@@ -440,10 +440,17 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 	// FolioMsdf.ush.
 	if (FMsdfBinding* Field = FindMsdfBinding(Texture))
 	{
+		// A hinted bitmap lands on whole pixels, texel for pixel, or it blurs. Its geometry already
+		// does; this keeps a fractional element offset from undoing that.
+		if (Field->Effect.Effect == Folio::EMsdfEffect::Coverage && !bHasTransform && !bProjective)
+		{
+			At = Rml::Vector2f(FMath::RoundToFloat(At.x), FMath::RoundToFloat(At.y));
+		}
+
 		if (DrawList)
 		{
 			FVector4f FieldParams, EffectParams;
-			PackMsdfParameters(*Field, FieldParams, EffectParams);
+			PackMsdfParameters(*Field, FieldParams, EffectParams, DrawList->ShouldDecodeSrgb());
 
 			// Unmasked: a recording has no stencil, because a clip mask is a layer's mechanism and a
 			// recording has no layer. Clipping a world-space document is the mesh's job.
@@ -483,8 +490,9 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 				return;
 			}
 
+			// A layer is an sRGB target, which blends in linear light.
 			FVector4f FieldParams, EffectParams;
-			PackMsdfParameters(*Field, FieldParams, EffectParams);
+			PackMsdfParameters(*Field, FieldParams, EffectParams, /*bLinearTarget*/ true);
 
 			FlushCoveredFields(BoundsOf(Vertices, Offset));
 
@@ -686,7 +694,7 @@ void FFolioRenderInterface::ReturnFieldToLayer(const FDeferredField& Field, cons
 	}
 
 	FVector4f FieldParams, EffectParams;
-	PackMsdfParameters(*Binding, FieldParams, EffectParams);
+	PackMsdfParameters(*Binding, FieldParams, EffectParams, /*bLinearTarget*/ true);
 
 	Layers.DrawFieldClipped(Field.Run.Vertices, Field.Run.Indices, Binding->Page->Texture.Get(),
 		FVector2f::ZeroVector, FieldParams, EffectParams,
@@ -2677,6 +2685,108 @@ void FFolioRenderInterface::UploadAtlasRegion(const Folio::FMsdfHandle Page, con
 		});
 }
 
+Folio::FMsdfHandle FFolioRenderInterface::CreateCoveragePage(const Folio::FMsdfPoint Size)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_CreateCoveragePage);
+	LLM_SCOPE_BYTAG(Folio);
+
+	if (Size.X <= 0 || Size.Y <= 0)
+	{
+		return Folio::InvalidMsdfHandle;
+	}
+
+	UTexture2D* Texture = UTexture2D::CreateTransient(Size.X, Size.Y, PF_G8);
+	if (!Texture)
+	{
+		return Folio::InvalidMsdfHandle;
+	}
+
+	// Linear coverage, not colour, so not sRGB. Nearest, because a hinted glyph is drawn texel for
+	// pixel and filtering could only blur it.
+	Texture->SRGB = false;
+	Texture->Filter = TF_Nearest;
+	Texture->AddressX = TA_Clamp;
+	Texture->AddressY = TA_Clamp;
+	Texture->CompressionSettings = TC_EditorIcon;
+	Texture->NeverStream = true;
+
+	{
+		FTexture2DMipMap& Mip = Texture->GetPlatformData()->Mips[0];
+		void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memzero(Data, Mip.BulkData.GetBulkDataSize());
+		Mip.BulkData.Unlock();
+	}
+	Texture->UpdateResource();
+
+	TSharedPtr<FMsdfPage> Page = MakeShared<FMsdfPage>();
+	Page->Texture = TStrongObjectPtr<UTexture2D>(Texture);
+
+	TUniquePtr<FMsdfBinding> Binding = MakeUnique<FMsdfBinding>();
+	Binding->Page = Page;
+	Binding->Effect.Effect = Folio::EMsdfEffect::Coverage;
+
+	const Rml::TextureHandle Handle = NextHandle++;
+	MsdfBindings.Add(Handle, MoveTemp(Binding));
+	return Folio::FMsdfHandle(Handle);
+}
+
+void FFolioRenderInterface::UploadCoverageRegion(const Folio::FMsdfHandle Page, const Folio::FMsdfRect Region,
+	const unsigned char* Coverage, const int Stride)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_UploadCoverageRegion);
+
+	const TUniquePtr<FMsdfBinding>* Found = MsdfBindings.Find(Rml::TextureHandle(Page));
+	if (!Found || !Found->IsValid() || !(*Found)->Page.IsValid() || Coverage == nullptr)
+	{
+		return;
+	}
+
+	UTexture2D* Texture = (*Found)->Page->Texture.Get();
+	if (!Texture || Region.Width <= 0 || Region.Height <= 0)
+	{
+		return;
+	}
+
+	const int32 Width = Region.Width;
+	const int32 Height = Region.Height;
+
+	uint8* Rows = static_cast<uint8*>(FMemory::Malloc(Width * Height));
+	for (int32 Y = 0; Y < Height; ++Y)
+	{
+		FMemory::Memcpy(Rows + static_cast<int64>(Y) * Width, Coverage + static_cast<int64>(Y) * Stride, Width);
+	}
+
+	// Mirrored into the mip for the same reason a field page is: anything that reinitialises the
+	// resource rebuilds it from there.
+	if (FTexturePlatformData* Platform = Texture->GetPlatformData(); Platform && Platform->Mips.Num() > 0)
+	{
+		FTexture2DMipMap& Mip = Platform->Mips[0];
+		const int64 PageWidth = Mip.SizeX;
+		const int64 PageHeight = Mip.SizeY;
+
+		if (Region.X >= 0 && Region.Y >= 0 && Region.X + Width <= PageWidth && Region.Y + Height <= PageHeight
+			&& Mip.BulkData.GetBulkDataSize() >= PageWidth * PageHeight)
+		{
+			if (uint8* Mirror = static_cast<uint8*>(Mip.BulkData.Lock(LOCK_READ_WRITE)))
+			{
+				for (int32 Y = 0; Y < Height; ++Y)
+				{
+					FMemory::Memcpy(Mirror + (Region.Y + Y) * PageWidth + Region.X, Rows + static_cast<int64>(Y) * Width, Width);
+				}
+			}
+			Mip.BulkData.Unlock();
+		}
+	}
+
+	FUpdateTextureRegion2D* UpdateRegion = new FUpdateTextureRegion2D(Region.X, Region.Y, 0, 0, Width, Height);
+	Texture->UpdateTextureRegions(0, 1, UpdateRegion, Width, 1, Rows,
+		[](uint8* Data, const FUpdateTextureRegion2D* Regions)
+		{
+			FMemory::Free(Data);
+			delete Regions;
+		});
+}
+
 Folio::FMsdfHandle FFolioRenderInterface::CreateEffectAlias(const Folio::FMsdfHandle Page,
 	const Folio::FMsdfEffectParams& Effect)
 {
@@ -2715,7 +2825,7 @@ FFolioRenderInterface::FMsdfBinding* FFolioRenderInterface::FindMsdfBinding(cons
 }
 
 void FFolioRenderInterface::PackMsdfParameters(const FMsdfBinding& Binding, FVector4f& OutField,
-	FVector4f& OutEffect)
+	FVector4f& OutEffect, const bool bLinearTarget)
 {
 	const UTexture2D* Texture = Binding.Page->Texture.Get();
 	const float Range = static_cast<float>(Binding.Page->Params.PxRange);
@@ -2728,8 +2838,11 @@ void FFolioRenderInterface::PackMsdfParameters(const FMsdfBinding& Binding, FVec
 		0.5f,
 		1.0f);
 
+	const Folio::EMsdfEffect Mode = bLinearTarget && Binding.Effect.Effect == Folio::EMsdfEffect::Coverage
+		? Folio::EMsdfEffect::CoverageLinear : Binding.Effect.Effect;
+
 	OutEffect = FVector4f(
-		static_cast<float>(static_cast<int32>(Binding.Effect.Effect)),
+		static_cast<float>(static_cast<int32>(Mode)),
 		Binding.Effect.OffsetEm,
 		Binding.Effect.SoftnessEm,
 		0.0f);

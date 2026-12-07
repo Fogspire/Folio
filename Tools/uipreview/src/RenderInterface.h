@@ -71,6 +71,8 @@ public:
 	void UploadAtlasRegion(Folio::FMsdfHandle page, Folio::FMsdfRect region, const unsigned char* rgba, int stride) override;
 	Folio::FMsdfHandle CreateEffectAlias(Folio::FMsdfHandle page, const Folio::FMsdfEffectParams& effect) override;
 	void ReleaseAtlasHandle(Folio::FMsdfHandle handle) override;
+	Folio::FMsdfHandle CreateCoveragePage(Folio::FMsdfPoint size) override;
+	void UploadCoverageRegion(Folio::FMsdfHandle page, Folio::FMsdfRect region, const unsigned char* coverage, int stride) override;
 
 	/** Registers a baked sheet as a field page if it has a sidecar. Empty if it is ordinary art. */
 	Rml::TextureHandle LoadFieldAtlas(const Rml::String& source, const std::vector<unsigned char>& pixels,

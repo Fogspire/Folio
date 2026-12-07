@@ -91,8 +91,10 @@ void PrintUsage(std::FILE* stream)
 		"Navigation\n"
 		"  --keys <LIST>         Inject a comma separated input sequence, then report focus.\n"
 		"                        up down left right confirm back tab shift+tab space\n"
-		"                        pageup pagedown home end a-z 0-9 wait[:N]\n"
-		"                        click:<selector> text:<string>\n"
+		"                        pageup pagedown home end backspace delete a-z 0-9 wait[:N]\n"
+		"                        click:<selector>[@<F>] text:<string>\n"
+		"                        @F clicks a fraction F across the element instead of its centre.\n"
+		"                        A focused text field reports its value and selection\n"
 		"                        Letters win over gamepad face button names: use confirm/back\n"
 		"  --dump-tree           Print the element tree with focus and nav attributes\n"
 		"\n"
@@ -131,6 +133,8 @@ void PrintUsage(std::FILE* stream)
 		"                        binary was built against and exits\n"
 		"  --simple-shaping      Measure one glyph per codepoint with legacy kerning instead of\n"
 		"                        shaping with HarfBuzz\n"
+		"  --hint-below <PX>     Draw text at this many pixels or fewer from hinted bitmaps rather\n"
+		"                        than distance fields (default 18). 0 turns hinting off\n"
 		"  -h, --help            This text\n"
 		"\n"
 		"Exit codes: 0 ok, 1 document errors, 2 usage, 3 init failure, 4 runtime failure,\n"
@@ -167,6 +171,17 @@ ParseResult ParseCommandLine(int argc, char** argv, Options& o, std::string& err
 			o.font_cache = false;
 		else if (arg == "--simple-shaping")
 			o.complex_shaping = false;
+		else if (arg == "--hint-below")
+		{
+			if (!TakeValue(argc, argv, i, "--hint-below", value, error))
+				return ParseResult::Error;
+			o.hint_below = (float)std::atof(value.c_str());
+			if (o.hint_below < 0.0f)
+			{
+				error = "--hint-below expects a size in pixels, or 0, got '" + value + "'";
+				return ParseResult::Error;
+			}
+		}
 		else if (arg == "--no-assets-wanted")
 			o.write_assets_wanted = false;
 		else if (arg == "--reload-textures")

@@ -31,6 +31,9 @@ public class FolioCore : ModuleRules
 		{
 			"RmlUiLibrary",
 			"MsdfgenLibrary",
+			// The bidi algorithm and script itemisation. Its own copy, because the engine reaches bidi
+			// only through ICU, which the preview tool and Studio do not build.
+			"SheenBidiLibrary",
 		});
 
 		// Servers draw nothing, and FreeType2.Build.cs refuses a Linux server outright, so like

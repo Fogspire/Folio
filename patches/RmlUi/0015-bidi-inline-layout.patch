@@ -1,0 +1,940 @@
+From: Folio
+
+Subject: [PATCH] Bidirectional text in inline layout
+
+    Lines of a paragraph are ordered by the Unicode Bidirectional Algorithm, which the font engine
+    supplies through a new FontEngineInterface::AnalyseBidi. The default returns null and layout is
+    unchanged, so other font engines are unaffected.
+
+    A paragraph's levels depend on text past any one line, so an inline container now places its
+    lines' fragments when it closes rather than as each line closes. A text run split by a change of
+    level becomes one ElementText line per piece, in logical order, each with its own position and
+    direction. Inline boxes follow their pieces and split where reordering separates them. An inline
+    element with a dir attribute, or a direction other than its parent's, is an isolate. A forced
+    break ends the bidi paragraph.
+
+    Adds text-align start and end, with start as the initial value, and the CSS direction property as
+    a shorthand for --rmlui-direction.
+
+    Removable if RmlUi lays out bidirectional text itself.
+---
+diff --git a/Include/RmlUi/Core/ComputedValues.h b/Include/RmlUi/Core/ComputedValues.h
+index 0099fa6..2372fc6 100644
+--- a/Include/RmlUi/Core/ComputedValues.h
++++ b/Include/RmlUi/Core/ComputedValues.h
+@@ -86,7 +86,7 @@ namespace Style {
+ 	struct InheritedValues {
+ 		InheritedValues() :
+ 			font_weight(FontWeight::Normal), font_kerning(FontKerning::Auto), has_letter_spacing(0), font_style(FontStyle::Normal),
+-			has_font_effect(false), pointer_events(PointerEvents::Auto), focus(Focus::Auto), text_align(TextAlign::Left),
++			has_font_effect(false), pointer_events(PointerEvents::Auto), focus(Focus::Auto), text_align(TextAlign::Start),
+ 			text_decoration(TextDecoration::None), text_transform(TextTransform::None), white_space(WhiteSpace::Normal),
+ 			word_break(WordBreak::Normal), direction(Direction::Auto), line_height_inherit_type(LineHeight::Number)
+ 		{}
+@@ -109,7 +109,7 @@ namespace Style {
+ 		PointerEvents pointer_events : 1;
+ 		Focus focus : 1;
+ 
+-		TextAlign text_align : 2;
++		TextAlign text_align : 3;
+ 		TextDecoration text_decoration : 2;
+ 		TextTransform text_transform : 2;
+ 		WhiteSpace white_space : 3;
+diff --git a/Include/RmlUi/Core/ElementText.h b/Include/RmlUi/Core/ElementText.h
+index 6623074..62aef3b 100644
+--- a/Include/RmlUi/Core/ElementText.h
++++ b/Include/RmlUi/Core/ElementText.h
+@@ -40,17 +40,22 @@ public:
+ 	/// Adds a new line into the text element.
+ 	/// @param[in] line_position The position of this line, as an offset from the first line.
+ 	/// @param[in] line The contents of the line.
+-	void AddLine(Vector2f line_position, String line);
++	/// @param[in] direction The direction to shape the line in, or auto for the element's own. A line of bidirectional
++	/// text is added as one piece per embedding level, in logical order, each with its own position and direction.
++	void AddLine(Vector2f line_position, String line, Style::Direction direction = Style::Direction::Auto);
+ 
+ 	/// Prevents the element from dirtying its document's layout when its text is changed.
+ 	void SuppressAutoLayout();
+ 
+ 	// Used to store the position and length of each line we have geometry for.
+ 	struct Line {
+-		Line(String text, Vector2f position) : text(std::move(text)), position(position), width(0) {}
++		Line(String text, Vector2f position, Style::Direction direction = Style::Direction::Auto) :
++			text(std::move(text)), position(position), width(0), direction(direction)
++		{}
+ 		String text;
+ 		Vector2f position;
+ 		int width;
++		Style::Direction direction;
+ 	};
+ 
+ 	using LineList = Vector<Line>;
+diff --git a/Include/RmlUi/Core/FontEngineInterface.h b/Include/RmlUi/Core/FontEngineInterface.h
+index 1cdf0e0..8389c6e 100644
+--- a/Include/RmlUi/Core/FontEngineInterface.h
++++ b/Include/RmlUi/Core/FontEngineInterface.h
+@@ -9,6 +9,27 @@
+ 
+ namespace Rml {
+ 
++/// A stretch of a line at one bidi embedding level. Offsets are bytes into the analysed text.
++struct BidiRun {
++	int begin = 0;
++	int end = 0;
++	int level = 0;
++};
++
++/**
++    A paragraph resolved by the Unicode Bidirectional Algorithm, as returned by FontEngineInterface::AnalyseBidi.
++ */
++class RMLUICORE_API BidiParagraph {
++public:
++	virtual ~BidiParagraph();
++
++	/// Returns the paragraph embedding level: 0 for left-to-right, 1 for right-to-left.
++	virtual int GetBaseLevel() const = 0;
++	/// Returns the runs of the line made of the bytes [begin, end), in visual order from left to right, after the
++	/// per-line rules of the algorithm (trailing whitespace at the paragraph level, then reordering).
++	virtual void GetVisualRuns(int begin, int end, Vector<BidiRun>& out_runs) const = 0;
++};
++
+ /**
+     The abstract base class for an application-specific font engine implementation.
+ 
+@@ -104,6 +125,12 @@ public:
+ 	/// @return The version required for using any geometry generated with the face handle.
+ 	virtual int GetVersion(FontFaceHandle handle);
+ 
++	/// Called by RmlUi to resolve the bidirectional structure of a paragraph before its lines are placed.
++	/// @param[in] text The paragraph's text in logical order.
++	/// @param[in] direction The paragraph's direction; auto takes it from the first strong character.
++	/// @return The resolved paragraph, or null when nothing in it is right-to-left, which is also the default.
++	virtual UniquePtr<BidiParagraph> AnalyseBidi(StringView text, Style::Direction direction);
++
+ 	/// Called by RmlUi when it wants to garbage collect memory used by fonts.
+ 	/// @note All existing FontFaceHandles and FontEffectsHandles are considered invalid after this call.
+ 	virtual void ReleaseFontResources();
+diff --git a/Include/RmlUi/Core/StyleTypes.h b/Include/RmlUi/Core/StyleTypes.h
+index 41f66a3..3630974 100644
+--- a/Include/RmlUi/Core/StyleTypes.h
++++ b/Include/RmlUi/Core/StyleTypes.h
+@@ -108,7 +108,7 @@ namespace Style {
+ 	enum class FontWeight : uint16_t { Auto = 0, Normal = 400, Bold = 700 }; // Any definite value in the range [1,1000] is valid.
+ 	enum class FontKerning : uint8_t { Auto, Normal, None };
+ 
+-	enum class TextAlign : uint8_t { Left, Right, Center, Justify };
++	enum class TextAlign : uint8_t { Left, Right, Center, Justify, Start, End };
+ 	enum class TextDecoration : uint8_t { None, Underline, Overline, LineThrough };
+ 	enum class TextTransform : uint8_t { None, Capitalize, Uppercase, Lowercase };
+ 	enum class WhiteSpace : uint8_t { Normal, Pre, Nowrap, Prewrap, Preline };
+diff --git a/Source/Core/ElementText.cpp b/Source/Core/ElementText.cpp
+index 58bced8..947b994 100644
+--- a/Source/Core/ElementText.cpp
++++ b/Source/Core/ElementText.cpp
+@@ -341,12 +341,12 @@ void ElementText::ClearLines()
+ 	geometry_dirty = true;
+ }
+ 
+-void ElementText::AddLine(Vector2f line_position, String line)
++void ElementText::AddLine(Vector2f line_position, String line, Style::Direction direction)
+ {
+ 	if (font_effects_dirty)
+ 		UpdateFontEffects();
+ 
+-	lines.emplace_back(std::move(line), line_position);
++	lines.emplace_back(std::move(line), line_position, direction);
+ 
+ 	geometry_dirty = true;
+ }
+@@ -497,10 +497,17 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 	TexturedMeshList mesh_list;
+ 	mesh_list.reserve(geometry.size());
+ 
++	const auto LineShapingContext = [&](const Line& line) {
++		TextShapingContext context = text_shaping_context;
++		if (line.direction != Style::Direction::Auto)
++			context.text_direction = line.direction;
++		return context;
++	};
++
+ 	for (Line& line : lines)
+ 	{
+ 		line.width = GetFontEngineInterface()->GenerateString(render_manager, font_face_handle, font_effects_handle, line.text, line.position, colour,
+-			opacity, text_shaping_context, mesh_list);
++			opacity, LineShapingContext(line), mesh_list);
+ 	}
+ 
+ 	const auto text_overflows_on_line = [&](const Line& line) { return line.position.x + line.width > text_overflow.overflow_width; };
+@@ -526,12 +533,12 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 				abbreviated_text.reserve(line.text.size() + text_overflow.overflow_text.size());
+ 				abbreviated_text.assign(line.text.c_str(), view.get());
+ 				abbreviated_text.append(text_overflow.overflow_text);
+-				line.width = GetFontEngineInterface()->GetStringWidth(font_face_handle, abbreviated_text, text_shaping_context);
++				line.width = GetFontEngineInterface()->GetStringWidth(font_face_handle, abbreviated_text, LineShapingContext(line));
+ 				text_submit_view = abbreviated_text;
+ 			}
+ 
+ 			line.width = GetFontEngineInterface()->GenerateString(render_manager, font_face_handle, font_effects_handle, text_submit_view,
+-				line.position, colour, opacity, text_shaping_context, mesh_list);
++				line.position, colour, opacity, LineShapingContext(line), mesh_list);
+ 		}
+ 	}
+ 
+diff --git a/Source/Core/FontEngineInterface.cpp b/Source/Core/FontEngineInterface.cpp
+index d5d0577..bc8b31d 100644
+--- a/Source/Core/FontEngineInterface.cpp
++++ b/Source/Core/FontEngineInterface.cpp
+@@ -3,6 +3,8 @@
+ 
+ namespace Rml {
+ 
++BidiParagraph::~BidiParagraph() {}
++
+ FontEngineInterface::FontEngineInterface() {}
+ 
+ FontEngineInterface::~FontEngineInterface() {}
+@@ -62,6 +64,11 @@ int FontEngineInterface::GetVersion(FontFaceHandle /*handle*/)
+ 	return 0;
+ }
+ 
++UniquePtr<BidiParagraph> FontEngineInterface::AnalyseBidi(StringView /*text*/, Style::Direction /*direction*/)
++{
++	return nullptr;
++}
++
+ void FontEngineInterface::ReleaseFontResources() {}
+ 
+ } // namespace Rml
+diff --git a/Source/Core/Layout/InlineBox.cpp b/Source/Core/Layout/InlineBox.cpp
+index 51bd638..ee4d88f 100644
+--- a/Source/Core/Layout/InlineBox.cpp
++++ b/Source/Core/Layout/InlineBox.cpp
+@@ -110,9 +110,7 @@ void InlineBox::Submit(const PlacedFragment& placed_fragment)
+ 	const Vector2f border_position =
+ 		placed_fragment.position + Vector2f{element_box.GetEdge(BoxArea::Margin, BoxEdge::Left), -baseline_to_border_height};
+ 
+-	// We can determine the principal fragment based on its left split: Only the principal one has its left side intact,
+-	// subsequent fragments have their left side split.
+-	const bool principal_box = !placed_fragment.split_left;
++	const bool principal_box = placed_fragment.principal;
+ 
+ 	if (principal_box)
+ 	{
+diff --git a/Source/Core/Layout/InlineContainer.cpp b/Source/Core/Layout/InlineContainer.cpp
+index fb22390..c39aaca 100644
+--- a/Source/Core/Layout/InlineContainer.cpp
++++ b/Source/Core/Layout/InlineContainer.cpp
+@@ -1,9 +1,11 @@
+ #include "InlineContainer.h"
+ #include "../../../Include/RmlUi/Core/ComputedValues.h"
++#include "../../../Include/RmlUi/Core/Core.h"
+ #include "../../../Include/RmlUi/Core/Element.h"
+ #include "../../../Include/RmlUi/Core/ElementScroll.h"
+ #include "../../../Include/RmlUi/Core/ElementText.h"
+ #include "../../../Include/RmlUi/Core/ElementUtilities.h"
++#include "../../../Include/RmlUi/Core/FontEngineInterface.h"
+ #include "../../../Include/RmlUi/Core/Profiling.h"
+ #include "../../../Include/RmlUi/Core/Property.h"
+ #include "BlockContainer.h"
+@@ -101,8 +103,11 @@ void InlineContainer::CloseInlineElement(InlineBox* inline_box)
+ void InlineContainer::AddBreak(float line_height)
+ {
+ 	// Simply end the line if one is open, otherwise increment by the line height.
+-	if (GetOpenLineBox())
++	if (LineBox* line_box = GetOpenLineBox())
++	{
++		line_box->SetEndsParagraph();
+ 		CloseOpenLineBox(true);
++	}
+ 	else
+ 		box_cursor += line_height;
+ }
+@@ -124,6 +129,9 @@ void InlineContainer::Close(UniquePtr<LineBox>* out_open_line_box, Vector2f& out
+ 	// It is possible that floats were queued between closing the last line and closing this container, if so place them now.
+ 	parent->PlaceQueuedFloats(position.y + box_cursor);
+ 
++	// Lines are placed only now, since the bidirectional algorithm needs the whole paragraph before it can order any line of it.
++	SubmitLines();
++
+ 	// Set this box's height.
+ 	box_size.y = Math::Max(box_cursor, 0.f);
+ 
+@@ -175,6 +183,28 @@ void InlineContainer::CloseOpenLineBox(bool split_all_open_boxes, UniquePtr<Line
+ 	}
+ }
+ 
++void InlineContainer::SubmitLines()
++{
++	String text;
++	for (const auto& line_box : line_boxes)
++	{
++		if (line_box->IsClosed())
++			line_box->AppendBidiText(text);
++	}
++
++	const Style::Direction direction = parent->GetElement()->GetComputedValues().direction();
++	UniquePtr<BidiParagraph> bidi;
++	if (FontEngineInterface* font_engine_interface = GetFontEngineInterface())
++		bidi = font_engine_interface->AnalyseBidi(text, direction);
++
++	const bool rtl_base = (bidi ? bidi->GetBaseLevel() == 1 : direction == Style::Direction::Rtl);
++	for (const auto& line_box : line_boxes)
++	{
++		if (line_box->IsClosed())
++			line_box->Submit(bidi.get(), rtl_base);
++	}
++}
++
+ bool InlineContainer::GetOpenLineBoxDimensions(float& out_vertical_position, Vector2f& out_tentative_size) const
+ {
+ 	if (LineBox* line_box = GetOpenLineBox())
+diff --git a/Source/Core/Layout/InlineContainer.h b/Source/Core/Layout/InlineContainer.h
+index 50a91ba..e762866 100644
+--- a/Source/Core/Layout/InlineContainer.h
++++ b/Source/Core/Layout/InlineContainer.h
+@@ -73,6 +73,9 @@ private:
+ 	/// @param[out] out_split_line Optionally return any resulting split line, otherwise it will be added as a new line box to this container.
+ 	void CloseOpenLineBox(bool split_all_open_boxes, UniquePtr<LineBox>* out_split_line = nullptr);
+ 
++	/// Resolves the bidirectional structure of every closed line, then places their fragments.
++	void SubmitLines();
++
+ 	/// Find and set the position and line width for the currently open line box.
+ 	/// @param[in] line_box The currently open line box.
+ 	/// @param[in] minimum_width The minimum line width to consider for this search.
+diff --git a/Source/Core/Layout/InlineLevelBox.cpp b/Source/Core/Layout/InlineLevelBox.cpp
+index 6f00662..f8820d7 100644
+--- a/Source/Core/Layout/InlineLevelBox.cpp
++++ b/Source/Core/Layout/InlineLevelBox.cpp
+@@ -173,7 +173,8 @@ void InlineLevelBox_Text::Submit(const PlacedFragment& placed_fragment)
+ 	RMLUI_ASSERT((size_t)placed_fragment.handle < fragments.size());
+ 
+ 	const int fragment_index = (int)placed_fragment.handle;
+-	const bool principal_box = (fragment_index == 0);
++	const bool partial = (placed_fragment.text_begin >= 0);
++	const bool principal_box = (fragment_index == 0 && placed_fragment.text_begin <= 0);
+ 
+ 	ElementText* text_element = GetTextElement();
+ 	Vector2f line_offset;
+@@ -189,7 +190,29 @@ void InlineLevelBox_Text::Submit(const PlacedFragment& placed_fragment)
+ 		line_offset = placed_fragment.position - element_offset;
+ 	}
+ 
+-	text_element->AddLine(line_offset, std::move(fragments[fragment_index]));
++	if (partial)
++	{
++		const String& text = fragments[fragment_index];
++		text_element->AddLine(line_offset, text.substr((size_t)placed_fragment.text_begin, size_t(placed_fragment.text_end - placed_fragment.text_begin)),
++			placed_fragment.direction);
++	}
++	else
++	{
++		text_element->AddLine(line_offset, std::move(fragments[fragment_index]));
++	}
++}
++
++float InlineLevelBox_Text::GetFragmentWidth(LayoutFragmentHandle handle, int begin, int end, Style::Direction direction)
++{
++	ElementText* text_element = GetTextElement();
++	const FontFaceHandle font_face_handle = text_element->GetFontFaceHandle();
++	if (font_face_handle == 0 || end <= begin)
++		return 0.f;
++
++	const auto& computed = text_element->GetComputedValues();
++	const TextShapingContext text_shaping_context{computed.language(), direction, computed.font_kerning(), computed.letter_spacing()};
++	const StringView piece(fragments[handle].data() + begin, fragments[handle].data() + end);
++	return (float)GetFontEngineInterface()->GetStringWidth(font_face_handle, piece, text_shaping_context);
+ }
+ 
+ String InlineLevelBox_Text::DebugDumpNameValue() const
+diff --git a/Source/Core/Layout/InlineLevelBox.h b/Source/Core/Layout/InlineLevelBox.h
+index 84ae01a..c461c02 100644
+--- a/Source/Core/Layout/InlineLevelBox.h
++++ b/Source/Core/Layout/InlineLevelBox.h
+@@ -32,6 +32,9 @@ public:
+ 	float GetSpacingLeft() const { return spacing_left; }
+ 	float GetSpacingRight() const { return spacing_right; }
+ 
++	// The element the box was generated for, which bidirectional layout reads its direction from.
++	Element* GetBoxElement() const { return element; }
++
+ 	virtual String DebugDumpNameValue() const = 0;
+ 	virtual String DebugDumpTree(int depth) const;
+ 
+@@ -105,6 +108,11 @@ public:
+ 
+ 	String DebugDumpNameValue() const override;
+ 
++	// Returns the text of a fragment created earlier.
++	const String& GetFragmentText(LayoutFragmentHandle handle) const { return fragments[handle]; }
++	// Measures the bytes [begin, end) of a fragment, shaped in the given direction.
++	float GetFragmentWidth(LayoutFragmentHandle handle, int begin, int end, Style::Direction direction);
++
+ private:
+ 	ElementText* GetTextElement();
+ 
+diff --git a/Source/Core/Layout/InlineTypes.h b/Source/Core/Layout/InlineTypes.h
+index 0d63c88..0376d37 100644
+--- a/Source/Core/Layout/InlineTypes.h
++++ b/Source/Core/Layout/InlineTypes.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include "../../../Include/RmlUi/Core/StyleTypes.h"
+ #include "../../../Include/RmlUi/Core/Types.h"
+ 
+ namespace Rml {
+@@ -34,6 +35,13 @@ struct PlacedFragment {
+ 	float layout_width;
+ 	bool split_left;
+ 	bool split_right;
++	// The first fragment placed for its box, which positions the element. Later ones add boxes relative to it.
++	bool principal = false;
++	// The bytes of a text run this places, when bidirectional reordering split the run; negative for all of it.
++	int text_begin = -1;
++	int text_end = -1;
++	// The direction to shape a split text run in, or auto for its element's own.
++	Style::Direction direction = Style::Direction::Auto;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/Layout/LineBox.cpp b/Source/Core/Layout/LineBox.cpp
+index f2fe9a9..b2a59d4 100644
+--- a/Source/Core/Layout/LineBox.cpp
++++ b/Source/Core/Layout/LineBox.cpp
+@@ -1,9 +1,12 @@
+ #include "LineBox.h"
++#include "../../../Include/RmlUi/Core/ComputedValues.h"
+ #include "../../../Include/RmlUi/Core/Element.h"
++#include "../../../Include/RmlUi/Core/FontEngineInterface.h"
+ #include "../../../Include/RmlUi/Core/StyleTypes.h"
+ #include "InlineBox.h"
+ #include "InlineLevelBox.h"
+ #include "LayoutPools.h"
++#include <algorithm>
+ #include <float.h>
+ #include <numeric>
+ 
+@@ -296,19 +299,159 @@ void LineBox::Close(Element* offset_parent, Vector2f offset_parent_position, Sty
+ {
+ 	RMLUI_ASSERT(is_vertically_positioned && !is_closed);
+ 
++	submit_offset_parent = offset_parent;
++	submit_offset_parent_position = offset_parent_position;
++	submit_text_align = text_align;
++
++	is_closed = true;
++}
++
++// The isolate an inline box opens in its paragraph's text, or null when it does not set its own direction.
++static const char* GetIsolateInitiator(Element* element)
++{
++	constexpr const char* lri = "\xE2\x81\xA6";
++	constexpr const char* rli = "\xE2\x81\xA7";
++	constexpr const char* fsi = "\xE2\x81\xA8";
++
++	if (const Variant* dir = element->GetAttribute("dir"))
++	{
++		const String value = dir->Get<String>();
++		return value == "rtl" ? rli : (value == "ltr" ? lri : fsi);
++	}
++
++	Element* parent = element->GetParentNode();
++	const Style::Direction direction = element->GetComputedValues().direction();
++	if (!parent || parent->GetComputedValues().direction() == direction)
++		return nullptr;
++
++	return direction == Style::Direction::Rtl ? rli : (direction == Style::Direction::Ltr ? lri : fsi);
++}
++
++void LineBox::AppendBidiText(String& text)
++{
++	RMLUI_ASSERT(is_closed);
++	constexpr const char* pdi = "\xE2\x81\xA9";
++	constexpr const char* object_replacement = "\xEF\xBF\xBC";
++	constexpr const char* paragraph_separator = "\xE2\x80\xA9";
++
++	// An inline box is placed as a piece of its own only when nothing inside it is.
++	for (Fragment& fragment : fragments)
++		fragment.bidi_leaf = (fragment.type == FragmentType::TextRun || fragment.type == FragmentType::SizedBox);
++	for (int i = (int)fragments.size() - 1; i >= 0; i--)
++	{
++		Fragment& fragment = fragments[i];
++		if (fragment.type != FragmentType::InlineBox || fragment.children_end_index == 0)
++			continue;
++
++		bool has_leaf = false;
++		for (int child = i + 1; child < fragment.children_end_index && !has_leaf; child++)
++			has_leaf = fragments[child].bidi_leaf;
++		fragment.bidi_leaf = !has_leaf;
++	}
++
++	line_text_begin = (int)text.size();
++
++	Vector<FragmentIndex> open_boxes;
++	const auto CloseBoxesBefore = [&](int index) {
++		while (!open_boxes.empty() && fragments[open_boxes.back()].children_end_index <= index)
++		{
++			Fragment& box = fragments[open_boxes.back()];
++			box.text_end = (int)text.size();
++			if (!box.split_right && GetIsolateInitiator(box.box->GetBoxElement()))
++				text += pdi;
++			open_boxes.pop_back();
++		}
++	};
++
++	for (int i = 0; i < (int)fragments.size(); i++)
++	{
++		CloseBoxesBefore(i);
++
++		Fragment& fragment = fragments[i];
++		fragment.text_begin = fragment.text_end = (int)text.size();
++
++		switch (fragment.type)
++		{
++		case FragmentType::InlineBox:
++		{
++			// Moved down to the next line, with nothing placed on this one.
++			if (fragment.children_end_index == 0)
++				break;
++
++			if (!fragment.split_left)
++			{
++				if (const char* initiator = GetIsolateInitiator(fragment.box->GetBoxElement()))
++					text += initiator;
++			}
++			fragment.text_begin = (int)text.size();
++			if (fragment.bidi_leaf)
++				text += object_replacement;
++			open_boxes.push_back(i);
++		}
++		break;
++		case FragmentType::TextRun:
++			text += static_cast<InlineLevelBox_Text*>(fragment.box)->GetFragmentText(fragment.fragment_handle);
++			fragment.text_end = (int)text.size();
++			break;
++		case FragmentType::SizedBox:
++			text += object_replacement;
++			fragment.text_end = (int)text.size();
++			break;
++		case FragmentType::Invalid: break;
++		}
++	}
++
++	CloseBoxesBefore((int)fragments.size() + 1);
++	line_text_end = (int)text.size();
++
++	if (ends_paragraph)
++		text += paragraph_separator;
++}
++
++Style::TextAlign LineBox::ResolveTextAlign(bool rtl_base) const
++{
++	switch (submit_text_align)
++	{
++	// Justification is not implemented, so a justified line sits at its start like the last line of a paragraph would.
++	case Style::TextAlign::Justify:
++	case Style::TextAlign::Start: return rtl_base ? Style::TextAlign::Right : Style::TextAlign::Left;
++	case Style::TextAlign::End: return rtl_base ? Style::TextAlign::Left : Style::TextAlign::Right;
++	default: return submit_text_align;
++	}
++}
++
++void LineBox::AlignContent(Style::TextAlign text_align, float content_width)
++{
++	offset_horizontal_alignment = 0.f;
++
+ 	// Horizontal alignment using available space on our line.
+-	if (box_cursor < line_width)
++	if (content_width < line_width)
+ 	{
+ 		switch (text_align)
+ 		{
+-		case Style::TextAlign::Center: offset_horizontal_alignment = (line_width - box_cursor) * 0.5f; break;
+-		case Style::TextAlign::Right: offset_horizontal_alignment = (line_width - box_cursor); break;
+-		case Style::TextAlign::Left:    // Already left-aligned.
+-		case Style::TextAlign::Justify: // Justification occurs at the text level.
+-			break;
++		case Style::TextAlign::Center: offset_horizontal_alignment = (line_width - content_width) * 0.5f; break;
++		case Style::TextAlign::Right: offset_horizontal_alignment = (line_width - content_width); break;
++		default: break; // Left, or justify, which occurs at the text level.
+ 		}
+ 	}
++}
++
++void LineBox::Submit(const BidiParagraph* bidi, bool rtl_base)
++{
++	RMLUI_ASSERT(is_closed);
++
++	if (bidi)
++	{
++		SubmitVisual(*bidi, rtl_base);
++		return;
++	}
+ 
++	AlignContent(ResolveTextAlign(rtl_base), box_cursor);
++	SubmitLogical();
++}
++
++void LineBox::SubmitLogical()
++{
+ 	// Position and size all inline-level boxes, place geometry boxes.
+ 	for (const Fragment& fragment : fragments)
+ 	{
+@@ -318,18 +461,252 @@ void LineBox::Close(Element* offset_parent, Vector2f offset_parent_position, Sty
+ 
+ 		RMLUI_ASSERT(fragment.layout_width >= 0.f);
+ 
+-		const PlacedFragment placed_fragment = {
+-			offset_parent,
++		PlacedFragment placed_fragment = {
++			submit_offset_parent,
+ 			fragment.fragment_handle,
+-			line_position - offset_parent_position + fragment.position + Vector2f(offset_horizontal_alignment, 0.f),
++			line_position - submit_offset_parent_position + fragment.position + Vector2f(offset_horizontal_alignment, 0.f),
+ 			fragment.layout_width,
+ 			fragment.split_left,
+ 			fragment.split_right,
+ 		};
++		// Only the principal fragment has its left side intact, subsequent fragments have their left side split.
++		placed_fragment.principal = !fragment.split_left;
+ 		fragment.box->Submit(placed_fragment);
+ 	}
++}
++
++void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base)
++{
++	// One piece placed on the line: a text run or a part of one at a single embedding level, a sized box, or an empty
++	// inline box.
++	struct Leaf {
++		FragmentIndex fragment;
++		int begin, end;
++		int level;
++		float width;
++	};
++	// A contiguous visual part of an inline box. Reordering can split a box into several.
++	struct BoxPiece {
++		FragmentIndex fragment;
++		int logical_first, logical_last;
++		bool left_edge, right_edge;
++		float x_begin, x_end;
++	};
++	enum class Step { Open, Place, Close };
++	struct Event {
++		Step step;
++		int index;
++	};
++
++	Vector<BidiRun> runs;
++	bidi.GetVisualRuns(line_text_begin, line_text_end, runs);
++
++	Vector<Leaf> leaves;
++	Vector<bool> placed(fragments.size(), false);
++	for (const BidiRun& run : runs)
++	{
++		const size_t run_first_leaf = leaves.size();
++		for (int i = 0; i < (int)fragments.size(); i++)
++		{
++			const Fragment& fragment = fragments[i];
++			if (!fragment.bidi_leaf || (fragment.type == FragmentType::InlineBox && fragment.children_end_index == 0))
++				continue;
++
++			const int begin = Math::Max(fragment.text_begin, run.begin);
++			const int end = Math::Min(fragment.text_end, run.end);
++			const bool empty_here =
++				(!placed[i] && fragment.text_begin == fragment.text_end && run.begin <= fragment.text_begin && fragment.text_begin < run.end);
++			if (begin >= end && !empty_here)
++				continue;
++
++			float width = 0.f;
++			if (fragment.type == FragmentType::TextRun && (begin != fragment.text_begin || end != fragment.text_end))
++			{
++				const Style::Direction direction = ((run.level & 1) ? Style::Direction::Rtl : Style::Direction::Ltr);
++				width = static_cast<InlineLevelBox_Text*>(fragment.box)
++							->GetFragmentWidth(fragment.fragment_handle, begin - fragment.text_begin, end - fragment.text_begin, direction);
++			}
++			else if (fragment.type != FragmentType::InlineBox)
++			{
++				width = fragment.layout_width;
++			}
++
++			placed[i] = true;
++			leaves.push_back(Leaf{i, Math::Min(begin, end), end, run.level, width});
++		}
++
++		if (run.level & 1)
++			std::reverse(leaves.begin() + run_first_leaf, leaves.end());
++	}
+ 
+-	is_closed = true;
++	// Anything the runs did not reach, such as an empty text run at the very end of the line.
++	for (int i = 0; i < (int)fragments.size(); i++)
++	{
++		const Fragment& fragment = fragments[i];
++		if (fragment.bidi_leaf && !placed[i] && !(fragment.type == FragmentType::InlineBox && fragment.children_end_index == 0) &&
++			fragment.text_begin == fragment.text_end)
++			leaves.push_back(Leaf{i, fragment.text_begin, fragment.text_end, bidi.GetBaseLevel(), 0.f});
++	}
++
++	// Walk the leaves in visual order, opening a piece of every inline box a leaf is inside and closing it once a leaf
++	// is not.
++	Vector<BoxPiece> pieces;
++	Vector<Event> events;
++	Vector<int> open_pieces;
++	Vector<FragmentIndex> chain;
++	for (int leaf_index = 0; leaf_index < (int)leaves.size(); leaf_index++)
++	{
++		const Leaf& leaf = leaves[leaf_index];
++		chain.clear();
++		for (FragmentIndex index = (fragments[leaf.fragment].type == FragmentType::InlineBox ? leaf.fragment : fragments[leaf.fragment].parent);
++			 index != RootFragmentIndex; index = fragments[index].parent)
++			chain.insert(chain.begin(), index);
++
++		size_t common = 0;
++		while (common < open_pieces.size() && common < chain.size() && pieces[open_pieces[common]].fragment == chain[common])
++			common++;
++
++		while (open_pieces.size() > common)
++		{
++			events.push_back(Event{Step::Close, open_pieces.back()});
++			open_pieces.pop_back();
++		}
++		for (size_t i = common; i < chain.size(); i++)
++		{
++			pieces.push_back(BoxPiece{chain[i], leaf.begin, leaf.begin, false, false, 0.f, 0.f});
++			open_pieces.push_back((int)pieces.size() - 1);
++			events.push_back(Event{Step::Open, (int)pieces.size() - 1});
++		}
++		for (int piece_index : open_pieces)
++		{
++			BoxPiece& piece = pieces[piece_index];
++			piece.logical_first = Math::Min(piece.logical_first, leaf.begin);
++			piece.logical_last = Math::Max(piece.logical_last, leaf.begin);
++		}
++		events.push_back(Event{Step::Place, leaf_index});
++	}
++	while (!open_pieces.empty())
++	{
++		events.push_back(Event{Step::Close, open_pieces.back()});
++		open_pieces.pop_back();
++	}
++
++	// A box's left spacing goes on its piece at the left end of the box, which for a right-to-left box is the piece
++	// holding its logical end, and only where the box is not split onto another line on that side.
++	for (BoxPiece& piece : pieces)
++	{
++		const Fragment& fragment = fragments[piece.fragment];
++		int box_first = piece.logical_first, box_last = piece.logical_last;
++		for (const BoxPiece& other : pieces)
++		{
++			if (other.fragment == piece.fragment)
++			{
++				box_first = Math::Min(box_first, other.logical_first);
++				box_last = Math::Max(box_last, other.logical_last);
++			}
++		}
++
++		const bool has_start = (!fragment.split_left && piece.logical_first == box_first);
++		const bool has_end = (!fragment.split_right && piece.logical_last == box_last);
++		Style::Direction direction = fragment.box->GetBoxElement()->GetComputedValues().direction();
++		const bool rtl_box = (direction == Style::Direction::Auto ? rtl_base : direction == Style::Direction::Rtl);
++		piece.left_edge = (rtl_box ? has_end : has_start);
++		piece.right_edge = (rtl_box ? has_start : has_end);
++	}
++
++	Vector<float> leaf_x(leaves.size(), 0.f);
++	float cursor = 0.f;
++	for (const Event& event : events)
++	{
++		switch (event.step)
++		{
++		case Step::Open:
++		{
++			BoxPiece& piece = pieces[event.index];
++			piece.x_begin = cursor;
++			if (piece.left_edge)
++				cursor += fragments[piece.fragment].box->GetSpacingLeft();
++		}
++		break;
++		case Step::Place:
++			leaf_x[event.index] = cursor;
++			cursor += leaves[event.index].width;
++			break;
++		case Step::Close:
++		{
++			BoxPiece& piece = pieces[event.index];
++			if (piece.right_edge)
++				cursor += fragments[piece.fragment].box->GetSpacingRight();
++			piece.x_end = cursor;
++		}
++		break;
++		}
++	}
++
++	box_cursor = cursor;
++	AlignContent(ResolveTextAlign(rtl_base), cursor);
++
++	const Vector2f line_offset = line_position - submit_offset_parent_position + Vector2f(offset_horizontal_alignment, 0.f);
++
++	// Boxes first, each one's principal piece before the rest, since the others are placed relative to it.
++	for (int pass = 0; pass < 2; pass++)
++	{
++		for (const BoxPiece& piece : pieces)
++		{
++			const Fragment& fragment = fragments[piece.fragment];
++			const bool principal = (!fragment.split_left && [&] {
++					for (const BoxPiece& other : pieces)
++						if (other.fragment == piece.fragment && other.logical_first < piece.logical_first)
++							return false;
++					return true;
++				}());
++			if (principal != (pass == 0))
++				continue;
++
++			const float spacing = (piece.left_edge ? fragment.box->GetSpacingLeft() : 0.f) + (piece.right_edge ? fragment.box->GetSpacingRight() : 0.f);
++			PlacedFragment placed_fragment = {
++				submit_offset_parent,
++				fragment.fragment_handle,
++				line_offset + Vector2f(piece.x_begin, fragment.position.y),
++				Math::Max(piece.x_end - piece.x_begin - spacing, 0.f),
++				!piece.left_edge,
++				!piece.right_edge,
++			};
++			placed_fragment.principal = principal;
++			fragment.box->Submit(placed_fragment);
++		}
++	}
++
++	// Then the leaves in logical order, so a text element receives its pieces in the order of its text.
++	Vector<int> logical_order(leaves.size());
++	for (int i = 0; i < (int)leaves.size(); i++)
++		logical_order[i] = i;
++	std::stable_sort(logical_order.begin(), logical_order.end(), [&](int a, int b) { return leaves[a].begin < leaves[b].begin; });
++
++	for (int leaf_index : logical_order)
++	{
++		const Leaf& leaf = leaves[leaf_index];
++		const Fragment& fragment = fragments[leaf.fragment];
++		if (fragment.type == FragmentType::InlineBox)
++			continue;
++
++		PlacedFragment placed_fragment = {
++			submit_offset_parent,
++			fragment.fragment_handle,
++			line_offset + Vector2f(leaf_x[leaf_index], fragment.position.y),
++			leaf.width,
++			false,
++			false,
++		};
++		placed_fragment.principal = true;
++		if (fragment.type == FragmentType::TextRun)
++		{
++			placed_fragment.text_begin = leaf.begin - fragment.text_begin;
++			placed_fragment.text_end = leaf.end - fragment.text_begin;
++			placed_fragment.direction = ((leaf.level & 1) ? Style::Direction::Rtl : Style::Direction::Ltr);
++		}
++		fragment.box->Submit(placed_fragment);
++	}
+ }
+ 
+ void LineBox::VerticallyAlignSubtree(const int subtree_root_index, const int children_end_index, float& max_ascent, float& max_descent)
+diff --git a/Source/Core/Layout/LineBox.h b/Source/Core/Layout/LineBox.h
+index 54d47ad..d0caf85 100644
+--- a/Source/Core/Layout/LineBox.h
++++ b/Source/Core/Layout/LineBox.h
+@@ -5,6 +5,7 @@
+ 
+ namespace Rml {
+ 
++class BidiParagraph;
+ class InlineBox;
+ class InlineBoxRoot;
+ class InlineLevelBox;
+@@ -45,10 +46,20 @@ public:
+ 	/// @return The next line if any open fragments had to be split or wrapped down.
+ 	UniquePtr<LineBox> DetermineVerticalPositioning(const InlineBoxRoot* root_inline_box, bool split_all_open_boxes, float& out_height_of_line);
+ 
+-	// Closes the line and submits all fragments. Thereby positioning, sizing, and placing their corresponding boxes.
++	// Closes the line. Its fragments are placed later, by Submit, once the whole paragraph is known.
+ 	// @note The line must have been vertically positioned before closing.
+ 	void Close(Element* offset_parent, Vector2f offset_parent_position, Style::TextAlign text_align);
+ 
++	// Marks the line as ended by a forced break, which also ends the bidirectional paragraph.
++	void SetEndsParagraph() { ends_paragraph = true; }
++	// Appends this line's content to the text of its paragraph, in logical order, and records where each fragment is.
++	// Inline boxes that set their own direction are wrapped in isolates, and boxes without text are one neutral each.
++	void AppendBidiText(String& text);
++	// Positions, sizes and places all fragments, thereby their boxes. With a bidirectional paragraph, the line's
++	// fragments are reordered into visual order and text runs split where their embedding level changes.
++	// @note The line must have been closed and its text appended first.
++	void Submit(const BidiParagraph* bidi, bool rtl_base);
++
+ 	float GetBoxCursor() const { return box_cursor; }
+ 	Vector2f GetPosition() const { return line_position; }
+ 	float GetLineWidth() const { return line_width; }
+@@ -111,12 +122,27 @@ private:
+ 		// For aligned subtree root.
+ 		float max_ascent = 0.f;
+ 		float max_descent = 0.f;
++
++		// Bidirectional layout: the bytes of the paragraph's text this fragment covers, and whether it is placed as one
++		// piece in visual order (text runs, sized boxes, and inline boxes with neither inside them).
++		int text_begin = 0;
++		int text_end = 0;
++		bool bidi_leaf = false;
+ 	};
+ 	using FragmentList = Vector<Fragment>;
+ 
+ 	// Place an open fragment.
+ 	void CloseFragment(Fragment& open_fragment, float right_inner_edge_position);
+ 
++	// Places the fragments in logical order, the line's layout when nothing in the paragraph is right-to-left.
++	void SubmitLogical();
++	// Places the fragments in the visual order the bidirectional algorithm gives.
++	void SubmitVisual(const BidiParagraph& bidi, bool rtl_base);
++	// Resolves start and end alignment against the paragraph direction.
++	Style::TextAlign ResolveTextAlign(bool rtl_base) const;
++	// Sets the horizontal alignment offset for content of the given width.
++	void AlignContent(Style::TextAlign text_align, float content_width);
++
+ 	// Splits the line, returning a new line if there are any open fragments.
+ 	UniquePtr<LineBox> SplitLine(bool split_all_open_boxes);
+ 
+@@ -175,6 +201,16 @@ private:
+ 	bool has_content = false;
+ 	bool is_vertically_positioned = false;
+ 	bool is_closed = false;
++	bool ends_paragraph = false;
++
++	// Where the line is submitted to, stored by Close.
++	Element* submit_offset_parent = nullptr;
++	Vector2f submit_offset_parent_position;
++	Style::TextAlign submit_text_align = {};
++
++	// The bytes of the paragraph's text this line covers.
++	int line_text_begin = 0;
++	int line_text_end = 0;
+ 
+ 	// Content offset due to space distribution from 'text-align'. Available after close.
+ 	float offset_horizontal_alignment = 0.f;
+diff --git a/Source/Core/StyleSheetSpecification.cpp b/Source/Core/StyleSheetSpecification.cpp
+index 0269940..0691244 100644
+--- a/Source/Core/StyleSheetSpecification.cpp
++++ b/Source/Core/StyleSheetSpecification.cpp
+@@ -370,7 +370,7 @@ void StyleSheetSpecification::RegisterDefaultProperties()
+ 	RegisterProperty(PropertyId::LetterSpacing, "letter-spacing", "normal", true, true).AddParser("keyword", "normal").AddParser("length");
+ 	RegisterShorthand(ShorthandId::Font, "font", "font-style, font-weight, font-size, font-family", ShorthandType::FallThrough);
+ 
+-	RegisterProperty(PropertyId::TextAlign, "text-align", "left", true, true).AddParser("keyword", "left, right, center, justify");
++	RegisterProperty(PropertyId::TextAlign, "text-align", "start", true, true).AddParser("keyword", "left, right, center, justify, start, end");
+ 	RegisterProperty(PropertyId::TextDecoration, "text-decoration", "none", true, false).AddParser("keyword", "none, underline, overline, line-through");
+ 	RegisterProperty(PropertyId::TextTransform, "text-transform", "none", true, true).AddParser("keyword", "none, capitalize, uppercase, lowercase");
+ 	RegisterProperty(PropertyId::WhiteSpace, "white-space", "normal", true, true).AddParser("keyword", "normal, pre, nowrap, pre-wrap, pre-line");
+@@ -454,6 +454,7 @@ void StyleSheetSpecification::RegisterDefaultProperties()
+ 	// Internationalization properties (internal)
+ 	RegisterProperty(PropertyId::RmlUi_Language, "--rmlui-language", "", true, true).AddParser("string");
+ 	RegisterProperty(PropertyId::RmlUi_Direction, "--rmlui-direction", "auto", true, true).AddParser("keyword", "auto, ltr, rtl");
++	RegisterShorthand(ShorthandId::Invalid, "direction", "--rmlui-direction", ShorthandType::FallThrough);
+ 
+ 	RMLUI_ASSERTMSG(instance->properties.shorthand_map->AssertAllInserted(ShorthandId::NumDefinedIds), "Missing specification for one or more Shorthand IDs.");
+ 	RMLUI_ASSERTMSG(instance->properties.property_map->AssertAllInserted(PropertyId::NumDefinedIds), "Missing specification for one or more Property IDs.");

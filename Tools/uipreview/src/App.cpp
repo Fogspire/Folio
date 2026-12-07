@@ -224,6 +224,8 @@ bool App::Initialise()
 	render_interface->SetMsdfSharpen(options.msdf_sharpen);
 	font_engine = std::make_unique<Folio::FFolioFontEngine>(*render_interface, msdf_params);
 	font_engine->SetComplexShaping(options.complex_shaping);
+	if (options.hint_below >= 0.0f)
+		font_engine->SetHintingThreshold(options.hint_below);
 
 	if (options.font_cache)
 	{

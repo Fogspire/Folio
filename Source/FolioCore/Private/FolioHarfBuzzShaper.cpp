@@ -34,7 +34,7 @@ namespace Folio
 
 			const char* GetName() const override { return "harfbuzz"; }
 
-			void Shape(FFolioFontFace& Face, Rml::StringView String, const Rml::TextShapingContext& Context,
+			void Shape(FFolioFontFace& Face, const FShapeItem& Item, const Rml::TextShapingContext& Context,
 				FShapedRun& OutGlyphs) override;
 
 		private:
@@ -46,21 +46,9 @@ namespace Folio
 
 			const FShapingFont* GetFont(FFolioFontFace& Face);
 
-			void ShapeRun(const FShapingFont& Font, const char32_t* Codepoints, unsigned int Count,
-				unsigned int FirstChar, hb_script_t Script, hb_direction_t Direction, hb_language_t Language,
-				bool bKerning, FShapedRun& OutGlyphs);
-
 			std::unordered_map<const FFolioFontFace*, FShapingFont> Fonts;
 			hb_buffer_t* Buffer = nullptr;
-
-			std::vector<char32_t> Codepoints;
-			std::vector<hb_script_t> Scripts;
 		};
-
-		bool IsWeakScript(hb_script_t Script)
-		{
-			return Script == HB_SCRIPT_COMMON || Script == HB_SCRIPT_INHERITED || Script == HB_SCRIPT_UNKNOWN;
-		}
 
 		const FHarfBuzzShaper::FShapingFont* FHarfBuzzShaper::GetFont(FFolioFontFace& Face)
 		{
@@ -123,22 +111,32 @@ namespace Folio
 			return &Fonts.emplace(&Face, Entry).first->second;
 		}
 
-		void FHarfBuzzShaper::ShapeRun(const FShapingFont& Font, const char32_t* Run, unsigned int Count,
-			unsigned int FirstChar, hb_script_t Script, hb_direction_t Direction, hb_language_t Language,
-			bool bKerning, FShapedRun& OutGlyphs)
+		void FHarfBuzzShaper::Shape(FFolioFontFace& Face, const FShapeItem& Item, const Rml::TextShapingContext& Context,
+			FShapedRun& OutGlyphs)
 		{
-			hb_buffer_clear_contents(Buffer);
-			hb_buffer_add_utf32(Buffer, reinterpret_cast<const uint32_t*>(Run), int(Count), 0, int(Count));
-			hb_buffer_set_direction(Buffer, Direction);
-			hb_buffer_set_script(Buffer, Script);
-			if (Language != HB_LANGUAGE_INVALID)
+			const FShapingFont* Font = GetFont(Face);
+			if (Font == nullptr || Item.End <= Item.Begin)
 			{
-				hb_buffer_set_language(Buffer, Language);
+				return;
+			}
+
+			// The whole window goes in and only the item is shaped: HarfBuzz keeps the characters
+			// either side as context, which an Arabic letter at the item's edge reads to pick its
+			// joining form, and a mark at its start reads to find a base.
+			hb_buffer_clear_contents(Buffer);
+			hb_buffer_add_utf32(Buffer, reinterpret_cast<const uint32_t*>(Item.Text), int(Item.Count),
+				Item.Begin, int(Item.End - Item.Begin));
+			hb_buffer_set_direction(Buffer, Item.bRtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
+			hb_buffer_set_script(Buffer, Item.Script != 0
+				? hb_script_from_iso15924_tag(hb_tag_t(Item.Script)) : HB_SCRIPT_COMMON);
+			if (!Context.language.empty())
+			{
+				hb_buffer_set_language(Buffer, hb_language_from_string(Context.language.c_str(), int(Context.language.size())));
 			}
 
 			hb_feature_t Features[1];
 			unsigned int FeatureCount = 0;
-			if (!bKerning)
+			if (Context.font_kerning == Rml::Style::FontKerning::None)
 			{
 				Features[0].tag = HB_TAG('k', 'e', 'r', 'n');
 				Features[0].value = 0;
@@ -147,7 +145,9 @@ namespace Folio
 				FeatureCount = 1;
 			}
 
-			hb_shape(Font.Font, Buffer, FeatureCount > 0 ? Features : nullptr, FeatureCount);
+			// A right-to-left buffer comes back in visual order with its brackets mirrored, which
+			// is rule L4 done for us.
+			hb_shape(Font->Font, Buffer, FeatureCount > 0 ? Features : nullptr, FeatureCount);
 
 			unsigned int GlyphCount = 0;
 			const hb_glyph_info_t* Infos = hb_buffer_get_glyph_infos(Buffer, &GlyphCount);
@@ -162,113 +162,13 @@ namespace Folio
 			{
 				FShapedGlyph& Glyph = OutGlyphs.emplace_back();
 				Glyph.GlyphIndex = Infos[Index].codepoint;
-				Glyph.AdvanceEm = float(Positions[Index].x_advance) * Font.EmScale;
-				Glyph.OffsetXEm = float(Positions[Index].x_offset) * Font.EmScale;
-				Glyph.OffsetYEm = float(Positions[Index].y_offset) * Font.EmScale;
+				Glyph.AdvanceEm = float(Positions[Index].x_advance) * Font->EmScale;
+				Glyph.OffsetXEm = float(Positions[Index].x_offset) * Font->EmScale;
+				Glyph.OffsetYEm = float(Positions[Index].y_offset) * Font->EmScale;
 
-				// The buffer was filled from codepoints, so a cluster is already a codepoint index
-				// rather than a byte offset. It is relative to the run, which is a slice of the
-				// string, so the run's own start puts it back into the string's numbering.
-				Glyph.CharIndex = FirstChar + Infos[Index].cluster;
-			}
-		}
-
-		void FHarfBuzzShaper::Shape(FFolioFontFace& Face, Rml::StringView String,
-			const Rml::TextShapingContext& Context, FShapedRun& OutGlyphs)
-		{
-			const FShapingFont* Font = GetFont(Face);
-			if (Font == nullptr)
-			{
-				return;
-			}
-
-			Codepoints.clear();
-			for (auto It = Rml::StringIteratorU8(String); It; ++It)
-			{
-				Codepoints.push_back(char32_t(*It));
-			}
-			if (Codepoints.empty())
-			{
-				return;
-			}
-
-			// Shaping rules are per script, so a string that mixes them has to be split: shaping
-			// Latin as if it were Han applies the wrong feature set to both. Punctuation, digits
-			// and combining marks have no script of their own and stay with whatever they follow.
-			hb_unicode_funcs_t* Unicode = hb_unicode_funcs_get_default();
-			Scripts.assign(Codepoints.size(), HB_SCRIPT_COMMON);
-			hb_script_t Current = HB_SCRIPT_COMMON;
-			for (std::size_t Index = 0; Index < Codepoints.size(); ++Index)
-			{
-				const hb_script_t Script = hb_unicode_script(Unicode, hb_codepoint_t(Codepoints[Index]));
-				if (!IsWeakScript(Script))
-				{
-					Current = Script;
-				}
-				Scripts[Index] = Current;
-			}
-
-			// A string that opens with punctuation has nothing to inherit from yet, so the first
-			// real script is carried backwards over it.
-			for (std::size_t Index = Scripts.size() - 1; Index > 0; --Index)
-			{
-				if (IsWeakScript(Scripts[Index - 1]))
-				{
-					Scripts[Index - 1] = Scripts[Index];
-				}
-			}
-
-			hb_direction_t Direction = HB_DIRECTION_LTR;
-			if (Context.text_direction == Rml::Style::Direction::Rtl)
-			{
-				Direction = HB_DIRECTION_RTL;
-			}
-			else if (Context.text_direction == Rml::Style::Direction::Auto)
-			{
-				Direction = hb_script_get_horizontal_direction(Scripts[0]);
-				if (Direction != HB_DIRECTION_RTL)
-				{
-					Direction = HB_DIRECTION_LTR;
-				}
-			}
-
-			const hb_language_t Language = Context.language.empty()
-				? HB_LANGUAGE_INVALID
-				: hb_language_from_string(Context.language.c_str(), int(Context.language.size()));
-
-			const bool bKerning = Context.font_kerning != Rml::Style::FontKerning::None;
-
-			// Runs of one script each, and a right-to-left string gets them back to front, which
-			// is as far as this goes: a string that genuinely mixes the two directions needs the
-			// bidi algorithm, which lives above a shaper.
-			std::vector<std::pair<std::size_t, std::size_t>> Runs;
-			for (std::size_t Begin = 0; Begin < Scripts.size();)
-			{
-				std::size_t End = Begin + 1;
-				while (End < Scripts.size() && Scripts[End] == Scripts[Begin])
-				{
-					++End;
-				}
-				Runs.emplace_back(Begin, End);
-				Begin = End;
-			}
-
-			if (Direction == HB_DIRECTION_RTL)
-			{
-				for (std::size_t Index = Runs.size(); Index > 0; --Index)
-				{
-					const auto& Run = Runs[Index - 1];
-					ShapeRun(*Font, Codepoints.data() + Run.first, (unsigned int)(Run.second - Run.first),
-						(unsigned int)Run.first, Scripts[Run.first], Direction, Language, bKerning, OutGlyphs);
-				}
-			}
-			else
-			{
-				for (const auto& Run : Runs)
-				{
-					ShapeRun(*Font, Codepoints.data() + Run.first, (unsigned int)(Run.second - Run.first),
-						(unsigned int)Run.first, Scripts[Run.first], Direction, Language, bKerning, OutGlyphs);
-				}
+				// The buffer was filled from codepoints, so a cluster is already an index into
+				// Item.Text rather than a byte offset.
+				Glyph.CharIndex = Infos[Index].cluster;
 			}
 		}
 	}

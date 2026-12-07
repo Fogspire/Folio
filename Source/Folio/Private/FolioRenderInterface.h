@@ -220,6 +220,8 @@ public:
 	virtual void UploadAtlasRegion(Folio::FMsdfHandle Page, Folio::FMsdfRect Region, const unsigned char* Rgba, int Stride) override;
 	virtual Folio::FMsdfHandle CreateEffectAlias(Folio::FMsdfHandle Page, const Folio::FMsdfEffectParams& Effect) override;
 	virtual void ReleaseAtlasHandle(Folio::FMsdfHandle Handle) override;
+	virtual Folio::FMsdfHandle CreateCoveragePage(Folio::FMsdfPoint Size) override;
+	virtual void UploadCoverageRegion(Folio::FMsdfHandle Page, Folio::FMsdfRect Region, const unsigned char* Coverage, int Stride) override;
 
 	virtual void EnableScissorRegion(bool bEnable) override;
 	virtual void SetScissorRegion(Rml::Rectanglei Region) override;
@@ -508,8 +510,12 @@ private:
 	    costs nothing. Null if the material asset is missing. */
 	FMsdfBinding* ResolveMsdfBinding(Rml::TextureHandle Handle);
 
-	/** Packs a binding into the layer shader's MsdfField and MsdfEffect. */
-	static void PackMsdfParameters(const FMsdfBinding& Binding, FVector4f& OutField, FVector4f& OutEffect);
+	/**
+	 * Packs a binding into the layer shader's MsdfField and MsdfEffect. bLinearTarget is for a target
+	 * that blends in linear light, where hinted coverage needs no gamma correction.
+	 */
+	static void PackMsdfParameters(const FMsdfBinding& Binding, FVector4f& OutField, FVector4f& OutEffect,
+		bool bLinearTarget = false);
 
 	TMap<Rml::TextureHandle, TUniquePtr<FMsdfBinding>> MsdfBindings;
 	/** Loaded once on the first field page. */

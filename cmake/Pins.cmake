@@ -30,6 +30,11 @@ set(FOLIO_MSDFGEN_TAG        85e8b3d47b3d1a42e4a5ebda0a24fb1cc2e669e0) # v1.12
 set(FOLIO_HARFBUZZ_REPOSITORY "https://github.com/harfbuzz/harfbuzz.git")
 set(FOLIO_HARFBUZZ_TAG        f519ec5ccf7b96fcd658062235bbb21ba9f16734) # 2.4.0
 
+# The Unicode Bidirectional Algorithm and script itemisation, for both builds. A C library with no
+# platform code, so it compiles unchanged for the engine, the preview tool and the wasm Studio.
+set(FOLIO_SHEENBIDI_REPOSITORY "https://github.com/Tehreer/SheenBidi.git")
+set(FOLIO_SHEENBIDI_TAG        83f77108a2873600283f6da4b326a2dca7a3a7a6) # v2.9.0, Unicode 16
+
 # Only the vector baking tool parses SVG, so nanosvg is fetched by the root build alone.
 set(FOLIO_NANOSVG_REPOSITORY "https://github.com/memononen/nanosvg.git")
 set(FOLIO_NANOSVG_TAG        239e102ec2c691f2902e20ace2ed36ee4a35cfe6)
@@ -136,6 +141,20 @@ function(folio_add_harfbuzz source_dir)
 		target_compile_options(harfbuzz PRIVATE /w)
 	else()
 		target_compile_options(harfbuzz PRIVATE -w)
+	endif()
+endfunction()
+
+# SheenBidi from its single-file amalgam, the build its own CMakeLists defaults to. Built here rather
+# than through that file, which also configures a test harness and a C++ toolchain neither build needs.
+function(folio_add_sheenbidi source_dir)
+	add_library(sheenbidi STATIC "${source_dir}/Source/SheenBidi.c")
+	target_include_directories(sheenbidi PUBLIC "${source_dir}/Headers")
+	target_include_directories(sheenbidi PRIVATE "${source_dir}/Source")
+	target_compile_definitions(sheenbidi PRIVATE SB_CONFIG_UNITY)
+	if(MSVC)
+		target_compile_options(sheenbidi PRIVATE /w)
+	else()
+		target_compile_options(sheenbidi PRIVATE -w)
 	endif()
 endfunction()
 

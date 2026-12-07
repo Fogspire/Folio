@@ -66,6 +66,12 @@ namespace Folio
 		Fill = 0,
 		Outline = 1,
 		Glow = 2,
+		/// A hinted glyph bitmap: coverage read straight from a single-channel page, with the blend
+		/// corrected for gamma by the text colour's luminance. The renderer sets this on the pages it
+		/// creates for CreateCoveragePage; no font effect produces it.
+		Coverage = 3,
+		/// The same coverage for a target that blends in linear light, where it needs no correction.
+		CoverageLinear = 4,
 	};
 
 	struct FMsdfEffectParams

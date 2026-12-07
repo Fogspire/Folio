@@ -10,6 +10,7 @@
  * folio.Font.Report      what the text engine is and what it has cost
  * folio.Font.ClearCache  discards generated fields on disk
  * folio.Font.Shaping     turns OpenType shaping on or off
+ * folio.Font.HintBelow   the largest text size, in pixels, drawn from hinted bitmaps
  */
 namespace
 {
@@ -104,6 +105,37 @@ namespace
 
 		UE_LOG(LogFolio, Display, TEXT("shaping %s"), bEnabled ? TEXT("on") : TEXT("off"));
 	}
+
+	/**
+	 * Layout is the same on both paths, so nothing reflows; documents are reloaded only so cached
+	 * text geometry is generated again on the new path.
+	 */
+	void ApplyHintThreshold(IConsoleVariable* Variable)
+	{
+		Folio::FFolioFontEngine* Engine = FFolioModule::IsAvailable() ? FFolioModule::Get().GetFontEngine() : nullptr;
+		if (!Engine)
+		{
+			return;
+		}
+
+		Engine->SetHintingThreshold(Variable->GetFloat());
+
+		for (SFolioCanvas* Canvas : TArray<SFolioCanvas*>(SFolioCanvas::GetLiveCanvases()))
+		{
+			Canvas->ReloadDocument();
+		}
+		for (UFolioWorldDocument* Surface : TArray<UFolioWorldDocument*>(UFolioWorldDocument::GetLive()))
+		{
+			Surface->ReloadDocument();
+		}
+	}
+
+	TAutoConsoleVariable<float> CVarHintBelow(
+		TEXT("folio.Font.HintBelow"),
+		18.0f,
+		TEXT("Text at this many physical pixels or fewer is drawn from FreeType's hinted bitmaps rather than ")
+		TEXT("distance fields, where it is drawn one pixel to one pixel. 0 turns hinting off."),
+		FConsoleVariableDelegate::CreateStatic(&ApplyHintThreshold));
 
 	FAutoConsoleCommand ShapingCommand(
 		TEXT("folio.Font.Shaping"),

@@ -504,6 +504,21 @@ private:
 	/** The last direct paint's Slate output, handed over again while the document has not updated. */
 	mutable TSharedPtr<struct FFolioPaintCache> PaintCache;
 
+	/** folio.Paint.SingleElement: the document as one Slate element drawn on the render thread, and what it was drawn for. */
+	mutable TSharedPtr<class ICustomSlateElement, ESPMode::ThreadSafe> ScreenElement;
+	mutable uint64 ScreenRevision = 0;
+	mutable FSlateRenderTransform ScreenTransform;
+	mutable FSlateRect ScreenClip;
+	mutable FIntPoint ScreenSize = FIntPoint::ZeroValue;
+
+	/** The document whose recording left something out, which paints through the per-draw path instead. */
+	mutable const void* ScreenUnsupportedDocument = nullptr;
+	mutable int32 ScreenLossyCount = 0;
+
+	/** Paints the document through folio.Paint.SingleElement, or returns false to leave it to the direct path. */
+	bool PaintSingleElement(const FGeometry& Paint, const FSlateRect& CullingRect, FSlateWindowElementList& OutDrawElements,
+		int32 LayerId, FIntPoint InContextSize) const;
+
 	/** A transparent RGBA8 target of this size, for the two above. */
 	static class UTextureRenderTarget2D* MakeTarget(FIntPoint Size);
 

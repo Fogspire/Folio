@@ -42,6 +42,7 @@ namespace FolioBench
 		bool bBusyMarkers = false;
 		bool bGlobalInvalidation = false;
 		bool bReducedMotion = false;
+		bool bSingleElement = false;
 	};
 
 	FScene Scene;
@@ -82,6 +83,10 @@ namespace FolioBench
 		if (Scene.bReducedMotion)
 		{
 			FFolioDocumentHost::SetTheme(TEXT("reduced-motion"), false);
+		}
+		if (Scene.bSingleElement)
+		{
+			SetCVar(TEXT("folio.Paint.SingleElement"), 0);
 		}
 		Scene = FScene();
 	}
@@ -167,6 +172,12 @@ namespace FolioBench
 		{
 			SetCVar(TEXT("Slate.EnableGlobalInvalidation"), 1);
 			Scene.bGlobalInvalidation = true;
+		}
+
+		if (Case.Contains(TEXT("_single")))
+		{
+			SetCVar(TEXT("folio.Paint.SingleElement"), 1);
+			Scene.bSingleElement = true;
 		}
 
 		// The recipe's own reduced-motion rules, which drop its transitions, so its bars snap as UMG's do.
@@ -542,7 +553,7 @@ namespace FolioBench
 	FAutoConsoleCommand RunCommand(TEXT("bench.Run"),
 		TEXT("bench.Run <label> <case,case,...> [measure s] [settle s] [stay]. Cases: empty, folio_pause, umg_pause, "
 			"folio_party, umg_party, markers_idle_N, markers_busy_N, shot_<recipe>. Suffixes on the screen cases: _gi turns on Slate "
-			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion."),
+			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _single turns on folio.Paint.SingleElement."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&StartRun));
 	FAutoConsoleCommand ShowCommand(TEXT("bench.Show"), TEXT("bench.Show <case>. Puts one case up and leaves it."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)

@@ -1292,211 +1292,243 @@ void FFolioLayerStack::Resolve(FLayer& Layer)
 					ERDGPassFlags::Raster | ERDGPassFlags::NeverCull,
 					[Parameters, Size, Clip, Draws = MoveTemp(Draws)](FRHICommandList& RHICmdList)
 					{
-						const FGlobalShaderMap* ShaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
-						TShaderMapRef<FFolioUIVS> VertexShader(ShaderMap);
-						TShaderMapRef<FFolioUIPS> PixelShader(ShaderMap);
-						TShaderMapRef<FFolioUIMsdfPS> FieldShader(ShaderMap);
-						TShaderMapRef<FFolioUIMaskPS> MaskShader(ShaderMap);
-
-						RHICmdList.SetViewport(0, 0, 0.0f, Size.X, Size.Y, 1.0f);
-						RHICmdList.SetScissorRect(false, 0, 0, 0, 0);
-
-						// One buffer pair for the replay rather than one per draw.
-						//
-						// A layer's geometry is rebuilt whenever it is drawn, so nothing is worth keeping
-						// between frames - but creating, locking and unlocking a volatile buffer is a fixed
-						// cost per call, and a shadow layer is dozens of draws. Two 236x50dp drop shadows
-						// measured 74 buffer pairs and 0.83ms of render thread a frame that way, which was
-						// most of what a layer cost. Concatenated, it is two.
-						FBufferRHIRef VertexBuffer;
-						FBufferRHIRef IndexBuffer;
-						TArray<uint32, TInlineAllocator<64>> BaseVertex;
-						TArray<uint32, TInlineAllocator<64>> FirstIndex;
-						{
-							SCOPE_CYCLE_COUNTER(STAT_FolioLayerBuffers);
-
-							uint32 TotalVertices = 0;
-							uint32 TotalIndices = 0;
-							BaseVertex.Reserve(Draws.Num());
-							FirstIndex.Reserve(Draws.Num());
-
-							for (const FFolioDraw& Draw : Draws)
-							{
-								BaseVertex.Add(TotalVertices);
-								FirstIndex.Add(TotalIndices);
-								TotalVertices += Draw.Vertices.Num();
-								TotalIndices += Draw.Indices.Num();
-							}
-
-							if (TotalVertices > 0 && TotalIndices > 0)
-							{
-								const uint32 VertexBytes = TotalVertices * sizeof(FFolioUIVertex);
-								VertexBuffer = RHICmdList.CreateBuffer(
-									FRHIBufferCreateDesc::CreateVertex(TEXT("FolioLayerVertices"), VertexBytes)
-										.AddUsage(EBufferUsageFlags::Volatile)
-										.SetInitialState(ERHIAccess::VertexOrIndexBuffer));
-								uint8* VertexData = (uint8*)RHICmdList.LockBuffer(VertexBuffer, 0, VertexBytes,
-									RLM_WriteOnly);
-
-								const uint32 IndexBytes = TotalIndices * sizeof(uint32);
-								IndexBuffer = RHICmdList.CreateBuffer(
-									FRHIBufferCreateDesc::CreateIndex(TEXT("FolioLayerIndices"), IndexBytes,
-										sizeof(uint32))
-										.AddUsage(EBufferUsageFlags::Volatile)
-										.SetInitialState(ERHIAccess::VertexOrIndexBuffer));
-								uint8* IndexData = (uint8*)RHICmdList.LockBuffer(IndexBuffer, 0, IndexBytes,
-									RLM_WriteOnly);
-
-								for (const FFolioDraw& Draw : Draws)
-								{
-									const uint32 Vertices = Draw.Vertices.Num() * sizeof(FFolioUIVertex);
-									FMemory::Memcpy(VertexData, Draw.Vertices.GetData(), Vertices);
-									VertexData += Vertices;
-
-									// Indices stay draw-local; BaseVertexIndex on the draw call is what
-									// offsets them into the shared buffer.
-									const uint32 Indices = Draw.Indices.Num() * sizeof(uint32);
-									FMemory::Memcpy(IndexData, Draw.Indices.GetData(), Indices);
-									IndexData += Indices;
-								}
-
-								RHICmdList.UnlockBuffer(VertexBuffer);
-								RHICmdList.UnlockBuffer(IndexBuffer);
-							}
-						}
-
-						if (!VertexBuffer || !IndexBuffer)
-						{
-							return;
-						}
-
-						const FIntRect Whole(0, 0, Size.X, Size.Y);
 						const FVector2f Ratio(Clip.X > 0 ? float(Size.X) / float(Clip.X) : 1.0f,
 							Clip.Y > 0 ? float(Size.Y) / float(Clip.Y) : 1.0f);
-						bool bScissored = false;
-
-						for (int32 DrawIndex = 0; DrawIndex < Draws.Num(); ++DrawIndex)
-						{
-							const FFolioDraw& Draw = Draws[DrawIndex];
-							const bool bField = Draw.Kind == FFolioDraw::EKind::Field;
-							const bool bMaskPass = Draw.Kind != FFolioDraw::EKind::Geometry && !bField;
-
-							FGraphicsPipelineStateInitializer State;
-							RHICmdList.ApplyCachedRenderTargets(State);
-							State.PrimitiveType = PT_TriangleList;
-							State.BoundShaderState.VertexDeclarationRHI = GFolioUIVertexDeclaration.VertexDeclarationRHI;
-							State.BoundShaderState.VertexShaderRHI = VertexShader.GetVertexShader();
-							State.BoundShaderState.PixelShaderRHI = bMaskPass
-								? static_cast<FRHIPixelShader*>(MaskShader.GetPixelShader())
-								: bField
-									? static_cast<FRHIPixelShader*>(FieldShader.GetPixelShader())
-									: static_cast<FRHIPixelShader*>(PixelShader.GetPixelShader());
-							State.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
-
-							if (bMaskPass)
-							{
-								// Colour writes off: a mask contributes stencil and nothing else.
-								State.BlendState = TStaticBlendState<CW_NONE>::GetRHI();
-								State.DepthStencilState = TStaticDepthStencilState<false, CF_Always,
-									true, CF_Always, SO_Keep, SO_Keep, SO_Replace>::GetRHI();
-							}
-							else
-							{
-								// Premultiplied source over destination.
-								State.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_One,
-									BF_InverseSourceAlpha, BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
-
-								if (Draw.bMasked)
-								{
-									// Equal keeps the shape; NotEqual keeps its complement, which
-									// is what an outer box-shadow needs.
-									State.DepthStencilState = Draw.bMaskInverted
-										? TStaticDepthStencilState<false, CF_Always, true, CF_NotEqual,
-											SO_Keep, SO_Keep, SO_Keep>::GetRHI()
-										: TStaticDepthStencilState<false, CF_Always, true, CF_Equal,
-											SO_Keep, SO_Keep, SO_Keep>::GetRHI();
-								}
-								else
-								{
-									State.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
-								}
-							}
-
-							{
-								SCOPE_CYCLE_COUNTER(STAT_FolioLayerState);
-								SetGraphicsPipelineState(RHICmdList, State, MaskStencilRef);
-								RHICmdList.SetStencilRef(MaskStencilRef);
-
-								// After the pipeline state, every time. Binding a stream before one is
-								// bound is dropped, and the draw reads nothing - which showed as a
-								// surface that rendered completely empty.
-								RHICmdList.SetStreamSource(0, VertexBuffer, 0);
-							}
-
-							FFolioUIParameters PassParameters = *Parameters;
-							PassParameters.MsdfField = Draw.Field;
-							PassParameters.MsdfEffect = Draw.Effect;
-							PassParameters.UIOptions =
-								FVector4f(Draw.bStraightAlpha ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f);
-							if (Draw.bTiles)
-							{
-								PassParameters.UISampler =
-									TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
-							}
-							if (Draw.Texture.IsValid() && Draw.Texture->GetResource())
-							{
-								if (FRHITexture* Bound = Draw.Texture->GetResource()->GetTexture2DRHI())
-								{
-									PassParameters.UITexture = Bound;
-								}
-							}
-
-							SetShaderParameters(RHICmdList, VertexShader, VertexShader.GetVertexShader(), PassParameters);
-							if (bField)
-							{
-								SetShaderParameters(RHICmdList, FieldShader, FieldShader.GetPixelShader(), PassParameters);
-							}
-							else if (!bMaskPass)
-							{
-								SetShaderParameters(RHICmdList, PixelShader, PixelShader.GetPixelShader(), PassParameters);
-							}
-
-							// `overflow: hidden`, which the screen path gives to Slate as a clip zone and a
-							// recording has to carry itself. Clamped to the layer, because RmlUi's scissor is
-							// against the whole context and a layer is only as big as the element that wanted
-							// it - and the RHI rejects a rectangle reaching past its viewport.
-							// Into the target's pixels. The scissor arrives in the space the geometry was
-							// recorded in, and the vertex shader scales that space onto the target, so a
-							// target that is not the same size scales the rectangle by the same ratio.
-							FIntRect Scissor(
-								FMath::FloorToInt(Draw.Scissor.Min.X * Ratio.X),
-								FMath::FloorToInt(Draw.Scissor.Min.Y * Ratio.Y),
-								FMath::CeilToInt(Draw.Scissor.Max.X * Ratio.X),
-								FMath::CeilToInt(Draw.Scissor.Max.Y * Ratio.Y));
-
-							Scissor.Clip(Whole);
-							Scissor.Max.X = FMath::Max(Scissor.Min.X, Scissor.Max.X);
-							Scissor.Max.Y = FMath::Max(Scissor.Min.Y, Scissor.Max.Y);
-
-							// A rectangle covering the whole layer is left to the viewport. It is the common
-							// case, since RmlUi sets the scissor to the context whenever nothing is clipping,
-							// and an empty intersection still has to be set: that draw is wholly outside its
-							// clip and turning the scissor off would draw the one thing meant to be hidden.
-							const bool bWanted = Draw.Scissor.Area() > 0 && Scissor != Whole;
-
-							if (bWanted || bScissored)
-							{
-								RHICmdList.SetScissorRect(bWanted, Scissor.Min.X, Scissor.Min.Y,
-									Scissor.Max.X, Scissor.Max.Y);
-								bScissored = bWanted;
-							}
-
-							RHICmdList.DrawIndexedPrimitive(IndexBuffer, BaseVertex[DrawIndex], 0,
-								Draw.Vertices.Num(), FirstIndex[DrawIndex], Draw.Indices.Num() / 3, 1);
-						}
+						const FIntRect Whole(0, 0, Size.X, Size.Y);
+						Folio::DrawRecorded(RHICmdList, *Parameters, Draws, Whole, Ratio, FVector2f::ZeroVector, Whole,
+							/*bAlwaysScissor*/ false);
 					});
 			}
 
 			GraphBuilder.Execute();
 		});
+}
+
+void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, const TArray<FFolioDraw>& Draws,
+	const FIntRect& Viewport, const FVector2f ScissorScale, const FVector2f ScissorOffset, const FIntRect& ScissorBounds,
+	const bool bAlwaysScissor, const bool bSequentialMasks, const bool bSlateGamma)
+{
+	uint32 StencilRef = MaskStencilRef;
+	const FGlobalShaderMap* ShaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+	TShaderMapRef<FFolioUIVS> VertexShader(ShaderMap);
+	TShaderMapRef<FFolioUIPS> PixelShader(ShaderMap);
+	TShaderMapRef<FFolioUIMsdfPS> FieldShader(ShaderMap);
+	TShaderMapRef<FFolioUIMaskPS> MaskShader(ShaderMap);
+
+	RHICmdList.SetViewport(Viewport.Min.X, Viewport.Min.Y, 0.0f, Viewport.Max.X, Viewport.Max.Y, 1.0f);
+	RHICmdList.SetScissorRect(false, 0, 0, 0, 0);
+
+	// One buffer pair for the replay rather than one per draw.
+	//
+	// A layer's geometry is rebuilt whenever it is drawn, so nothing is worth keeping
+	// between frames - but creating, locking and unlocking a volatile buffer is a fixed
+	// cost per call, and a shadow layer is dozens of draws. Two 236x50dp drop shadows
+	// measured 74 buffer pairs and 0.83ms of render thread a frame that way, which was
+	// most of what a layer cost. Concatenated, it is two.
+	FBufferRHIRef VertexBuffer;
+	FBufferRHIRef IndexBuffer;
+	TArray<uint32, TInlineAllocator<64>> BaseVertex;
+	TArray<uint32, TInlineAllocator<64>> FirstIndex;
+	{
+		SCOPE_CYCLE_COUNTER(STAT_FolioLayerBuffers);
+
+		uint32 TotalVertices = 0;
+		uint32 TotalIndices = 0;
+		BaseVertex.Reserve(Draws.Num());
+		FirstIndex.Reserve(Draws.Num());
+
+		for (const FFolioDraw& Draw : Draws)
+		{
+			BaseVertex.Add(TotalVertices);
+			FirstIndex.Add(TotalIndices);
+			TotalVertices += Draw.Vertices.Num();
+			TotalIndices += Draw.Indices.Num();
+		}
+
+		if (TotalVertices > 0 && TotalIndices > 0)
+		{
+			const uint32 VertexBytes = TotalVertices * sizeof(FFolioUIVertex);
+			VertexBuffer = RHICmdList.CreateBuffer(
+				FRHIBufferCreateDesc::CreateVertex(TEXT("FolioLayerVertices"), VertexBytes)
+					.AddUsage(EBufferUsageFlags::Volatile)
+					.SetInitialState(ERHIAccess::VertexOrIndexBuffer));
+			uint8* VertexData = (uint8*)RHICmdList.LockBuffer(VertexBuffer, 0, VertexBytes,
+				RLM_WriteOnly);
+
+			const uint32 IndexBytes = TotalIndices * sizeof(uint32);
+			IndexBuffer = RHICmdList.CreateBuffer(
+				FRHIBufferCreateDesc::CreateIndex(TEXT("FolioLayerIndices"), IndexBytes,
+					sizeof(uint32))
+					.AddUsage(EBufferUsageFlags::Volatile)
+					.SetInitialState(ERHIAccess::VertexOrIndexBuffer));
+			uint8* IndexData = (uint8*)RHICmdList.LockBuffer(IndexBuffer, 0, IndexBytes,
+				RLM_WriteOnly);
+
+			for (const FFolioDraw& Draw : Draws)
+			{
+				const uint32 Vertices = Draw.Vertices.Num() * sizeof(FFolioUIVertex);
+				FMemory::Memcpy(VertexData, Draw.Vertices.GetData(), Vertices);
+				VertexData += Vertices;
+
+				// Indices stay draw-local; BaseVertexIndex on the draw call is what
+				// offsets them into the shared buffer.
+				const uint32 Indices = Draw.Indices.Num() * sizeof(uint32);
+				FMemory::Memcpy(IndexData, Draw.Indices.GetData(), Indices);
+				IndexData += Indices;
+			}
+
+			RHICmdList.UnlockBuffer(VertexBuffer);
+			RHICmdList.UnlockBuffer(IndexBuffer);
+		}
+	}
+
+	if (!VertexBuffer || !IndexBuffer)
+	{
+		return;
+	}
+
+	const FIntRect Whole = ScissorBounds;
+	const FVector2f Ratio = ScissorScale;
+	bool bScissored = false;
+
+	for (int32 DrawIndex = 0; DrawIndex < Draws.Num(); ++DrawIndex)
+	{
+		const FFolioDraw& Draw = Draws[DrawIndex];
+		const bool bField = Draw.Kind == FFolioDraw::EKind::Field;
+		const bool bMaskPass = Draw.Kind != FFolioDraw::EKind::Geometry && !bField;
+
+		FGraphicsPipelineStateInitializer State;
+		RHICmdList.ApplyCachedRenderTargets(State);
+		State.PrimitiveType = PT_TriangleList;
+		State.BoundShaderState.VertexDeclarationRHI = GFolioUIVertexDeclaration.VertexDeclarationRHI;
+		State.BoundShaderState.VertexShaderRHI = VertexShader.GetVertexShader();
+		State.BoundShaderState.PixelShaderRHI = bMaskPass
+			? static_cast<FRHIPixelShader*>(MaskShader.GetPixelShader())
+			: bField
+				? static_cast<FRHIPixelShader*>(FieldShader.GetPixelShader())
+				: static_cast<FRHIPixelShader*>(PixelShader.GetPixelShader());
+		State.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
+
+		uint32 DrawStencilRef = StencilRef;
+		if (bMaskPass)
+		{
+			// Colour writes off: a mask contributes stencil and nothing else.
+			State.BlendState = TStaticBlendState<CW_NONE>::GetRHI();
+			State.DepthStencilState = TStaticDepthStencilState<false, CF_Always,
+				true, CF_Always, SO_Keep, SO_Keep, SO_Replace>::GetRHI();
+
+			if (bSequentialMasks)
+			{
+				if (Draw.Kind == FFolioDraw::EKind::MaskIntersect)
+				{
+					// What is inside the current mask and this shape moves up to the next value.
+					State.DepthStencilState = TStaticDepthStencilState<false, CF_Always,
+						true, CF_Equal, SO_Keep, SO_Keep, SO_Increment>::GetRHI();
+					DrawStencilRef = StencilRef;
+					++StencilRef;
+				}
+				else
+				{
+					DrawStencilRef = ++StencilRef;
+				}
+			}
+		}
+		else
+		{
+			// Premultiplied source over destination.
+			State.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_One,
+				BF_InverseSourceAlpha, BO_Add, BF_One, BF_InverseSourceAlpha>::GetRHI();
+
+			if (Draw.bMasked)
+			{
+				// Equal keeps the shape; NotEqual keeps its complement, which
+				// is what an outer box-shadow needs.
+				State.DepthStencilState = Draw.bMaskInverted
+					? TStaticDepthStencilState<false, CF_Always, true, CF_NotEqual,
+						SO_Keep, SO_Keep, SO_Keep>::GetRHI()
+					: TStaticDepthStencilState<false, CF_Always, true, CF_Equal,
+						SO_Keep, SO_Keep, SO_Keep>::GetRHI();
+			}
+			else
+			{
+				State.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
+			}
+		}
+
+		{
+			SCOPE_CYCLE_COUNTER(STAT_FolioLayerState);
+			SetGraphicsPipelineState(RHICmdList, State, DrawStencilRef);
+			RHICmdList.SetStencilRef(DrawStencilRef);
+
+			// After the pipeline state, every time. Binding a stream before one is
+			// bound is dropped, and the draw reads nothing - which showed as a
+			// surface that rendered completely empty.
+			RHICmdList.SetStreamSource(0, VertexBuffer, 0);
+		}
+
+		FFolioUIParameters PassParameters = Parameters;
+		PassParameters.MsdfField = Draw.Field;
+		PassParameters.MsdfEffect = Draw.Effect;
+		PassParameters.UIOptions =
+			FVector4f(Draw.bStraightAlpha ? 1.0f : 0.0f, bSlateGamma ? 1.0f : 0.0f, 0.0f, 0.0f);
+		if (Draw.bTiles)
+		{
+			PassParameters.UISampler =
+				TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
+		}
+		if (Draw.Texture.IsValid() && Draw.Texture->GetResource())
+		{
+			if (FRHITexture* Bound = Draw.Texture->GetResource()->GetTexture2DRHI())
+			{
+				PassParameters.UITexture = Bound;
+			}
+		}
+
+		SetShaderParameters(RHICmdList, VertexShader, VertexShader.GetVertexShader(), PassParameters);
+		if (bField)
+		{
+			SetShaderParameters(RHICmdList, FieldShader, FieldShader.GetPixelShader(), PassParameters);
+		}
+		else if (!bMaskPass)
+		{
+			SetShaderParameters(RHICmdList, PixelShader, PixelShader.GetPixelShader(), PassParameters);
+		}
+
+		// `overflow: hidden`, which the screen path gives to Slate as a clip zone and a
+		// recording has to carry itself. Clamped to the layer, because RmlUi's scissor is
+		// against the whole context and a layer is only as big as the element that wanted
+		// it - and the RHI rejects a rectangle reaching past its viewport.
+		// Into the target's pixels. The scissor arrives in the space the geometry was
+		// recorded in, and the vertex shader scales that space onto the target, so a
+		// target that is not the same size scales the rectangle by the same ratio.
+		FIntRect Scissor(
+			FMath::FloorToInt(Draw.Scissor.Min.X * Ratio.X + ScissorOffset.X),
+			FMath::FloorToInt(Draw.Scissor.Min.Y * Ratio.Y + ScissorOffset.Y),
+			FMath::CeilToInt(Draw.Scissor.Max.X * Ratio.X + ScissorOffset.X),
+			FMath::CeilToInt(Draw.Scissor.Max.Y * Ratio.Y + ScissorOffset.Y));
+
+		Scissor.Clip(Whole);
+		Scissor.Max.X = FMath::Max(Scissor.Min.X, Scissor.Max.X);
+		Scissor.Max.Y = FMath::Max(Scissor.Min.Y, Scissor.Max.Y);
+
+		// A rectangle covering the whole layer is left to the viewport. It is the common
+		// case, since RmlUi sets the scissor to the context whenever nothing is clipping,
+		// and an empty intersection still has to be set: that draw is wholly outside its
+		// clip and turning the scissor off would draw the one thing meant to be hidden.
+		if (Draw.Scissor.Area() <= 0)
+			{
+				Scissor = Whole;
+			}
+			const bool bWanted = bAlwaysScissor || (Draw.Scissor.Area() > 0 && Scissor != Whole);
+
+		if (bWanted || bScissored)
+		{
+			RHICmdList.SetScissorRect(bWanted, Scissor.Min.X, Scissor.Min.Y,
+				Scissor.Max.X, Scissor.Max.Y);
+			bScissored = bWanted;
+		}
+
+		RHICmdList.DrawIndexedPrimitive(IndexBuffer, BaseVertex[DrawIndex], 0,
+			Draw.Vertices.Num(), FirstIndex[DrawIndex], Draw.Indices.Num() / 3, 1);
+	}
 }

@@ -1,5 +1,7 @@
 #include "FolioDrawList.h"
 
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+
 #include "Engine/Texture.h"
 
 namespace
@@ -62,6 +64,8 @@ void FFolioDrawList::AddTriangles(const TArray<FSlateVertex>& Vertices, const TA
 	UTexture* Texture, const FVector2f Offset, const bool bMasked, const bool bMaskInverted,
 	const bool bTiles, const bool bStraightAlpha)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioDrawList_AddTriangles);
+
 	if (Indices.Num() < 3 || !Texture)
 	{
 		return;
@@ -84,6 +88,8 @@ void FFolioDrawList::AddField(const TArray<FSlateVertex>& Vertices, const TArray
 	UTexture* Texture, const FVector2f Offset, const FVector4f Field, const FVector4f Effect,
 	const bool bMasked, const bool bMaskInverted)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioDrawList_AddField);
+
 	AddFieldAt(Vertices, Indices, Texture, Offset, Field, Effect, bMasked, bMaskInverted, Scissor);
 }
 
@@ -112,6 +118,8 @@ void FFolioDrawList::AddFieldAt(const TArray<FSlateVertex>& Vertices, const TArr
 void FFolioDrawList::AddClipMask(const Rml::ClipMaskOperation Operation,
 	const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices, const FVector2f Offset)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioDrawList_AddClipMask);
+
 	if (Indices.Num() < 3)
 	{
 		return;

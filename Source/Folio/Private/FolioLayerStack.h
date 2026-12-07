@@ -31,6 +31,19 @@ class UTextureRenderTarget2D;
  * mask is set once and every later draw tests against it, which cannot work if each draw is
  * its own transient graph.
  */
+namespace Folio
+{
+	/**
+	 * Draws recorded geometry with the command list's current render targets. Scissors arrive in the space the
+	 * geometry was recorded in and are mapped by Scale and Offset, then kept inside Bounds. With bAlwaysScissor
+	 * a draw with no scissor of its own is still held to Bounds. With bSequentialMasks every mask takes a
+	 * stencil value of its own and an intersection narrows it, so masks set earlier in the list do not leak into later ones. bSlateGamma blends a texture the way Slate's own shader does, for drawing into Slate's output.
+	 */
+	void DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, const TArray<FFolioDraw>& Draws,
+		const FIntRect& Viewport, FVector2f ScissorScale, FVector2f ScissorOffset, const FIntRect& ScissorBounds,
+		bool bAlwaysScissor, bool bSequentialMasks = false, bool bSlateGamma = false);
+}
+
 class FFolioLayerStack
 {
 public:

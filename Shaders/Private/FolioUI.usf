@@ -23,7 +23,20 @@ float4 MsdfField;
 float4 MsdfEffect;
 
 // x: 1 when the sample is straight alpha and has to be premultiplied before it is blended.
+// y: 1 when drawing straight into Slate's output, which Slate fills as it does: the vertex colour decoded from
+//    sRGB, multiplied by the linear sample, and the product encoded again.
 float4 UIOptions;
+
+float3 FolioSrgbToLinear(float3 C)
+{
+	return select(C <= 0.04045f, C / 12.92f, pow((C + 0.055f) / 1.055f, 2.4f));
+}
+
+float3 FolioLinearToSrgb(float3 C)
+{
+	C = max(C, 0.0f);
+	return select(C <= 0.0031308f, C * 12.92f, 1.055f * pow(C, 1.0f / 2.4f) - 0.055f);
+}
 
 void MainVS(
 	in float2 InPosition : ATTRIBUTE0,
@@ -44,6 +57,11 @@ float4 MainPS(
 {
 	float4 Texel = UITexture.Sample(UISampler, UV);
 	Texel.rgb = lerp(Texel.rgb, Texel.rgb * Texel.a, UIOptions.x);
+	if (UIOptions.y > 0.5f)
+	{
+		float4 Out = Texel * float4(FolioSrgbToLinear(Color.rgb), Color.a);
+		return float4(FolioLinearToSrgb(Out.rgb), Out.a);
+	}
 	return Texel * Color;
 }
 
@@ -53,14 +71,18 @@ float4 MsdfPS(
 	in float2 UV : TEXCOORD0,
 	in float4 Color : TEXCOORD1) : SV_Target0
 {
-	float4 Premultiplied = float4(Color.rgb * Color.a, Color.a);
+	// Into Slate's output the edge is blended as Slate's own text material blends it: in linear, then encoded.
+	const bool bSlateGamma = UIOptions.y > 0.5f;
+	float3 Straight = bSlateGamma ? FolioSrgbToLinear(Color.rgb) : Color.rgb;
+	float4 Premultiplied = float4(Straight * Color.a, Color.a);
 
 	// No fill pattern on this path. A layer already means a filter or a mask is in play, and
 	// binding a second texture here would need a second sampler through the layer's own state.
 	// Passing the atlas keeps the sampler valid; a strength of zero means it is never read.
-	return FolioMsdfShade(UITexture, UISampler, UV, MsdfField.xy, MsdfField.z,
+	float4 Shaded = FolioMsdfShade(UITexture, UISampler, UV, MsdfField.xy, MsdfField.z,
 		MsdfEffect.x, MsdfEffect.y, MsdfEffect.z, MsdfField.w, Premultiplied,
 		UITexture, UISampler, UV, 0.0f);
+	return bSlateGamma ? float4(FolioLinearToSrgb(Shaded.rgb), Shaded.a) : Shaded;
 }
 
 // Colour writes are disabled for a mask pass, so the stencil is the only output that matters.

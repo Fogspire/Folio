@@ -128,12 +128,18 @@ void FFolioRenderInterface::RetireLayerComposites()
 	}
 }
 
-void FFolioRenderInterface::BeginRecording(FFolioDrawList& InDrawList, const FIntPoint InContextSize)
+void FFolioRenderInterface::BeginRecording(FFolioDrawList& InDrawList, const FIntPoint InContextSize, const bool bQuiet)
 {
 	ReleaseBrushesOnGameThread();
 
 	DrawList = &InDrawList;
 	DrawList->Reset();
+	bRecordingLossy = false;
+	bRecordingQuiet = bQuiet;
+	SuspendedDrawList = nullptr;
+	bRecordMaskEnabled = false;
+	bRecordMaskInverted = false;
+	RecordMaskSets = 0;
 	DeferredFields.Reset();
 	bDeferFields = false;
 	FrameAlpha = 1.0f;
@@ -259,6 +265,7 @@ void FFolioRenderInterface::EndFrame()
 
 	ElementList = nullptr;
 	DrawList = nullptr;
+	SuspendedDrawList = nullptr;
 }
 
 //
@@ -317,6 +324,8 @@ Rml::CompiledGeometryHandle FFolioRenderInterface::CompileGeometry(const Rml::Sp
 const TArray<FSlateVertex>& FFolioRenderInterface::PositionedVertices(const FCompiledGeometry& Compiled,
 	const Rml::Vector2f Translation, FVector2f& OutOffset)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_PositionedVertices);
+
 	if (!bHasTransform)
 	{
 		OutOffset = FVector2f(Translation.x, Translation.y);
@@ -519,7 +528,7 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 
 			DrawList->AddField(Vertices, Compiled.Indices, Field->Page->Texture.Get(),
 				Offset, FieldParams, EffectParams,
-				/*bMasked*/ false, /*bMaskInverted*/ false);
+				bRecordMaskEnabled, bRecordMaskInverted);
 			return;
 		}
 
@@ -584,7 +593,7 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 		const TArray<FSlateVertex>& Vertices = PositionedVertices(Compiled, At, Offset);
 
 		DrawList->AddTriangles(Vertices, Compiled.Indices, Recorded,
-			Offset, /*bMasked*/ false, /*bMaskInverted*/ false, Compiled.bTiles,
+			Offset, bRecordMaskEnabled, bRecordMaskInverted, Compiled.bTiles,
 			Bound && Bound->bStraightAlpha);
 		return;
 	}
@@ -1630,9 +1639,14 @@ void FFolioRenderInterface::SetTransform(const Rml::Matrix4f* Transform)
 void FFolioRenderInterface::EnableClipMask(const bool bEnable)
 {
 	// A stencil belongs to a layer, and a recording has none. Clipping a world-space document is the
-	// surface's business rather than the document's.
+	// surface's business rather than the document's. A screen recording carries its mask in the draws.
 	if (DrawList)
 	{
+		if (!bEnable)
+		{
+			bRecordMaskEnabled = false;
+			bRecordMaskInverted = false;
+		}
 		return;
 	}
 
@@ -1682,7 +1696,7 @@ void FFolioRenderInterface::CloseClipLayer()
 void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operation,
 	const Rml::CompiledGeometryHandle GeometryHandle, const Rml::Vector2f Translation)
 {
-	if (DrawList)
+	if (DrawList && !bRecordingQuiet)
 	{
 		return;
 	}
@@ -1700,6 +1714,22 @@ void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operat
 		ProjectGeometry(*Shape, Translation, ProjectedScratch);
 		Shape = &ProjectedScratch;
 		At = Rml::Vector2f(0.0f, 0.0f);
+	}
+
+	// Into the screen recording's stencil, which the replay gives a value of its own per mask.
+	if (DrawList)
+	{
+		if (Operation != Rml::ClipMaskOperation::Intersect)
+		{
+			bRecordMaskInverted = Operation == Rml::ClipMaskOperation::SetInverse;
+		}
+		// Each mask and intersection takes a stencil value, and there are 255 of them.
+		bRecordingLossy = bRecordingLossy || ++RecordMaskSets > 250;
+		FVector2f Offset;
+		const TArray<FSlateVertex>& Vertices = PositionedVertices(*Shape, At, Offset);
+		DrawList->AddClipMask(Operation, Vertices, Shape->Indices, Offset);
+		bRecordMaskEnabled = true;
+		return;
 	}
 
 	// A quad cannot follow a mask that a transform has turned or sheared, so it gets a layer and a stencil.
@@ -1756,10 +1786,19 @@ Rml::LayerHandle FFolioRenderInterface::PushLayer()
 	// nothing below it. Refusing the layer means the effect that wanted it draws nothing rather than
 	// drawing into a target nobody reads - and the geometry inside it still reaches the recording,
 	// because every draw path falls through to the recording when no layer is open.
+	// A screen recording draws the layer offscreen instead, as a surface does: that is how a box-shadow makes its
+	// texture. A layer that would composite back into the recording makes the recording lossy instead.
+	if (DrawList && bRecordingQuiet)
+	{
+		SuspendedDrawList = DrawList;
+		DrawList = nullptr;
+	}
+
 	if (DrawList)
 	{
+		bRecordingLossy = true;
 		static bool bWarned = false;
-		if (!bWarned)
+		if (!bWarned && !bRecordingQuiet)
 		{
 			bWarned = true;
 			UE_LOG(LogFolio, Warning,
@@ -1816,6 +1855,13 @@ void FFolioRenderInterface::CompositeLayers(const Rml::LayerHandle Source, const
 {
 	if (DrawList)
 	{
+		return;
+	}
+	// Into the bottom layer is into the recording, which has nothing to composite with. Layer into layer is a
+	// box-shadow making its texture, which works offscreen.
+	if (SuspendedDrawList && Layers.Num() <= 1)
+	{
+		bRecordingLossy = true;
 		return;
 	}
 
@@ -1918,6 +1964,7 @@ void FFolioRenderInterface::FilterBackdrop(TArray<Folio::FLayerPass> Passes)
 
 	if (!ElementList || Passes.IsEmpty())
 	{
+		bRecordingLossy = bRecordingLossy || (DrawList && !Passes.IsEmpty());
 		return;
 	}
 
@@ -1963,6 +2010,7 @@ void FFolioRenderInterface::BlurBackdrop(const float Sigma, const bool bOutside)
 {
 	if (!ElementList || Sigma <= 0.0f)
 	{
+		bRecordingLossy = bRecordingLossy || (DrawList && Sigma > 0.0f);
 		return;
 	}
 
@@ -2150,6 +2198,12 @@ void FFolioRenderInterface::PopLayer()
 
 	// Back to whatever the layer below records against, which for a surface is its own target.
 	LayerOrigin = Layers.CurrentOrigin();
+
+	if (SuspendedDrawList && Layers.IsEmpty())
+	{
+		DrawList = SuspendedDrawList;
+		SuspendedDrawList = nullptr;
+	}
 }
 
 Rml::TextureHandle FFolioRenderInterface::GetTransparentTexture()
@@ -2643,7 +2697,7 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 			{
 				DrawList->AddTriangles(Vertices, Compiled.Indices,
 					static_cast<UTexture*>(Entry->Texture.Get()), Offset,
-					/*bMasked*/ false, /*bMaskInverted*/ false);
+					bRecordMaskEnabled, bRecordMaskInverted);
 				return;
 			}
 

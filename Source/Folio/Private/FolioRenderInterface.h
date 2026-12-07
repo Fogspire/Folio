@@ -116,7 +116,11 @@ public:
 	 * backdrop-filter are dropped rather than silently producing something wrong. That is the trade the
 	 * direct paths make, and it is why a document needing them uses a render target instead.
 	 */
-	void BeginRecording(FFolioDrawList& InDrawList, FIntPoint InContextSize);
+	/** bQuiet: a screen document trying the recording, which falls back on its own when it is lossy, so no warning. */
+	void BeginRecording(FFolioDrawList& InDrawList, FIntPoint InContextSize, bool bQuiet = false);
+
+	/** Whether the last recording left out something it cannot hold: a layer effect, a backdrop filter or a blur. */
+	bool WasRecordingLossy() const { return bRecordingLossy; }
 
 	/**
 	 * Renders the following calls into an offscreen target rather than to a screen or a recording.
@@ -697,6 +701,17 @@ private:
 	TArray<int32> RecordedLayerMarks;
 
 	Rml::TextureHandle TransparentTexture = 0;
+
+	bool bRecordingLossy = false;
+	bool bRecordingQuiet = false;
+
+	/** A screen recording's list while a layer is open: the layer is drawn as a surface's is, offscreen. */
+	FFolioDrawList* SuspendedDrawList = nullptr;
+
+	/** A screen recording's clip mask: whether later draws test it, which side, and how many masks it has set. */
+	bool bRecordMaskEnabled = false;
+	bool bRecordMaskInverted = false;
+	int32 RecordMaskSets = 0;
 
 	/** Reused every draw call so a frame of UI does not allocate per element. */
 	TArray<FSlateVertex> ScratchVertices;

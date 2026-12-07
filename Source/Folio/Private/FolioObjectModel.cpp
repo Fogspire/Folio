@@ -937,10 +937,32 @@ bool FFolioObjectModel::Tick()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(FolioObjectModel::Tick);
 
-	// A notification arrived since the last tick, which already dirtied its variable. Reported here
-	// because the canvas asks once a frame rather than being called back.
-	const bool bWasNotified = bNotified;
-	bNotified = false;
+	bool bWasNotified = false;
+	for (TUniquePtr<FField>& Field : Fields)
+	{
+		if (Field->bPending)
+		{
+			Field->bPending = false;
+			if (Refresh(*Field) && Handle)
+			{
+				Handle.DirtyVariable(Field->Name);
+				bWasNotified = true;
+			}
+		}
+	}
+
+	for (TUniquePtr<FArrayField>& Field : ArrayFields)
+	{
+		if (Field->bPending)
+		{
+			Field->bPending = false;
+			if (Refresh(*Field) && Handle)
+			{
+				Handle.DirtyVariable(Field->Name);
+				bWasNotified = true;
+			}
+		}
+	}
 
 	if (!bPolling || !Handle)
 	{

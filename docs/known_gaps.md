@@ -16,8 +16,6 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 ## Text
 
-**An ellipsis on right-to-left text is on the wrong side.** `text-overflow` trims each line from its logical end and puts the ellipsis after it, which is correct for left-to-right text only. Keep right-to-left text from overflowing a clipped box, or let it wrap.
-
 **Text justification is missing, and so is vertical text.** `text-align: justify` lays out as `start`, and there is no `writing-mode`.
 
 **Line breaks can still move at a fractional dp ratio.** A paragraph breaks into the same lines at ratio 1 and 2, but `font-size` rounds to whole pixels at the font engine, so at 1.5 a size can round and a word move. Never size a container to fit its text exactly at one ratio; check two with `--dp-ratio`.

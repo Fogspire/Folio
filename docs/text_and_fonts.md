@@ -136,7 +136,7 @@ Set the direction on the element that holds the paragraph:
 .hebrew { direction: rtl; }
 ```
 
-`dir` takes `ltr`, `rtl` or `auto`, and the `direction` property takes the same. `auto` reads the first letter that has a direction, so a translated string lines up the way its language reads. Inside a paragraph the Unicode bidirectional algorithm orders the runs: a number or an English name in a Hebrew sentence reads left to right in its place, and brackets mirror.
+`dir` takes `ltr`, `rtl` or `auto`, and the `direction` property takes the same. A right-to-left line too long for its box overflows on the left, and `text-overflow: ellipsis` puts the ellipsis there. `auto` reads the first letter that has a direction, so a translated string lines up the way its language reads. Inside a paragraph the Unicode bidirectional algorithm orders the runs: a number or an English name in a Hebrew sentence reads left to right in its place, and brackets mirror.
 
 An inline element with its own `dir` keeps its contents apart from the text around it, as in a browser. Use it for a player name or any value of unknown direction:
 
@@ -174,8 +174,6 @@ Glyphs are generated on demand and cached to disk, so only the first run of a fa
 **A right-to-left paragraph lines up on the left.** Something sets `text-align: left`. Use `start`.
 
 **A number or name jumps to the wrong end of a right-to-left line.** It is a separate run, and the paragraph decides where it goes. Wrap a value of unknown direction in an element with `dir="auto"`.
-
-**An ellipsis on Hebrew or Arabic text is on the right and cuts the wrong end.** `text-overflow` only handles left-to-right text; see [known gaps](known_gaps.md).
 
 **`text-shadow` does nothing.** It does not exist. Use `font-effect: shadow(...)`.
 

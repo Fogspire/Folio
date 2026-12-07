@@ -1,0 +1,107 @@
+From: Folio
+Subject: [PATCH] Data expressions without printf or copied operands
+
+    A data expression that builds a string, like 'scaleX(' + m.Health + ')', converted
+    each number with vsnprintf("%.3f") and copied both operands of every + before joining
+    them. A style view bound that way costs about 2 us a frame.
+
+    Numbers go through std::to_chars with the same fixed format and precision, which
+    writes the same characters for a finite value; anything else still goes through
+    printf. + reads a string operand in place and joins into one reserved string, and the
+    result is moved out of the interpreter. What an expression evaluates to is unchanged.
+
+    Removable if upstream speeds up the converters and the interpreter.
+
+diff --git a/Include/RmlUi/Core/TypeConverter.h b/Include/RmlUi/Core/TypeConverter.h
+index ba6aee64..a86a69a6 100644
+--- a/Include/RmlUi/Core/TypeConverter.h
++++ b/Include/RmlUi/Core/TypeConverter.h
+@@ -4,6 +4,8 @@
+ #include "Platform.h"
+ #include "StringUtilities.h"
+ #include "Types.h"
++#include <charconv>
++#include <cmath>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <type_traits>
+diff --git a/Include/RmlUi/Core/TypeConverter.inl b/Include/RmlUi/Core/TypeConverter.inl
+index 00f88e56..68690ea7 100644
+--- a/Include/RmlUi/Core/TypeConverter.inl
++++ b/Include/RmlUi/Core/TypeConverter.inl
+@@ -283,13 +283,25 @@ STRING_VECTOR_CONVERTER(Colourf, float, 4);
+ 	template <>                                            \
+ 	class TypeConverter<type, String> {                    \
+ 	public:                                                \
+-		static bool Convert(const type& src, String& dest) \
+-		{                                                  \
+-			if (FormatString(dest, "%.3f", src) == 0)      \
+-				return false;                              \
+-			StringUtilities::TrimTrailingDotZeros(dest);   \
+-			return true;                                   \
+-		}                                                  \
++		static bool Convert(const type& src, String& dest)                                                            \
++		{                                                                                                             \
++			/* to_chars writes what "%.3f" does for a finite value, without the cost of printf. */                    \
++			if (std::isfinite(src))                                                                                   \
++			{                                                                                                         \
++				char buffer[64];                                                                                      \
++				const auto result = std::to_chars(buffer, buffer + sizeof(buffer), src, std::chars_format::fixed, 3); \
++				if (result.ec == std::errc())                                                                         \
++				{                                                                                                     \
++					dest.assign(buffer, result.ptr);                                                                  \
++					StringUtilities::TrimTrailingDotZeros(dest);                                                      \
++					return true;                                                                                      \
++				}                                                                                                     \
++			}                                                                                                         \
++			if (FormatString(dest, "%.3f", src) == 0)                                                                 \
++				return false;                                                                                         \
++			StringUtilities::TrimTrailingDotZeros(dest);                                                              \
++			return true;                                                                                              \
++		}                                                                                                             \
+ 	}
+ FLOAT_STRING_CONVERTER(float);
+ FLOAT_STRING_CONVERTER(double);
+diff --git a/Source/Core/DataExpression.cpp b/Source/Core/DataExpression.cpp
+index 165b7d0b..a7131554 100644
+--- a/Source/Core/DataExpression.cpp
++++ b/Source/Core/DataExpression.cpp
+@@ -934,7 +934,7 @@ public:
+ 		return success;
+ 	}
+ 
+-	Variant Result() const { return R; }
++	Variant Result() { return std::move(R); }
+ 
+ private:
+ 	Variant R, L;
+@@ -944,6 +944,20 @@ private:
+ 	const AddressList& addresses;
+ 	DataExpressionInterface expression_interface;
+ 
++	// Joins two operands as strings, reading a string operand in place instead of copying it first.
++	static String Concatenate(const Variant& left, const Variant& right)
++	{
++		String left_converted, right_converted;
++		const String& left_string = left.GetType() == Variant::STRING ? left.GetReference<String>() : (left_converted = left.Get<String>());
++		const String& right_string =
++			right.GetType() == Variant::STRING ? right.GetReference<String>() : (right_converted = right.Get<String>());
++		String result;
++		result.reserve(left_string.size() + right_string.size());
++		result += left_string;
++		result += right_string;
++		return result;
++	}
++
+ 	bool Execute(const Instruction instruction, const Variant& data, size_t& next_instruction)
+ 	{
+ 		auto AnyString = [](const Variant& v1, const Variant& v2) { return v1.GetType() == Variant::STRING || v2.GetType() == Variant::STRING; };
+@@ -998,7 +1012,7 @@ private:
+ 		case Instruction::Add:
+ 		{
+ 			if (AnyString(L, R))
+-				R = Variant(L.Get<String>() + R.Get<String>());
++				R = Variant(Concatenate(L, R));
+ 			else
+ 				R = Variant(L.Get<double>() + R.Get<double>());
+ 		}

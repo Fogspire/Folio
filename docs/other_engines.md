@@ -97,7 +97,7 @@ The Godot example is a GDExtension built with CMake and MSVC against Godot 4.6.
    ```cpp
    Folio::FGradient gradient;
    Folio::ParseGradient(name, parameters, gradient);                       // CompileShader
-   Folio::RasterizeGradient(gradient, box, w, h, Folio::EGradientPixels::Rgba, pixels);  // RenderShader
+   Folio::RasterizeGradient(gradient, {0, 0}, box, w, h, Folio::EGradientPixels::Rgba, pixels);  // RenderShader
    // draw the geometry with that texture, UVs divided by `box`
    ```
 

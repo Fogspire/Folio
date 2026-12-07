@@ -220,6 +220,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Folio")
 	FOLIO_API bool SetElementMarkup(const FString& ElementId, const FString& Markup);
 
+	/**
+	 * Sets an element's `transform` to a translation and then a scale, from numbers rather than RCSS text.
+	 *
+	 * For a value the game drives every frame, such as a bar's fill, where a data binding would build a string for
+	 * the document to parse. A translation in percent is of the element's own size, as `translateX(50%)` is.
+	 * The element is looked up by id once and remembered until the document changes.
+	 *
+	 * False if no document is up or nothing carries that id.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Folio")
+	FOLIO_API bool SetElementTransform(const FString& ElementId, FVector2D ElementTranslation, FVector2D ElementScale,
+		bool bTranslationInPercent = false);
+
 	/** Completes a revealing `<text>` at once, as a player pressing skip would. */
 	UFUNCTION(BlueprintCallable, Category = "Folio")
 	FOLIO_API bool SkipElementReveal(const FString& ElementId);
@@ -439,6 +452,9 @@ private:
 
 	/** @return The element with that id in the document that is up, or null. */
 	Rml::Element* ResolveElement(const FString& ElementId) const;
+
+	/** Elements SetElementTransform has looked up, and the document they belong to. */
+	TSharedPtr<struct FFolioResolvedElements> ResolvedElements;
 
 	void HandleTextRevealed(Rml::Element* Element);
 

@@ -10,6 +10,8 @@
 
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/Transform.h>
+#include <RmlUi/Core/TransformPrimitive.h>
 
 #include "Async/Async.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
@@ -335,6 +337,55 @@ bool UFolioWidget::SetElementMarkup(const FString& ElementId, const FString& Mar
 	Text->Play();
 
 	Canvas->MarkDirty(TEXT("text markup"));
+	return true;
+}
+
+struct FFolioResolvedElements
+{
+	TMap<FString, Rml::ObserverPtr<Rml::Element>> ById;
+	const Rml::ElementDocument* Document = nullptr;
+};
+
+bool UFolioWidget::SetElementTransform(const FString& ElementId, const FVector2D ElementTranslation, const FVector2D ElementScale,
+	const bool bTranslationInPercent)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_SetElementTransform);
+	FOLIO_RML_SCOPE();
+
+	Rml::ElementDocument* Document = Canvas.IsValid() ? Canvas->GetDocument() : nullptr;
+	if (!Document)
+	{
+		return false;
+	}
+
+	if (!ResolvedElements.IsValid())
+	{
+		ResolvedElements = MakeShared<FFolioResolvedElements>();
+	}
+	if (ResolvedElements->Document != Document)
+	{
+		ResolvedElements->ById.Reset();
+		ResolvedElements->Document = Document;
+	}
+
+	Rml::ObserverPtr<Rml::Element>& Cached = ResolvedElements->ById.FindOrAdd(ElementId);
+	if (!Cached)
+	{
+		Rml::Element* Found = Document->GetElementById(Folio::ToRmlString(ElementId));
+		if (!Found)
+		{
+			ResolvedElements->ById.Remove(ElementId);
+			return false;
+		}
+		Cached = Found->GetObserverPtr();
+	}
+
+	const Rml::Unit Unit = bTranslationInPercent ? Rml::Unit::PERCENT : Rml::Unit::PX;
+	Cached->SetProperty(Rml::PropertyId::Transform, Rml::Transform::MakeProperty({
+		Rml::Transforms::Translate2D(float(ElementTranslation.X), float(ElementTranslation.Y), Unit),
+		Rml::Transforms::Scale2D(float(ElementScale.X), float(ElementScale.Y)) }));
+
+	Canvas->MarkDirty(TEXT("element transform"));
 	return true;
 }
 

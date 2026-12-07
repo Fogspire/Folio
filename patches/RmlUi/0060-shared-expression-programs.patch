@@ -1,0 +1,90 @@
+From: Folio
+Subject: [PATCH] Data expressions with the same text share a compiled program
+
+    Every data view compiled its expression into a program of its own. The views of a
+    data-for row repeat for every row with the same text, so a list held one copy of
+    each program per row: about 72 KB per party frames document in a memory trace.
+
+    Parse now looks the compiled program up by its kind and text and shares it while any
+    expression holds it. The program only refers to variables by index into the
+    expression's own address list, which is where an alias resolves, so sharing it
+    changes nothing an expression reads. Programs are immutable once compiled.
+
+    Removable if upstream caches compiled expressions.
+
+diff --git a/Source/Core/DataExpression.cpp b/Source/Core/DataExpression.cpp
+index a7131554..c49b23a9 100644
+--- a/Source/Core/DataExpression.cpp
++++ b/Source/Core/DataExpression.cpp
+@@ -1133,13 +1133,45 @@ DataExpression::DataExpression(String expression) : expression(std::move(express
+ 
+ DataExpression::~DataExpression() {}
+ 
++namespace {
++	// Compiled programs by kind and expression text, while an expression still holds them.
++	UnorderedMap<String, WeakPtr<const Program>> shared_programs;
++	size_t shared_programs_stored = 0;
++
++	SharedPtr<const Program> ShareProgram(const String& key, Program&& compiled)
++	{
++		auto it = shared_programs.find(key);
++		if (it != shared_programs.end())
++		{
++			if (SharedPtr<const Program> existing = it->second.lock())
++				return existing;
++		}
++
++		// Expired entries go every so often, so expressions created and dropped over a session do not pile up keys.
++		if (++shared_programs_stored % 256 == 0)
++		{
++			for (auto it_expired = shared_programs.begin(); it_expired != shared_programs.end();)
++			{
++				if (it_expired->second.expired())
++					it_expired = shared_programs.erase(it_expired);
++				else
++					++it_expired;
++			}
++		}
++
++		SharedPtr<const Program> program = MakeShared<const Program>(std::move(compiled));
++		shared_programs[key] = program;
++		return program;
++	}
++} // namespace
++
+ bool DataExpression::Parse(const DataExpressionInterface& expression_interface, bool is_assignment_expression)
+ {
+ 	DataParser parser(expression, expression_interface);
+ 	if (!parser.Parse(is_assignment_expression))
+ 		return false;
+ 
+-	program = parser.ReleaseProgram();
++	program = ShareProgram((is_assignment_expression ? "a:" : "e:") + expression, parser.ReleaseProgram());
+ 	addresses = parser.ReleaseAddresses();
+ 
+ 	return true;
+@@ -1147,7 +1179,8 @@ bool DataExpression::Parse(const DataExpressionInterface& expression_interface,
+ 
+ bool DataExpression::Run(const DataExpressionInterface& expression_interface, Variant& out_value)
+ {
+-	DataInterpreter interpreter(program, addresses, expression_interface);
++	static const Program no_program;
++	DataInterpreter interpreter(program ? *program : no_program, addresses, expression_interface);
+ 
+ 	if (!interpreter.Run())
+ 		return false;
+diff --git a/Source/Core/DataExpression.h b/Source/Core/DataExpression.h
+index 61287a45..55dd288d 100644
+--- a/Source/Core/DataExpression.h
++++ b/Source/Core/DataExpression.h
+@@ -45,7 +45,9 @@ public:
+ private:
+ 	String expression;
+ 
+-	Program program;
++	// Shared between expressions with the same text: a data-for row's views compile the same programs, and only
++	// their addresses differ, since an alias resolves into the addresses.
++	SharedPtr<const Program> program;
+ 	AddressList addresses;
+ };
+ 

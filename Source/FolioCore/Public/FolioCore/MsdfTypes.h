@@ -95,6 +95,35 @@ namespace Folio
 		friend bool operator!=(const FMsdfEffectParams& A, const FMsdfEffectParams& B) { return !(A == B); }
 	};
 
+	/// The uniforms FolioMsdfShade (Shaders/Private/FolioMsdf.ush) takes for one page and effect.
+	///
+	/// Every renderer computes these the same way or text differs between them, so a host builds
+	/// them here rather than from the parameters itself.
+	struct FMsdfShaderParams
+	{
+		/// PxRange over the page size, unhalved: the shader applies the half itself.
+		float UnitRangeX = 0.0f;
+		float UnitRangeY = 0.0f;
+		/// The field value at the outline. msdfgen writes the edge at 0.5.
+		float Threshold = 0.5f;
+		/// EMsdfEffect as a float, which is how the shader branches on it.
+		float Mode = 0.0f;
+		float OffsetEm = 0.0f;
+		float SoftnessEm = 0.0f;
+	};
+
+	inline FMsdfShaderParams MakeMsdfShaderParams(const FMsdfAtlasParams& Atlas, FMsdfPoint PageSize,
+		const FMsdfEffectParams& Effect)
+	{
+		FMsdfShaderParams Params;
+		Params.UnitRangeX = PageSize.X > 0 ? float(Atlas.PxRange) / float(PageSize.X) : 0.0f;
+		Params.UnitRangeY = PageSize.Y > 0 ? float(Atlas.PxRange) / float(PageSize.Y) : 0.0f;
+		Params.Mode = float(int(Effect.Effect));
+		Params.OffsetEm = Effect.OffsetEm;
+		Params.SoftnessEm = Effect.SoftnessEm;
+		return Params;
+	}
+
 	/// One glyph or vector sprite in an atlas.
 	///
 	/// Plane bounds are in em relative to the origin (baseline for glyphs), so a quad is built by

@@ -30,7 +30,9 @@ A control the checker calls named is one a screen reader reads a name for. Readi
 
 **`I-A11Y-NOBACKDROP` and no contrast findings at all.** Nothing between the text and the root is opaque, so its contrast is unknowable. Expected for a document drawn over the world; judge it against the scene.
 
-**A strobe passes `--flash-check` but looks wrong.** The check averages the whole frame, so a strobe over a quarter of the screen is diluted by the still three quarters. Judge anything near the threshold by eye as well.
+**A strobe passes `--flash-check` but looks wrong.** The check sees only what the preview renders, at the size you gave it. A strobe that only grows large at another resolution, or that comes from the scene, a video or a shader on its own clock, is not measured. Run it at your target resolution and judge anything near the threshold by eye.
+
+**`W-A11Y-FLASH` names a region and a time.** That is the ten-degree field where the most flashes landed in one second, in capture pixels from the top left, and when. Capture that span with `--filmstrip` to see which element it is.
 
 **Decoration fails a check.** Mark it **[`folio-hidden`](screen_reader.md#folio-hidden)**. Never use it to silence a finding on something a person is meant to read.
 
@@ -45,7 +47,7 @@ A control the checker calls named is one a screen reader reads a name for. Readi
 | `W-A11Y-NOFOCUS` | Focusing the control changes nothing you can see. |
 | `W-A11Y-UNREACHABLE` | A control only a pointer can reach, on a screen that otherwise navigates. |
 | `W-A11Y-COVERED` | Something the player cannot move is on top of a control and takes the click. |
-| `W-A11Y-FLASH` | Under `--flash-check`, flashing over three times a second. |
+| `W-A11Y-FLASH` | Under `--flash-check`, more than three general or red flashes in one second over a quarter of a ten-degree field. |
 | `W-A11Y-CLIPPED` | Something is bigger than the box it is in, and the box hides what does not fit. |
 | `W-A11Y-CVD` | Under `--simulate`, text that only passes contrast because of a hue difference that vision does not have. |
 | `I-A11Y-NOBACKDROP` | Some text has no opaque background above it, so its contrast is unknowable. Informational. |
@@ -75,9 +77,12 @@ It checks one static frame: a control scrolled out of view is skipped, and an ov
 ./bin/win64/uipreview.exe UI/screens/alarm.rml --root . --flash-check --filmstrip-frames 90
 ```
 
-Renders the frames and measures how often the whole screen changes brightness. More than three flashes a second is a seizure risk (WCAG 2.3.1) and a question on platform submission forms.
+Renders the frames and counts flashes the way WCAG 2.3.1 defines them. More than three in any one second is a seizure risk and a question on platform submission forms.
 
-It measures the **whole frame's** average luminance rather than the ten-degree field the standard defines. That is safe for false positives (a blinking caret cannot trip it) and risky for false negatives.
+- **A general flash** is a pair of opposing changes in relative luminance of 10% or more, where the darker side is below 0.8.
+- **A red flash** is a pair of opposing changes in `(R - G - B) x 320` of more than 20, where the red side is a saturated red.
+
+Each counts only when a quarter of a ten-degree field changes together. The field is 341x256 on a 1024x768 screen, scaled to the capture, so a 1920x1080 capture uses 639x360. A blinking caret is too small to trip it, and a strobe over part of the screen is caught.
 
 ### Focus
 

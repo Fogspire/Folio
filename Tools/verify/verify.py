@@ -415,6 +415,22 @@ def main() -> int:
         else:
             harness.ok("a strobe is caught")
 
+        # Measured by area: a strobe over part of the screen is caught, one too small to fill a quarter
+        # of a ten-degree field is not, and a red flash with little luminance change is still a flash.
+        for name, expected in (("a11y_flash_partial", True), ("a11y_flash_red", True), ("a11y_flash_small", False)):
+            document = tests_dir / f"{name}.rml"
+            if not document.is_file():
+                harness.fail(f"missing {name}.rml")
+                continue
+
+            output = harness.run([str(document), "--no-assets-wanted", "--flash-check",
+                                  "--filmstrip-frames", "90", "--size", "320x240"])
+            caught = "W-A11Y-FLASH" in output.stdout + output.stderr
+            if caught != expected:
+                harness.fail(f"{name}.rml: expected {'a flash' if expected else 'no flash'}, got the opposite")
+            else:
+                harness.ok(f"{name} {'is caught' if expected else 'is not'}")
+
         # And the other half: the documents that do animate must not read as flashing.
         for name in ("menu", "effects"):
             document = tests_dir / f"{name}.rml"

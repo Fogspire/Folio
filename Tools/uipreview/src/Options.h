@@ -96,7 +96,7 @@ struct Options {
 	    gets it: encoded throughout, with nothing decoded. */
 	bool after_tonemap = false;
 
-	/** Render `filmstrip_frames` and count how often the whole screen changes brightness. */
+	/** Render `filmstrip_frames` and count flashes by area, as WCAG 2.3.1 defines them. */
 	bool flash_check = false;
 
 	/** Hides the layers marked folio-screen-effect: the vignettes, tints and flashes a game paints

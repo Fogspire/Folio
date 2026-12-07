@@ -64,7 +64,7 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **Roles are limited to what the platform layer has.** To a platform screen reader a heading reads as text, a region as a pane and a progress bar as a read-only slider. The game's own reader announces headings and table columns properly; the platform half needs engine work on `EAccessibleWidgetType`.
 
-**Only one speech back end ships.** `SetScreenReader` uses SAPI, so outside Windows it reports unavailable and turns itself off. On a console use the platform narrator, or write an `ISpeechBackend` (six functions) against the platform's speech API and install it with `Folio::FSpeech::SetBackend`.
+**The macOS and Linux voices have not been run.** `SetScreenReader` speaks through AVSpeechSynthesizer on macOS and speech-dispatcher on Linux, but neither back end has been compiled on its platform or heard. Check both before relying on them, and report what you find. On a console, `SetScreenReader` reports unavailable: use the platform narrator, or write an `ISpeechBackend` (six functions) against the platform's speech API and install it with `Folio::FSpeech::SetBackend`.
 
 **Text scale reaches `rem` and nothing else.** Rules in `dp` or `px` stay where they are. Size your type in `rem` against one `dp` root as the shipped theme does, and run `uipreview --text-scale 1.5 --a11y` to list text that could not move.
 
@@ -72,15 +72,15 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **Reduced motion stops transition-completed events.** No transition starts, so no `transitionend` arrives. Sequence off a timer, an animation-completed callback or an explicit call instead.
 
-**Announcements are not guaranteed to arrive.** `folio-announce` and `FFolioAccessibilityTree::Announce` go through Unreal's best-effort `MakeAccessibleAnnouncement` (Windows, Mac and iOS), where two close together can stomp one another. Never use one for something the player cannot get any other way.
+**Announcement pacing is an estimate.** A platform reader never says when it finished a line, so Folio spaces `folio-announce` and `Announce` lines by their length at `folio.Accessibility.AnnounceRate`. A player reading slower than that can still be cut off, and one reading faster waits. Unreal's `MakeAccessibleAnnouncement` reaches readers only on Windows, Mac and iOS, so never use an announcement for something the player cannot get any other way.
 
 **The accessibility walk covers the whole document, ten times a second.** A changed document is walked in full, at a cost proportional to its size, and nothing is walked while nobody is listening. Measure a large screen under a reader with `stat Folio` (*Accessibility walk*); `folio.Accessibility.WalkInterval` sets the rate.
 
-**The flash check measures the whole frame.** `--flash-check` averages luminance over the entire capture, so a strobe over part of the screen is diluted, and it sees nothing the preview does not render (the scene, video, shaders on their own clock). Judge anything near the threshold by eye as well; see **[accessibility](accessibility.md)**.
+**The flash check sees only what the preview renders.** `--flash-check` measures by area as WCAG defines it, but not the scene, a video or a shader on its own clock, and its ten-degree field is scaled to the capture size rather than to a real screen and viewing distance. Judge anything near the threshold by eye as well; see **[accessibility](accessibility.md#flashing)**.
 
 ## Engine integration
 
-**macOS and Linux are beta, and `uipreview` is Windows only.** The plugin is enabled and builds on both but is not tested there by the author. Report rough edges; use [Folio Studio](studio.md), which runs on all three.
+**macOS and Linux are beta, and `uipreview` is untested there.** The plugin is enabled and builds on both but is not tested there by the author. `uipreview` has Linux and macOS code and [Linux build steps](building.md#linux-cloud-sessions-ci), but nobody checks a build on either between releases. Report rough edges; use [Folio Studio](studio.md), which runs on all three.
 
 **A dedicated server builds Folio with nothing to draw.** Server targets leave FreeType out, as Slate does, and RmlUi is never started, so every document stays empty. Game code that uses Folio builds for the server unchanged; nothing needs moving into a client-only module.
 

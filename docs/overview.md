@@ -281,7 +281,7 @@ CRT and LCD terminals that you can interact with. Draggable, resizable windows, 
 | The plugin in the Unreal editor | Supported | Beta | Beta |
 | Building its libraries (`build_ue_libs.sh`) | Supported | Beta | Beta |
 | Folio Studio | Supported | Beta | Beta |
-| `uipreview` | Supported | Not ported | Not ported |
+| `uipreview` | Supported | Untested | Untested |
 
 ### Shipping
 

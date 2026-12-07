@@ -1,6 +1,7 @@
 #include "FolioFileInterface.h"
 
 #include "FolioModule.h"
+#include "FolioCore/FolioHost.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/CommandLine.h"
@@ -55,33 +56,10 @@ FString FFolioFileInterface::ResolveInPackage(const Rml::String& Path) const
 	FString Relative = Folio::ToFString(Path);
 	FPaths::NormalizeFilename(Relative);
 
-	// Examples live outside rcss/ because rcss/ is what a packaged build stages, and a demo document
-	// is not something to ship. The mount hides that: /folio/examples/ reads the same either way.
-	for (const TCHAR* Prefix : { TEXT("/folio/examples/"), TEXT("folio/examples/") })
+	// Before the content root, so a game's own UI/folio directory cannot shadow the base stylesheet.
+	if (const std::string Mounted = Folio::MapFolioMount(TCHAR_TO_UTF8(*Relative)); !Mounted.empty())
 	{
-		if (Relative.StartsWith(Prefix))
-		{
-			return FPaths::Combine(PluginRoot, TEXT("examples"), Relative.RightChop(FCString::Strlen(Prefix)));
-		}
-	}
-
-	// /folio/ is the plugin's own mount, so folio.rcss is reachable from any content root.
-	// It has to be checked before the content root, or a game with a UI/folio directory
-	// would shadow the base stylesheet.
-	//
-	// The leading slash is optional because it does not survive the trip: RmlUi joins a
-	// stylesheet reference against the document that made it, and joining a root-absolute
-	// path against a relative document path yields a relative one. So "/folio/folio.rcss"
-	// referenced from "UI/examples/panel.rml" arrives here as "folio/folio.rcss". Matching
-	// only the slashed form meant the base stylesheet silently never loaded in engine, and
-	// every div and p stayed inline as though there were no user-agent stylesheet at all -
-	// which is exactly what RmlUi does without one.
-	for (const TCHAR* Prefix : { TEXT("/folio/"), TEXT("folio/") })
-	{
-		if (Relative.StartsWith(Prefix))
-		{
-			return FPaths::Combine(PluginRoot, TEXT("rcss"), Relative.RightChop(FCString::Strlen(Prefix)));
-		}
+		return FPaths::Combine(PluginRoot, UTF8_TO_TCHAR(Mounted.c_str()));
 	}
 
 	if (Relative.StartsWith(TEXT("/")))

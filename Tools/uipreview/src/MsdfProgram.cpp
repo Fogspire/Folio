@@ -224,7 +224,7 @@ bool MsdfProgram::Initialise(std::string& error)
 }
 
 void MsdfProgram::Bind(const Rml::Matrix4f& transform, Rml::Vector2f translation, unsigned int texture,
-	Rml::Vector2f unit_range, const Folio::FMsdfEffectParams& effect, float sharpen,
+	const Folio::FMsdfShaderParams& params, const Folio::FMsdfEffectParams& effect, float sharpen,
 	unsigned int fill, float viewport_height, bool decode, bool encode)
 {
 	glUseProgram(program);
@@ -233,11 +233,11 @@ void MsdfProgram::Bind(const Rml::Matrix4f& transform, Rml::Vector2f translation
 
 	glUniformMatrix4fv(uniform_transform, 1, GL_FALSE, transform.data());
 	glUniform2fv(uniform_translate, 1, &translation.x);
-	glUniform2fv(uniform_unit_range, 1, &unit_range.x);
-	glUniform1f(uniform_threshold, 0.5f);
-	glUniform1f(uniform_mode, float((int)effect.Effect));
-	glUniform1f(uniform_offset, effect.OffsetEm);
-	glUniform1f(uniform_softness, effect.SoftnessEm);
+	glUniform2f(uniform_unit_range, params.UnitRangeX, params.UnitRangeY);
+	glUniform1f(uniform_threshold, params.Threshold);
+	glUniform1f(uniform_mode, params.Mode);
+	glUniform1f(uniform_offset, params.OffsetEm);
+	glUniform1f(uniform_softness, params.SoftnessEm);
 	glUniform1f(uniform_sharpen, sharpen);
 
 	const bool has_fill = fill != 0 && effect.FillSizePx > 0.0f;

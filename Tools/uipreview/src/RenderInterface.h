@@ -102,7 +102,8 @@ private:
 	    the effect, so a font effect costs one extra mesh rather than a second atlas. */
 	struct MsdfBinding {
 		unsigned int texture = 0;
-		Rml::Vector2f unit_range;
+		Folio::FMsdfAtlasParams params;
+		Folio::FMsdfPoint size;
 		Folio::FMsdfEffectParams effect;
 	};
 

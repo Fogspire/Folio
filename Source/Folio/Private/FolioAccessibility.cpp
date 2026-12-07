@@ -3,6 +3,7 @@
 #include "FolioAccessibilityLibrary.h"
 #include "FolioAccessibilityReview.h"
 #include "FolioAccessibilityText.h"
+#include "FolioAnnouncements.h"
 #include "FolioDocumentHost.h"
 #include "FolioInsights.h"
 #include "FolioModule.h"
@@ -10,7 +11,9 @@
 #include "FolioRmlUi.h"
 #include "FolioSpeech.h"
 
+#include "Containers/Ticker.h"
 #include "HAL/IConsoleManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Layout/ArrangedChildren.h"
 #include "Types/ReflectionMetadata.h"
 
@@ -49,8 +52,51 @@ namespace
 	/** How much of a field's punctuation is named as it is typed. A separate axis from verbosity. */
 	EFolioPunctuation GPunctuation = EFolioPunctuation::Some;
 
+	TAutoConsoleVariable<float> CVarAnnounceRate(
+		TEXT("folio.Accessibility.AnnounceRate"), 15.0f,
+		TEXT("Characters a second a platform screen reader is assumed to read. Announcements to it are held "
+			"back until the one before should have finished. Raise it for a player who runs their reader fast."),
+		ECVF_Default);
+
 	/** The last thing said, whichever part of the reader said it. What review's repeat repeats. */
 	FString GLastSpoken;
+
+	/** Announcements waiting for a platform screen reader, and the ticker that sends them while any wait. */
+	Folio::FAnnouncementQueue GPlatformAnnouncements;
+	FTSTicker::FDelegateHandle GPlatformAnnouncementTick;
+	TFunction<void(const FString&)> GPlatformAnnouncementSink;
+
+	/** Whether a platform screen reader would hear an announcement, or a test is listening instead. */
+	bool IsPlatformListening()
+	{
+		if (GPlatformAnnouncementSink)
+		{
+			return true;
+		}
+
+#if WITH_ACCESSIBILITY
+		return FSlateApplicationBase::IsInitialized()
+			&& FSlateApplicationBase::Get().GetAccessibleMessageHandler()->IsActive();
+#else
+		return false;
+#endif
+	}
+
+	void SendToPlatform(const FString& Text)
+	{
+		if (GPlatformAnnouncementSink)
+		{
+			GPlatformAnnouncementSink(Text);
+			return;
+		}
+
+#if WITH_ACCESSIBILITY
+		if (FSlateApplicationBase::IsInitialized())
+		{
+			FSlateApplicationBase::Get().GetAccessibleMessageHandler()->MakeAccessibleAnnouncement(Text);
+		}
+#endif
+	}
 
 	/**
 	 * Who is holding the tree open besides a screen reader, and how many times.
@@ -413,10 +459,12 @@ void SFolioAccessibleElement::Update(const Folio::FSemanticNode& InNode, const f
 		// per frame. That is what a player holding a key on a slider produces.
 		if (Node.Announces && bNews && !NewName.IsEmpty())
 		{
-			FFolioAccessibilityTree::SpeakLine(NewName,
-				Node.AnnouncesAssertively ? Folio::ESpeechPriority::Assertive
-					: Folio::ESpeechPriority::Polite,
-				ChannelFor(Element.get()));
+			const Folio::ESpeechPriority Priority = Node.AnnouncesAssertively
+				? Folio::ESpeechPriority::Assertive : Folio::ESpeechPriority::Polite;
+			const FName Channel = ChannelFor(Element.get());
+
+			FFolioAccessibilityTree::SpeakLine(NewName, Priority, Channel);
+			FFolioAccessibilityTree::AnnounceToPlatform(NewName, Priority, Channel);
 		}
 	}
 
@@ -790,13 +838,66 @@ void FFolioAccessibilityTree::Announce(const FString& Text)
 	// After whatever is being said rather than over it: an announcement is news, and a player halfway
 	// through hearing which control they are on still needs the end of that sentence.
 	SpeakLine(Text, Folio::ESpeechPriority::Polite);
+	AnnounceToPlatform(Text, Folio::ESpeechPriority::Polite);
+}
 
-#if WITH_ACCESSIBILITY
-	if (FSlateApplicationBase::IsInitialized())
+void FFolioAccessibilityTree::AnnounceToPlatform(const FString& Text, const Folio::ESpeechPriority Priority,
+	const FName Channel)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioAccessibilityTree::AnnounceToPlatform);
+
+	if (Text.IsEmpty() || !IsPlatformListening())
 	{
-		FSlateApplicationBase::Get().GetAccessibleMessageHandler()->MakeAccessibleAnnouncement(Text);
+		return;
 	}
-#endif
+
+	GPlatformAnnouncements.CharactersPerSecond = CVarAnnounceRate.GetValueOnGameThread();
+	GPlatformAnnouncements.Add(Text, Priority, Channel, FPlatformTime::Seconds());
+
+	// Sent now when nothing is in the way, so a lone announcement is not a frame late.
+	PumpPlatformAnnouncements(FPlatformTime::Seconds());
+
+	if (GPlatformAnnouncements.Num() > 0 && !GPlatformAnnouncementTick.IsValid())
+	{
+		GPlatformAnnouncementTick = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float)
+		{
+			PumpPlatformAnnouncements(FPlatformTime::Seconds());
+			if (GPlatformAnnouncements.Num() == 0)
+			{
+				GPlatformAnnouncementTick.Reset();
+				return false;
+			}
+			return true;
+		}));
+	}
+}
+
+void FFolioAccessibilityTree::PumpPlatformAnnouncements(const double Now)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioAccessibilityTree::PumpPlatformAnnouncements);
+
+	FString Line;
+	if (GPlatformAnnouncements.PopDue(Now, Line))
+	{
+		SendToPlatform(Line);
+	}
+}
+
+int32 FFolioAccessibilityTree::NumPendingPlatformAnnouncements()
+{
+	return GPlatformAnnouncements.Num();
+}
+
+void FFolioAccessibilityTree::SetPlatformAnnouncementSink(TFunction<void(const FString&)> Sink)
+{
+	GPlatformAnnouncementSink = MoveTemp(Sink);
+	GPlatformAnnouncements.Reset();
+
+	if (GPlatformAnnouncementTick.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(GPlatformAnnouncementTick);
+		GPlatformAnnouncementTick.Reset();
+	}
 }
 
 void FFolioAccessibilityTree::SpeakLine(const FString& Line, const Folio::ESpeechPriority Priority,

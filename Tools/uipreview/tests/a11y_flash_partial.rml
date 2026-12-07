@@ -1,0 +1,38 @@
+<rml>
+<head>
+	<title>Strobe over part of the screen</title>
+	<style>
+		/*
+		 * Ten cycles a second over 30% of the width and height of the viewport, on a still black
+		 * screen. Averaged over the whole frame it is 9% of the change, under the 10% a flash needs;
+		 * measured by area it fills every ten-degree field it sits in.
+		 */
+		@keyframes strobe
+		{
+			from { background-color: #000000; }
+			49%  { background-color: #000000; }
+			50%  { background-color: #ffffff; }
+			to   { background-color: #ffffff; }
+		}
+
+		body
+		{
+			width: 100%;
+			height: 100%;
+			background-color: #000000;
+		}
+
+		div
+		{
+			display: block;
+			position: absolute;
+			left: 60%;
+			top: 10%;
+			width: 30%;
+			height: 30%;
+			animation: strobe 0.1s infinite;
+		}
+	</style>
+</head>
+<body><div/></body>
+</rml>

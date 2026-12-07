@@ -443,9 +443,10 @@ void PreviewRenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry
 		? 0u
 		: ResolveFill(binding->second.effect.FillImage);
 
-	msdf_program.Bind(GetTransform(), translation, binding->second.texture, binding->second.unit_range,
-		binding->second.effect, msdf_sharpen, fill, float(viewport.y), IsSlateColour(),
-		IsSlateColour() && IsTargetEncoded());
+	const MsdfBinding& field = binding->second;
+	msdf_program.Bind(GetTransform(), translation, field.texture,
+		Folio::MakeMsdfShaderParams(field.params, field.size, field.effect), field.effect, msdf_sharpen, fill,
+		float(viewport.y), IsSlateColour(), IsSlateColour() && IsTargetEncoded());
 
 	glBindVertexArray(shadow->second.msdf.vao);
 	glDrawElements(GL_TRIANGLES, shadow->second.msdf.index_count, GL_UNSIGNED_INT, nullptr);
@@ -531,8 +532,8 @@ Folio::FMsdfHandle PreviewRenderInterface::CreateAtlasPage(Folio::FMsdfPoint siz
 	const Rml::TextureHandle handle = next_msdf_handle++;
 	MsdfBinding& binding = msdf_bindings[handle];
 	binding.texture = texture;
-	binding.unit_range = Rml::Vector2f(float(params.PxRange) / float(size.X),
-		float(params.PxRange) / float(size.Y));
+	binding.params = params;
+	binding.size = size;
 
 	return Folio::FMsdfHandle(handle);
 }

@@ -51,7 +51,7 @@ Non-zero exit means the document is not right.
 | `--text-speed 4`, `--instant-text` | How fast `<text>` types, and whether it types at all. Separate from reduced motion. |
 | `--draw-mode after-tonemap` | Draws with the colour of an After Tonemap world document instead of a screen document's. |
 | `--simulate deuteranopia` | Redraws captures, and re-runs the contrast pass, as that colour vision sees them. Also `protanopia`, `tritanopia`, `achromatopsia`. |
-| `--flash-check` | Renders `--filmstrip-frames` frames and reports flashing over three a second, a seizure risk and a certification question. |
+| `--flash-check` | Renders `--filmstrip-frames` frames and reports more than three flashes a second over part of the screen, with where and when. A seizure risk and a certification question. See [flashing](accessibility.md#flashing). |
 
 Before committing a screen:
 

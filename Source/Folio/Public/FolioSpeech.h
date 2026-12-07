@@ -10,9 +10,10 @@
  * Consoles have no third option at all: there is no separate screen reader to run, so a game either
  * self-voices or is silent.
  *
- * One back end ships, SAPI, because it is part of Windows and needs no third-party library and no
- * voice data of its own. Every other platform's speech API sits behind an SDK this plugin cannot see,
- * so those arrive through `SetBackend` from a module that can. With neither, this reports unavailable
+ * Three back ends ship, each part of its desktop platform with no voice data of its own: SAPI on
+ * Windows, AVSpeechSynthesizer on macOS, and speech-dispatcher on Linux, opened at runtime so a
+ * machine without it still starts. A console's speech API sits behind an SDK this plugin cannot see,
+ * so it arrives through `SetBackend` from a module that can. With neither, this reports unavailable
  * and the setting that drives it stays off.
  *
  * **The queue lives here, not in the back end.** A voice that is handed everything as it happens

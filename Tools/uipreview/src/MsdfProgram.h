@@ -30,7 +30,7 @@ public:
 	/** fill is a GL texture the coverage is multiplied by, or zero for a flat colour. decode takes the
 	    vertex colour to linear and encode takes the output back, as RenderInterface_GL3's Slate colour does. */
 	void Bind(const Rml::Matrix4f& transform, Rml::Vector2f translation, unsigned int texture,
-		Rml::Vector2f unit_range, const Folio::FMsdfEffectParams& effect, float sharpen,
+		const Folio::FMsdfShaderParams& params, const Folio::FMsdfEffectParams& effect, float sharpen,
 		unsigned int fill, float viewport_height, bool decode, bool encode);
 
 	unsigned int program = 0;

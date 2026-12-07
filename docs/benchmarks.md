@@ -6,18 +6,18 @@ What Folio costs per frame, next to the same screens built in UMG, measured on o
 
 ## Results
 
-Game thread milliseconds per frame above an empty viewport, the median of 3 runs at 1920x1080. 4K is within 0.07 ms of these for each screen.
+Game thread milliseconds per frame above an empty viewport, the median of 3 runs at 1920x1080. At 4K each screen is within 0.05 ms of these.
 
 | Screen | Folio | Folio, global invalidation | UMG | UMG, global invalidation |
 |---|---|---|---|---|
 | Pause menu, idle | 0.034 | 0.000 | 0.066 | 0.000 |
-| Party frames, 20 members changing every frame | 0.742 | 0.796 | 0.451 | 0.232 |
-| Party frames, Folio's **Update Thread** set to **Worker** | 0.455, plus 0.350 on a worker | | | |
+| Party frames, 20 members changing every frame | 0.722 | 0.778 | 0.444 | 0.236 |
+| Party frames, Folio's **Update Thread** set to **Worker** | 0.449, plus 0.312 on a worker | | | |
 
 - A settled Folio screen costs less than the same UMG screen. With `Slate.EnableGlobalInvalidation` on, both cost close to zero.
 - A Folio screen that changes each frame costs more than UMG: about 0.3 ms more on the game thread, or about the same as UMG when its update runs on a worker.
 - Global invalidation doesn't help a busy Folio screen, because Folio redraws a document when any part of it changes.
-- Folio draws more. The party frames take 172 Slate draw calls against UMG's 97, 0.13 ms on the render thread against 0.03, and 0.037 ms of GPU against 0.008.
+- Folio draws more. The party frames take 171 Slate draw calls against UMG's 97, 0.13 ms on the render thread against 0.03, and 0.037 ms of GPU against 0.008.
 
 Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a `UUserWidget` built in C++ in `Tools/bench/Host/Source/FolioBench/BenchScreens.cpp` with the same layout, colours and text. The UMG party frames move their bars with render transforms and set a text only when it changes. The Folio party frames bind their values through a data model and run the recipe's 0.15 s transition on the health bar.
 
@@ -30,12 +30,12 @@ Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a 
 | Markers | Still (ms) | Health changing each frame (ms) |
 |---|---|---|
 | 1 | 0.030 | 0.070 |
-| 10 | 0.101 | 0.309 |
-| 50 | 0.423 | 1.452 |
-| 100 | 0.878 | 3.108 |
-| 100, **Update Thread** set to **Worker** | | 2.444, plus 1.054 on a worker |
+| 10 | 0.101 | 0.310 |
+| 50 | 0.423 | 1.369 |
+| 100 | 0.878 | 2.926 |
+| 100, **Update Thread** set to **Worker** | | 2.455, plus 0.995 on a worker |
 
-A still marker costs about 9 µs a frame and a marker that changes each frame costs about 31 µs.
+A still marker costs about 9 µs a frame and a marker that changes each frame costs about 29 µs.
 
 ### Load and memory
 

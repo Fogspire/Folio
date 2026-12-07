@@ -7,6 +7,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Engine/World.h"
 #include "Tasks/Task.h"
 #include "UObject/GarbageCollection.h"
 
@@ -33,6 +34,7 @@ namespace Folio::Async
 		TArray<TFunction<void()>> Deferred;
 
 		FDelegateHandle PreTickHandle;
+		FDelegateHandle WorldTickHandle;
 
 		void UpdateRequested()
 		{
@@ -117,6 +119,14 @@ namespace Folio::Async
 		{
 			PreTickHandle = FSlateApplication::Get().OnPreTick().AddStatic(&OnSlatePreTick);
 		}
+
+		// Input pre-processors only tick where there is a cursor, so on a pad-only platform, or a window
+		// rendering offscreen, the kick waited for Slate's tick and the update ran on the game thread after
+		// all. The world's tick is the start of the work the update is meant to run beside.
+		if (!WorldTickHandle.IsValid())
+		{
+			WorldTickHandle = FWorldDelegates::OnWorldTickStart.AddLambda([](UWorld*, ELevelTick, float) { Kick(); });
+		}
 	}
 
 	void Shutdown()
@@ -129,6 +139,9 @@ namespace Folio::Async
 			FSlateApplication::Get().OnPreTick().Remove(PreTickHandle);
 		}
 		PreTickHandle.Reset();
+
+		FWorldDelegates::OnWorldTickStart.Remove(WorldTickHandle);
+		WorldTickHandle.Reset();
 	}
 
 	void Kick()

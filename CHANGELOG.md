@@ -1,6 +1,32 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+* **Folio 2.0 changes how some existing screens look.** Read [Upgrading from 1.x](docs/upgrading_2.md) before you upgrade, and rebuild the RmlUi libraries with `./scripts/build_ue_libs.sh`
+* Right-to-left and mixed-direction text, with the `direction` property, the `dir` attribute and `text-align: start` and `end`. Text fields move the caret and select in visual order. See [text and fonts](docs/text_and_fonts.md)
+* Small text is drawn from hinted bitmaps, so 12 to 14dp body text is sharper. `folio.Font.HintBelow` sets the size, and `text-rendering: geometricPrecision` keeps one element on distance fields
+* Words that cross a script or an element boundary are shaped together, so an Arabic word split by a `<b>` stays joined
+* State machines: name an element's states in a `.fsm` file or a `<machine>` element, drive them with `folio-fire`, `folio-set` and bound inputs, and animate each state in the stylesheet. Studio has a graph editor for them. See [state machines](docs/state_machines.md)
+* `spring()` timing for transitions and animations. A spring keeps its speed when its target changes mid-flight. See [animation](docs/animation.md)
+* `animation-stagger` delays each sibling's animation by its index, and `exit-animation` plays before an element is hidden or removed. **Hide Document** on the widget plays a screen's exits before it goes
+* Studio's Timeline edits keyframes, delays, durations and easings, and writes them back to the stylesheet
+* Grid: `grid-template-areas`, `grid-area`, named lines and `grid-auto-flow: dense`. `1fr` tracks grow to fit their content; `minmax(0, 1fr)` gives equal tracks. See [layout](docs/layout.md)
+* Paths take gradients: `path-fill` and the new `path-stroke` accept `linear-`, `radial-` and `conic-gradient`. A translucent stroke is drawn once, so it no longer darkens where it crosses itself. See [paths](docs/path.md)
+* Rotated, skewed and scaled boxes antialias their edges across one screen pixel
+* In the engine, an outer `box-shadow` no longer paints over its own element, a rounded clip under a `transform` follows the curve, and inset shadows draw correctly in both renderers
+* `uipreview` and Studio draw with Slate's colour pipeline, so the preview's colours match the engine. `compare_renderers.sh --images` compares screenshots from both, and `folio.Screen.Shot` captures a document in the engine
+* A list inside a list row binds from C++ and Blueprint view models. See [data binding](docs/data_binding.md)
+* Enter, Space and a gamepad's confirm button press on the way down and click on the way up, so hold interactions work with a pad
+* Directional navigation enters a scroll container from outside and scrolls the focused child into view
+* PlayStation prompts draw cross, circle, square and triangle marks
+* The high-contrast theme reaches 7:1 on every component
+* Reduced motion stops every animation and transition, including ones on more specific selectors
+* Mock data written back by a binding keeps its JSON type
+* `SetHighContrast`, `SetScreenEffects` and `SetTheme` do nothing when the value hasn't changed
+* Announcements are queued and spaced, so two close together both reach a screen reader. `folio-announce` also reaches platform readers
+* Speech for the game's own screen reader on macOS (AVSpeechSynthesizer) and Linux (speech-dispatcher). Neither has been run on those platforms yet
+* `uipreview --flash-check` judges flashes by area, as WCAG defines them, and names the region and time
+* Recipe class names start with the recipe's file name, and `check_recipes.sh` fails a recipe whose classes could collide with the library
+* [Other engines](docs/other_engines.md): an unsupported starting point for hosting Folio's core outside Unreal, with Godot as the worked example
 * 27 recipes with a tutorial each, by genre. Shooters: a crosshair with a settings screen and share codes, a weapon wheel, a kill feed. RPG and MMO: an action bar, buffs, a quest tracker, an item card, party frames, a character creator. Action and arcade: a style rank, a score and combo counter, a boss health bar, a results screen. Strategy and racing: a minimap, a resource bar, a build menu, unit selection, a speedometer, a race HUD. Survival: vitals and crafting. Menus: settings, save slots, a shop, toasts, an interaction prompt. See [docs/README.md](docs/README.md#tutorials)
 * The docs site groups tutorials by genre, and a Gallery page shows what each one builds
 * `.panel` draws a 1dp border and a dark shadow. It drew a 20dp border and a red shadow

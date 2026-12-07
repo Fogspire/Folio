@@ -23,15 +23,19 @@ Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a 
 
 ### Nameplates
 
-`nameplate.rml` as `UFolioMarkerDocument` markers following actors, 100 of them, at 1920x1080:
+![Game thread cost of 1 to 100 nameplate markers, changing and still](images/bench_markers.png)
 
-| Nameplates | Game thread (ms) | Render thread (ms) |
+`nameplate.rml` as `UFolioMarkerDocument` markers following actors, at 1920x1080:
+
+| Markers | Still (ms) | Health changing each frame (ms) |
 |---|---|---|
-| 100, nothing changing | 0.158 | 0.005 |
-| 100, health changing each frame | 2.786 | 0.007 |
-| 100 changing, **Update Thread** set to **Worker** | 2.171, plus 0.937 on a worker | 0.007 |
+| 1 | 0.025 | 0.069 |
+| 10 | 0.039 | 0.295 |
+| 50 | 0.093 | 1.298 |
+| 100 | 0.158 | 2.786 |
+| 100, **Update Thread** set to **Worker** | | 2.171, plus 0.937 on a worker |
 
-A still nameplate costs about 2 µs a frame and one that changes each frame costs about 28 µs.
+A still nameplate costs about 2 µs a frame and one that changes each frame costs about 28 µs. All of them together cost under 0.01 ms of render thread.
 
 ### One Slate element per document
 
@@ -52,9 +56,9 @@ Over the 40 recipes, with their mock data, at 1920x1080:
 
 | | Median | Range |
 |---|---|---|
-| Create, load and lay out a document, first time (ms) | 3.0 | 1.4 to 17.6 |
-| The same document again (ms) | 1.9 | 1.1 to 11.4 |
-| Memory per live document (KB) | 914 | 688 to 1796 |
+| Create, load and lay out a document, first time (ms) | 3.0 | 1.3 to 17.3 |
+| The same document again (ms) | 1.9 | 1.1 to 11.6 |
+| Memory per live document (KB) | 943 | 776 to 1931 |
 
 The per-recipe numbers, and `uipreview`'s update and render times for each, are in `Tools/bench/results/summary.md` after a run.
 

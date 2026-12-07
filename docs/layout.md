@@ -79,21 +79,40 @@ Name the areas and place items by name:
 .menu   { grid-area: side; }
 ```
 
+Or write the areas and their row sizes in one `grid-template`, with the columns after the slash:
+
+```css
+.screen { display: grid; grid-template: "head head" 40dp "side main" 1fr / 200dp 1fr; }
+```
+
 A `.` in `grid-template-areas` leaves that cell empty. Lines can be named too, `grid-template-columns: [full-start] 40dp [content-start] 1fr [content-end] 40dp [full-end]`, and then `grid-column: content` spans from `content-start` to `content-end`. Each area also names its edge lines `<area>-start` and `<area>-end`.
 
 | Property | Takes |
 |---|---|
-| `grid-template-columns`, `grid-template-rows` | lengths, percentages, `calc()`, `fr`, `auto`, `min-content`, `max-content`, `minmax(a, b)`, `repeat(n, tracks)`, `[line names]` |
+| `grid-template-columns`, `grid-template-rows` | lengths, percentages, `calc()`, `fr`, `auto`, `min-content`, `max-content`, `minmax(a, b)`, `fit-content(length)`, `repeat(n, tracks)`, `repeat(auto-fill, tracks)`, `repeat(auto-fit, tracks)`, `[line names]` |
 | `grid-template-areas` | one quoted string per row, one area name or `.` per column |
+| `grid-template` | `none`, `<rows> / <columns>`, or each row's area string followed by its size, then `/ <columns>` |
+| `grid` | a `grid-template`, `auto-flow [dense] <auto rows> / <columns>`, or `<rows> / auto-flow [dense] <auto columns>` |
 | `grid-auto-columns`, `grid-auto-rows` | track sizes for tracks past the template, cycled |
 | `grid-auto-flow` | `row`, `column`, either followed by `dense` |
-| `grid-column`, `grid-row` | `<line>`, `<name>`, `<n> <name>`, `span <n>`, `span <name>`, `<start> / <end>`; negative numbers count from the end |
+| `grid-column-start`, `grid-column-end`, `grid-row-start`, `grid-row-end` | `auto`, `<line>`, `<name>`, `<n> <name>`, `span <n>`, `span <name>`. Negative numbers count from the end |
+| `grid-column`, `grid-row` | `<start> / <end>`, or one line. A lone name is both ends |
 | `grid-area` | an area name, or `<row-start> / <column-start> / <row-end> / <column-end>` |
 | `justify-items`, `justify-self` | `stretch`, `start`, `end`, `center` |
 | `align-items`, `align-self` | `stretch`, `start`, `end`, `center` (and the flex names) |
 | `gap`, `row-gap`, `column-gap` | as in flexbox |
 
-RCSS lacks the `grid-template` and `grid` shorthands, `grid-row-start` and the other `-start`/`-end` longhands, `auto-fill`, `auto-fit`, `fit-content()`, `subgrid` and `inline-grid`. An item placed before the first line starts at the first line instead.
+RCSS lacks `subgrid` and `inline-grid`, and a grid ignores `justify-content` and `align-content`. A line before the first, such as `grid-column: -5` on a three-column grid, adds implicit columns before it, sized by `grid-auto-columns`.
+
+### As many columns as fit
+
+`repeat(auto-fill, ...)` makes as many columns as fit the grid's width, counting the gaps. `repeat(auto-fit, ...)` does the same, then drops the columns no item is in. With a `1fr` maximum, the items left stretch across the row.
+
+```css
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160dp, 1fr)); gap: 12dp; }
+```
+
+The repeated tracks need a fixed size, or a `minmax()` with a fixed minimum or maximum. Repeated rows need a `height` or `max-height` on the grid. Without one the rows repeat once, or as often as it takes to reach `min-height`.
 
 ### Equal columns whatever is in them
 
@@ -167,7 +186,7 @@ The full list is in **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** §2. The layou
 
 | Instead of | Use |
 |---|---|
-| `grid-template`, `inline-grid` | `grid-template-columns` and `-rows`, `display: grid` |
+| `inline-grid` | `display: grid` |
 | `clamp()`, `min()`, `max()` | `calc()`, or flexbox for proportional sizing |
 | `aspect-ratio` | an image's intrinsic size, or fixed dimensions |
 | `position: sticky` | `fixed` or `absolute` |

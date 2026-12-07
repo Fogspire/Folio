@@ -12,7 +12,7 @@ Everything an author needs is in **[the manual](README.md)**, and what Folio can
 
 Known cases:
 
-- **CSS custom properties and `var()` do not exist in 6.2.** Folio carries its own in `patches/RmlUi/0010-calc-var-grid.patch`, along with `calc()` and `display: grid`, which `0012-grid-names-areas-content-sizing.patch` extends with named lines and areas, `dense` and content-sized `fr` tracks. Upstream merged a different `var()` to master 2026-06-07 (PR #947); at RmlUi 7.0, drop Folio's and check its tests (`Tools/uipreview/tests/var.rml`, `calc.rml`, `grid.rml`, `grid_areas.rml`, `grid_fr.rml`) still pass. `rcss/themes/default.rcss` expresses design tokens as concrete classes.
+- **CSS custom properties and `var()` do not exist in 6.2.** Folio carries its own in `patches/RmlUi/0010-calc-var-grid.patch`, along with `calc()` and `display: grid`, which `0012-grid-names-areas-content-sizing.patch` extends with named lines and areas, `dense` and content-sized `fr` tracks, and `0013-grid-longhands-repeat-fit-content.patch` with the placement longhands, `grid-template`, `grid`, `auto-fill`, `auto-fit` and `fit-content()`. Upstream merged a different `var()` to master 2026-06-07 (PR #947); at RmlUi 7.0, drop Folio's and check its tests (`Tools/uipreview/tests/var.rml`, `calc.rml`, `grid.rml`, `grid_areas.rml`, `grid_fr.rml`, `grid_repeat.rml`) still pass. `rcss/themes/default.rcss` expresses design tokens as concrete classes.
 - **`:disabled` is set from the `disabled` attribute on any element** (patch 0006). `:focus`, `:focus-visible`, `:checked`, `:hover`, `:active`, `:nth-child()`, `:not()` and `:scope` are all supported.
 - **`Rml::ReleaseMemoryPools()` does not exist** in 6.2, so the reload path cannot use it.
 

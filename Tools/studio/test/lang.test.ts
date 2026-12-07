@@ -31,8 +31,8 @@ const sources: Sources = { schema: (name) => (name === 'pause' ? schema : null),
 
 describe('vocabulary', () => {
 	it('holds what RCSS has and none of what it lacks', () => {
-		for (const name of ['decorator', 'nav', 'font-effect', 'tab-index', 'reveal', 'drag']) expect(propertyNames()).toContain(name);
-		for (const name of ['grid', 'text-shadow', 'outline', 'background-image']) expect(propertyNames()).not.toContain(name);
+		for (const name of ['decorator', 'nav', 'font-effect', 'tab-index', 'reveal', 'drag', 'grid', 'grid-row-start']) expect(propertyNames()).toContain(name);
+		for (const name of ['text-shadow', 'outline', 'background-image']) expect(propertyNames()).not.toContain(name);
 		expect(vocabulary.decorators).toContain('dashed-border');
 		expect(vocabulary.filters).toContain('outside-blur');
 		expect(vocabulary.fontEffects).toContain('fill-image');
@@ -157,11 +157,12 @@ describe('checks', () => {
 		expect(checkRcss('.a { --accent: #ff8800; color: var(--accent, #fff); width: calc(100% - 12dp); }')).toEqual([]);
 		expect(checkRcss('.a { display: grid; grid-template-columns: repeat(3, 1fr); grid-column: 1 / span 2; justify-items: center; align-items: start; }')).toEqual([]);
 		expect(checkRcss('.a { grid-template-areas: "head head" "side main"; grid-auto-flow: row dense; grid-area: head; }')).toEqual([]);
+		expect(checkRcss('.a { grid: auto-flow / repeat(auto-fit, minmax(80dp, 1fr)); grid-row-start: 2; grid-column-end: span 2; }')).toEqual([]);
 		expect(checkRcss('.a { filter: glow(#ff8800 12dp 2) shader("heat 4dp"); }')).toEqual([]);
 	});
 
 	it('checks a document\'s style blocks, style attributes and <text>', () => {
-		const text = '<rml><head><style>.a { outline: none; }</style></head><body><div style="grid-row-start: x"/><text>{{ Name }}</text></body></rml>';
-		expect(checkRml(text).map((finding) => text.slice(finding.from, finding.to))).toEqual(['outline', 'grid-row-start', '{{']);
+		const text = '<rml><head><style>.a { outline: none; }</style></head><body><div style="grid-gap: 4dp"/><text>{{ Name }}</text></body></rml>';
+		expect(checkRml(text).map((finding) => text.slice(finding.from, finding.to))).toEqual(['outline', 'grid-gap', '{{']);
 	});
 });

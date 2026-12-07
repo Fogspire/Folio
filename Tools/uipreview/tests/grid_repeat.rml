@@ -1,0 +1,88 @@
+<rml>
+<head>
+	<title>grid repeat</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			Longhands, shorthands, automatic repeats and fit-content(). Each grid is 400dp wide; grid_repeat.html is the same
+			page for a browser.
+			  1. Longhands: a sets grid-row-start, -end and grid-column-start, -end, b overrides only the end of its
+			     grid-column, c sets one start and spans from it. a fills rows 1 and 2 of column 1, b columns 2 to 4 of
+			     row 1, c columns 3 and 4 of row 2.
+			  2. grid-template with areas: head across, side 100dp and main beside it, rows 24dp and 40dp.
+			  3. grid: auto-flow / three equal columns, five items in two rows.
+			  4. grid with the flow down the columns, dense, auto columns 60dp: two rows of 24dp, five items, three columns.
+			  5. repeat(auto-fill, 80dp) with an 8dp gap: four 80dp columns fit, three items, an empty fourth column.
+			  6. repeat(auto-fit, minmax(80dp, 1fr)) with two items: the empty repeats collapse, so the two share 400dp.
+			  7. The same with auto-fill: four columns of 94dp, two left empty.
+			  8. fit-content(120dp) twice, then 1fr: a short label keeps its width, a long one stops at 120dp and wraps.
+			     Under it, fit-content(60dp), auto and 1fr with an item across the first two: the first grows to 60dp and
+			     the auto column takes the rest.
+			  9. Lines before the first: two 100dp columns, auto columns 40dp; an item at -4 / -3 makes a 40dp track before
+			     column 1, which moves the explicit grid right.
+		*/
+		body { font-family: Inter; font-size: 12dp; color: #101018; background-color: #16161c; padding: 16dp; }
+		.grid { display: grid; width: 400dp; gap: 8dp; margin-bottom: 16dp; background-color: #22222c; }
+		.grid > div { background-color: #4fa3ff; min-height: 24dp; padding: 4dp; box-sizing: border-box; }
+		.grid > .b { background-color: #ff7a1a; }
+		.grid > .c { background-color: #3fd17a; }
+		.grid > .d { background-color: #e040fb; }
+
+		.longhands { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 24dp; }
+		.lh-a { grid-row-start: 1; grid-row-end: 3; grid-column-start: 1; grid-column-end: 2; }
+		.lh-b { grid-column: 2 / 3; grid-column-end: 5; }
+		.lh-c { grid-column-start: 3; grid-column-end: span 2; grid-row-start: 2; }
+
+		.template { grid-template: "head head" 24dp "side main" 40dp / 100dp 1fr; }
+		.head { grid-area: head; }
+		.side { grid-area: side; }
+		.main { grid-area: main; }
+
+		.flow-rows { grid: auto-flow / 1fr 1fr 1fr; }
+		.flow-columns { grid: 24dp 24dp / auto-flow dense 60dp; }
+
+		.fill { grid-template-columns: repeat(auto-fill, 80dp); }
+		.fit { grid-template-columns: repeat(auto-fit, minmax(80dp, 1fr)); }
+		.fill-flex { grid-template-columns: repeat(auto-fill, minmax(80dp, 1fr)); }
+
+		.fit-content { grid-template-columns: fit-content(120dp) fit-content(120dp) 1fr; }
+		.fit-span { grid-template-columns: fit-content(60dp) auto 1fr; }
+		.across { grid-column: 1 / 3; }
+
+		.before { grid-template-columns: 100dp 100dp; grid-auto-columns: 40dp; }
+		.early { grid-column: -4 / -3; grid-row: 1; }
+	</style>
+</head>
+<body>
+	<div class="grid longhands">
+		<div class="lh-a">a</div><div class="lh-b b">b</div><div class="lh-c c">c</div>
+	</div>
+	<div class="grid template">
+		<div class="main b">main</div><div class="side c">side</div><div class="head">head</div>
+	</div>
+	<div class="grid flow-rows">
+		<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div>
+	</div>
+	<div class="grid flow-columns">
+		<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div>
+	</div>
+	<div class="grid fill">
+		<div>1</div><div>2</div><div>3</div>
+	</div>
+	<div class="grid fit">
+		<div class="b">1</div><div class="b">2</div>
+	</div>
+	<div class="grid fill-flex">
+		<div class="c">1</div><div class="c">2</div>
+	</div>
+	<div class="grid fit-content">
+		<div>short</div><div class="b">a label long enough to wrap</div><div class="c">rest</div>
+	</div>
+	<div class="grid fit-span">
+		<div>x</div><div>y</div><div class="c">z</div><div class="b across">a long label across the first two</div>
+	</div>
+	<div class="grid before">
+		<div class="d early">-4</div><div>1</div><div>2</div>
+	</div>
+</body>
+</rml>

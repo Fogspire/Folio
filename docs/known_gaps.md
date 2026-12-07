@@ -32,7 +32,7 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **Shader filters preview as GLSL you write.** A `filter: shader(...)` pass is the game's engine code; `uipreview` and Studio run `UI/filters/<name>.frag` instead, or draw the element unfiltered without one. See [shader filters](shader_filters.md).
 
-**Grid is a subset.** It lacks `subgrid`, `inline-grid`, `auto-fill`, `auto-fit`, the `grid-template` shorthand and the `-start`/`-end` longhands. See [layout](layout.md).
+**Grid is a subset.** It lacks `subgrid` and `inline-grid`, and a grid ignores `justify-content` and `align-content`. See [layout](layout.md).
 
 **A revealing `<text>` rebuilds its geometry every frame while it types.** It returns to cached geometry when the last character lands, and nothing enforces a limit. Fine for a dialogue box; avoid a screen full of them typing at once.
 

@@ -1,5 +1,6 @@
 #include "FolioMarkerDocument.h"
 
+#include "FolioAsyncUpdate.h"
 #include "FolioDocumentHost.h"
 
 #include "FolioDocumentPath.h"
@@ -118,6 +119,28 @@ void UFolioMarkerDocument::TickComponent(const float DeltaTime, const ELevelTick
 
 	if (!Host.IsValid())
 	{
+		return;
+	}
+
+	// On the worker, RmlUi belongs to it while the world ticks: the data is read and the next update asked
+	// for once it has finished, in RequestWorkerUpdates. Only the placement is worked out here.
+	bOnWorker = Folio::Async::UsesWorker(UpdateThread) && Host->IsLaidOut();
+	if (bOnWorker)
+	{
+		static const bool bHooked = [] {
+			Folio::Async::OnFinished().AddStatic(&UFolioMarkerDocument::RequestWorkerUpdates);
+			return true;
+		}();
+		(void)bHooked;
+
+		PendingDeltaTime += DeltaTime;
+		float WorkerOpacity = 1.0f;
+		bOnScreen = IsVisible() && Project(WorkerOpacity);
+		Placement.Host = Host.Get();
+		Placement.Size = GetLaidOutSize();
+		Placement.Opacity = WorkerOpacity;
+		Placement.SortOrder = SortOrder;
+		Placement.PlayerIndex = PlayerIndex;
 		return;
 	}
 
@@ -387,11 +410,39 @@ bool UFolioMarkerDocument::GetScreenRect(FVector2D& TopLeft, FVector2D& RectSize
 	return bOnScreen;
 }
 
+void UFolioMarkerDocument::RequestWorkerUpdates()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioMarkerDocument::RequestWorkerUpdates);
+
+	for (UFolioMarkerDocument* Marker : LiveMarkers)
+	{
+		if (!Marker || !Marker->bOnWorker || !Marker->Host.IsValid())
+		{
+			continue;
+		}
+
+		FFolioDocumentHost& Host = *Marker->Host;
+		Host.TickDataModels();
+		Host.SetSizeToContent(Marker->bSizeToContent);
+
+		const FVector2D Room = Marker->bSizeToContent
+			? FVector2D(Marker->MaxContentWidth > 0.0f ? Marker->MaxContentWidth : 8192.0f, 8192.0f)
+			: Marker->Size;
+		Host.SetSize(FIntPoint(FMath::Max(1, FMath::RoundToInt(Room.X)), FMath::Max(1, FMath::RoundToInt(Room.Y))));
+
+		Host.TakeRequestedUpdate();
+		Host.RequestUpdate(Marker->PendingDeltaTime, 1.0f, 1.0f);
+		Folio::Async::NoteRequest();
+		Marker->PendingDeltaTime = 0.0f;
+		Marker->WorkerContentSize = Host.GetContentSize();
+	}
+}
+
 FVector2D UFolioMarkerDocument::GetLaidOutSize() const
 {
 	if (bSizeToContent && Host.IsValid())
 	{
-		const FVector2f Content = Host->GetContentSize();
+		const FVector2f Content = bOnWorker ? WorkerContentSize : Host->GetContentSize();
 		if (Content.X > 0.0f || Content.Y > 0.0f)
 		{
 			// Rounded up, so the body never wraps for want of a fraction of a dp.

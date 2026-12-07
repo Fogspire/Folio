@@ -13,7 +13,8 @@
  * ticking widgets, and the document is drawn on the game thread as before. What the player sees is one
  * frame older than the game state.
  *
- * World-space and marker documents still update on the game thread.
+ * A marker document updates on the worker when its own Update Thread asks, and only then. World-space
+ * documents update on the game thread.
  */
 namespace Folio::Async
 {
@@ -38,4 +39,11 @@ namespace Folio::Async
 	 * before Slate ticks. For game callbacks an update can raise, such as a data event or a sound.
 	 */
 	void RunOnGameThread(TFunction<void()> Fn);
+
+	/**
+	 * Broadcast on the game thread after the worker has finished and before Slate ticks. Where a document
+	 * outside a widget, a marker, reads its data and asks for its next update, while nothing else can be
+	 * touching RmlUi.
+	 */
+	FSimpleMulticastDelegate& OnFinished();
 }

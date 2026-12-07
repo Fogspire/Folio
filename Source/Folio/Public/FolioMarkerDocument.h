@@ -2,6 +2,7 @@
 
 #include "Components/SceneComponent.h"
 #include "FolioDocumentPath.h"
+#include "FolioUpdateThread.h"
 
 #include "CoreMinimal.h"
 
@@ -231,6 +232,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Folio")
 	int32 SortOrder = 0;
 
+	/**
+	 * Where this marker runs its update (style, layout and animation).
+	 *
+	 * Worker frees that time on the game thread, and what the marker shows is then one frame behind its data.
+	 * Its position still follows the camera in the same frame. Game Thread by default, whatever the project
+	 * setting says for screens, so a project that moves its screens to the worker keeps every marker as it was
+	 * unless it asks. See docs/performance_profiling.md.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Folio|Performance")
+	EFolioUpdateThread UpdateThread = EFolioUpdateThread::GameThread;
+
 	/** Loads a different document, replacing whatever is up. */
 	UFUNCTION(BlueprintCallable, Category = "Folio")
 	void LoadDocument(const FString& InDocumentPath);
@@ -329,6 +341,16 @@ private:
 	};
 
 	TArray<FBinding> Bindings;
+
+	/** Reads the data and asks the worker for the next update of every marker updating there. Worker idle. */
+	static void RequestWorkerUpdates();
+
+	/** True while this marker's update runs on the worker, which is when RmlUi must be left alone in its tick. */
+	bool bOnWorker = false;
+	/** Frame time since the last update was asked for, handed to the next. */
+	float PendingDeltaTime = 0.0f;
+	/** The content size read when the worker was idle, for the projection to use while it may be running. */
+	FVector2f WorkerContentSize = FVector2f::ZeroVector;
 
 	FPlacement Placement;
 	FVector2D ScreenPosition = FVector2D::ZeroVector;

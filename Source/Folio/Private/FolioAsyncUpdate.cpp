@@ -86,6 +86,7 @@ namespace Folio::Async
 			bRequested = false;
 
 			RunDeferred();
+			OnFinished().Broadcast();
 		}
 	}
 
@@ -167,6 +168,12 @@ namespace Folio::Async
 			Running.Wait();
 			Running = UE::Tasks::FTask();
 		}
+	}
+
+	FSimpleMulticastDelegate& OnFinished()
+	{
+		static FSimpleMulticastDelegate Delegate;
+		return Delegate;
 	}
 
 	void RunOnGameThread(TFunction<void()> Fn)

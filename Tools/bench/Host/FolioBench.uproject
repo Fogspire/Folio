@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "{CC7586E9-423D-1B4D-D0E8-67881911FAEC}",
+	"Category": "",
+	"Description": "Benchmark host for Folio. See Tools/bench/README.md.",
+	"Modules": [
+		{
+			"Name": "FolioBench",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "Folio",
+			"Enabled": true
+		}
+	]
+}

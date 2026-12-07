@@ -34,6 +34,7 @@
 #include "FolioCore/FolioInputState.h"
 #include "FolioCore/FolioTerms.h"
 #include "FolioCore/FolioTextElement.h"
+#include "FolioCore/FolioTrace.h"
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Debugger.h>
@@ -637,6 +638,8 @@ bool App::LoadFonts()
 
 bool App::LoadDocumentFromDisk()
 {
+	FOLIO_TRACE_SCOPE("uipreview/LoadDocument");
+
 	document = context->LoadDocument(document_path);
 	if (!document)
 	{
@@ -745,6 +748,8 @@ void App::WriteAssetsWanted()
 
 void App::UpdateContext()
 {
+	FOLIO_TRACE_SCOPE("uipreview/Update");
+
 	context->Update();
 	machines.Tick();
 }
@@ -763,7 +768,10 @@ void App::RenderFrame()
 	UpdateContext();
 	behaviours.UpdateScrollState();
 	Backend::BeginFrame();
-	context->Render();
+	{
+		FOLIO_TRACE_SCOPE("uipreview/Render");
+		context->Render();
+	}
 	KeepAnimatedFiltersDrawing();
 	Backend::EndFrame();
 }

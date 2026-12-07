@@ -42,3 +42,7 @@ compile_commands.json
 # Docs site build output
 /site/_site/
 /site/node_modules/
+
+# Benchmark output, written by scripts/bench.sh
+/Tools/bench/results/
+__pycache__/

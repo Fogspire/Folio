@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import pathlib
 import re
 import shutil
@@ -136,6 +137,7 @@ def uipreview(out: pathlib.Path, runs: int) -> None:
 
 
 def ensure_insights(engine: pathlib.Path) -> None:
+    os.environ["FOLIO_INSIGHTS_EXE"] = str(engine / "Binaries/Win64/UnrealInsights.exe")
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", 8010)) == 0:
             return

@@ -20,22 +20,21 @@ Per case and run:
   *_delta    the same value minus the run's `empty` case (Slate's own cost of an empty viewport, for the ins_ ones)
   updates    for idle cases, how many times Folio updated a document in the window (folio.Invalidation.Trace)
 
-Needs Unreal Insights' MCP server (UnrealInsights.exe -NoUI -Mcp) on localhost:8010.
+Exports with UnrealInsights.exe run headless, one process per trace; FOLIO_INSIGHTS_EXE names it.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import csv
-import io
 import json
+import os
 import pathlib
 import re
 import statistics
+import subprocess
 import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import insights_mcp  # noqa: E402
 
 REGION = "FolioBenchMeasure"
 CSV_COLUMNS = {
@@ -74,33 +73,64 @@ def read_csv(path: pathlib.Path) -> dict[str, float]:
     return out
 
 
-def stats_table(threads: str) -> dict[str, tuple[int, float]]:
-    """Name -> (count, inclusive seconds) for one thread filter, inside the measured region."""
-    text = insights_mcp.call("timer_stats", threads=threads, region=REGION, maxRows=600,
-                             columns="Name,Count,TotalInclusiveTime")
-    body = text.split("\n", 1)[1] if "\n" in text else ""
+THREAD_FILTERS = {
+    # GPU rows ignore the thread filter, so a filter matching no thread returns exactly them.
+    "gpu": "NO_SUCH_THREAD",
+    "game": "GameThread",
+    "render": "RenderThread*",
+    "workers": "*Worker*",
+}
+
+
+def export_stats(trace: pathlib.Path) -> dict[str, pathlib.Path]:
+    """Runs UnrealInsights headless on one trace and exports timer statistics per thread filter, inside the
+    measured region. One process per trace, so traces can be exported in parallel."""
+    exe = os.environ.get("FOLIO_INSIGHTS_EXE")
+    if not exe:
+        raise RuntimeError("set FOLIO_INSIGHTS_EXE to UnrealInsights.exe")
+    out_dir = trace.with_suffix("")
+    out_dir.mkdir(exist_ok=True)
+    outputs = {name: out_dir / f"{name}.csv" for name in THREAD_FILTERS}
+    # A response file, because a command passed on the command line is cut at its first space.
+    commands = "".join(
+        f"TimingInsights.ExportTimerStatistics {outputs[name].as_posix()} -threads=\"{threads}\" "
+        f"-region={REGION} -columns=Name,Count,TotalInclusiveTime -maxTimerCount=600\n"
+        for name, threads in THREAD_FILTERS.items())
+    response = out_dir / "export.rsp"
+    response.write_text(commands, encoding="utf-8")
+    for path in outputs.values():
+        path.unlink(missing_ok=True)
+    subprocess.run([exe, f"-OpenTraceFile={trace.as_posix()}", "-AutoQuit", "-NoUI",
+                    f"-ExecOnAnalysisCompleteCmd=@={response.as_posix()}"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+    return outputs
+
+
+def stats_table(path: pathlib.Path) -> dict[str, tuple[int, float]]:
+    """Name -> (count, inclusive seconds) from one exported statistics file."""
     table: dict[str, tuple[int, float]] = {}
-    for row in csv.DictReader(io.StringIO(body)):
-        name = row.get("Name", "")
-        try:
-            count, incl = int(float(row["Count"])), float(row["Incl"])
-        except (KeyError, ValueError):
-            continue
-        # Identical names on several tracks: keep the larger, which is the one that is this thread's.
-        if name not in table or incl > table[name][1]:
-            table[name] = (count, incl)
+    if not path.is_file():
+        return table
+    with path.open(newline="", encoding="utf-8", errors="replace") as handle:
+        for row in csv.DictReader(handle):
+            name = row.get("Name", "")
+            try:
+                count, incl = int(float(row["Count"])), float(row["Incl"])
+            except (KeyError, ValueError, TypeError):
+                # A timer name with a comma in it splits its row; none of those are ones this reads.
+                continue
+            # Identical names on several tracks: keep the larger, which is the one that is this thread's.
+            if name not in table or incl > table[name][1]:
+                table[name] = (count, incl)
     return table
 
 
 def read_trace(path: pathlib.Path) -> dict[str, float]:
-    insights_mcp.call("open_trace", path=str(path))
-
-    # GPU rows ignore the thread filter, so a filter matching no thread returns exactly them.
-    gpu = stats_table("NO_SUCH_THREAD")
-    game = {k: v for k, v in stats_table("GameThread").items() if k not in gpu}
-    render = {k: v for k, v in stats_table("RenderThread*").items() if k not in gpu}
-    workers = {k: v for k, v in stats_table("*Worker*").items() if k not in gpu}
-
+    files = export_stats(path)
+    gpu = stats_table(files["gpu"])
+    game = {k: v for k, v in stats_table(files["game"]).items() if k not in gpu}
+    render = {k: v for k, v in stats_table(files["render"]).items() if k not in gpu}
+    workers = {k: v for k, v in stats_table(files["workers"]).items() if k not in gpu}
     frames = game.get("FEngineLoop::Tick", (0, 0.0))[0]
     if frames == 0:
         return {}
@@ -142,14 +172,14 @@ def count_updates(log: pathlib.Path) -> dict[str, int]:
 def analyse_run(run_dir: pathlib.Path, log: pathlib.Path | None) -> dict[str, dict[str, float]]:
     updates = count_updates(log) if log and log.is_file() else {}
     cases: dict[str, dict[str, float]] = {}
-    for csv_path in sorted(run_dir.glob("*.csv")):
-        if csv_path.stem in ("load", "memory"):
-            continue
+    csv_paths = [path for path in sorted(run_dir.glob("*.csv")) if path.stem not in ("load", "memory")]
+    traces = [path.with_suffix(".utrace") for path in csv_paths]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        trace_results = list(pool.map(lambda trace: read_trace(trace) if trace.is_file() else {}, traces))
+    for csv_path, trace_result in zip(csv_paths, trace_results):
         case = csv_path.stem
         result = read_csv(csv_path)
-        trace = csv_path.with_suffix(".utrace")
-        if trace.is_file():
-            result.update(read_trace(trace))
+        result.update(trace_result)
         if case in updates:
             result["updates"] = updates[case]
         cases[case] = result

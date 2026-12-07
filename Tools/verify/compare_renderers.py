@@ -89,7 +89,7 @@ def run_preview_shot(uipreview: pathlib.Path, root: pathlib.Path, document: str,
     arguments = [
         str(uipreview), document, "--root", str(root),
         "--size", f"{SIZE[0]}x{SIZE[1]}", "--dp-ratio", str(DP_RATIO),
-        "--no-assets-wanted", "--screenshot", str(out),
+        "--no-assets-wanted", "--no-font-cache", "--screenshot", str(out),
     ]
     result = subprocess.run(arguments, capture_output=True, text=True, timeout=SECONDS, cwd=root)
     if not out.is_file():

@@ -560,8 +560,10 @@ Folio::FMsdfHandle PreviewRenderInterface::CreateAtlasPage(Folio::FMsdfPoint siz
 
 	// Explicitly not sRGB: these channels are distances, not colour. Bilinear because the whole
 	// method depends on interpolating between distances, and clamped because a field has no
-	// meaningful value past its own edge.
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.X, size.Y, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	// meaningful value past its own edge. Zeroed, as the engine's page is: filtering reads the texels
+	// between glyphs, and uninitialised ones make the same document render differently run to run.
+	const std::vector<unsigned char> zeros(size_t(size.X) * size_t(size.Y) * 4, 0);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.X, size.Y, 0, GL_RGBA, GL_UNSIGNED_BYTE, zeros.data());
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

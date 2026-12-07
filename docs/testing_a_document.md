@@ -30,6 +30,8 @@ Non-zero exit means the document is not right.
 
 `--root` is the project directory, and it makes `/UI/...` and `/folio/...` resolve. Getting it wrong is the most common reason nothing appears.
 
+To compare two screenshots pixel for pixel, take both with `--no-font-cache`. The glyph cache holds glyphs from the documents you opened before and packs them in a different order from one run to the next. A few text pixels can then differ by a level.
+
 **[Folio Studio](studio.md)** draws with the same renderer and shows which rule set each property.
 
 ## The checks

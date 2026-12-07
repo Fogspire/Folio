@@ -58,6 +58,8 @@ void PrintUsage(std::FILE* stream)
 		"                        follows the viewport, as Unreal scales a resized game window\n"
 		"  --dp-reference <N>    Shortest side that means a ratio of 1 (default 1080)\n"
 		"  --root <DIR>          Directory paths resolve against (default: derived)\n"
+		"  --no-font-cache       Generate every glyph instead of reading the glyph cache. Text\n"
+		"                        pixels can then be compared exactly between runs\n"
 		"  --font <FILE>         Register a font face. Repeatable. No typeface is bundled;\n"
 		"                        when omitted, fonts under <root>/UI/fonts are used, then\n"
 		"                        the engine's Roboto\n"

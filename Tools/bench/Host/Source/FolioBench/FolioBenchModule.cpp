@@ -10,6 +10,7 @@
 #include "FolioMarkerDocument.h"
 #include "FolioModule.h"
 #include "FolioThreading.h"
+#include "FolioWidget.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -37,6 +38,9 @@ namespace FolioBench
 		TStrongObjectPtr<UUserWidget> Screen;
 		TStrongObjectPtr<UBenchPartyModel> Party;
 		UBenchUmgParty* UmgParty = nullptr;
+		/** folio_party_direct: the widget whose bar transforms are set from C++, and the ids to set them by. */
+		UFolioWidget* DirectParty = nullptr;
+		TArray<FString> DirectIds;
 		TArray<TWeakObjectPtr<AActor>> Markers;
 		TArray<TStrongObjectPtr<UBenchNameplateModel>> Nameplates;
 		bool bBusyMarkers = false;
@@ -197,6 +201,19 @@ namespace FolioBench
 		{
 			AddScreen<UBenchUmgPause>();
 		}
+		else if (Case.StartsWith(TEXT("folio_party_direct")))
+		{
+			UBenchFolioScreen* Screen = AddScreen<UBenchFolioScreen>();
+			Screen->Setup(TEXT("UI/bench/party_frames_direct.rml"), TEXT("party_frames"), MakeParty(), /*bInteractive*/ false,
+				EFolioUpdateThread::GameThread);
+			Scene.DirectParty = Screen->GetDocument();
+			for (int32 Index = 0; Index < Scene.Party->Members.Num(); ++Index)
+			{
+				Scene.DirectIds.Add(FString::Printf(TEXT("hfill-%d"), Index));
+				Scene.DirectIds.Add(FString::Printf(TEXT("heal-%d"), Index));
+				Scene.DirectIds.Add(FString::Printf(TEXT("rfill-%d"), Index));
+			}
+		}
 		else if (Case.StartsWith(TEXT("folio_party")))
 		{
 			const EFolioUpdateThread Thread = Case.Contains(TEXT("_worker")) ? EFolioUpdateThread::Worker : EFolioUpdateThread::GameThread;
@@ -248,6 +265,25 @@ namespace FolioBench
 			if (Scene.UmgParty)
 			{
 				Scene.UmgParty->Apply(DeltaSeconds);
+			}
+			if (Scene.DirectParty)
+			{
+				TRACE_CPUPROFILER_EVENT_SCOPE(FolioBench::DirectParty);
+				const TArray<FBenchPartyMember>& Members = Scene.Party->Members;
+				for (int32 Index = 0; Index < Members.Num(); ++Index)
+				{
+					const FBenchPartyMember& Member = Members[Index];
+					const bool bAlive = Member.State == TEXT("alive");
+					Scene.DirectParty->SetElementTransform(Scene.DirectIds[Index * 3], FVector2D::ZeroVector,
+						FVector2D(Member.Health, 1.0));
+					if (bAlive)
+					{
+						Scene.DirectParty->SetElementTransform(Scene.DirectIds[Index * 3 + 1], FVector2D(Member.Health * 100.0, 0.0),
+							FVector2D(Member.Incoming, 1.0), /*bTranslationInPercent*/ true);
+					}
+					Scene.DirectParty->SetElementTransform(Scene.DirectIds[Index * 3 + 2], FVector2D::ZeroVector,
+						FVector2D(bAlive ? Member.Resource : 0.0f, 1.0));
+				}
 			}
 		}
 		if (Scene.bBusyMarkers)
@@ -562,7 +598,7 @@ namespace FolioBench
 	FAutoConsoleCommand RunCommand(TEXT("bench.Run"),
 		TEXT("bench.Run <label> <case,case,...> [measure s] [settle s] [stay]. Cases: empty, folio_pause, umg_pause, "
 			"folio_party, umg_party, markers_idle_N, markers_busy_N, shot_<recipe>. Suffixes on the screen cases: _gi turns on Slate "
-			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _perdraw turns off folio.Paint.SingleElement, _tween eases the UMG party bars over 0.15 s."),
+			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _perdraw turns off folio.Paint.SingleElement, _tween eases the UMG party bars over 0.15 s; folio_party_direct sets the Folio bars from C++."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&StartRun));
 	FAutoConsoleCommand ShowCommand(TEXT("bench.Show"), TEXT("bench.Show <case>. Puts one case up and leaves it."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)

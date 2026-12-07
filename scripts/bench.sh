@@ -7,8 +7,8 @@
 #   ./scripts/bench.sh --host X:/FolioHosts/FolioBench
 #   ./scripts/bench.sh --host X:/FolioHosts/FolioBench --runs 1 --steps capture,analyze,report
 #
-# The host is a project outside this checkout. It is created if missing, with Plugins/Folio, Source, UI/mock
-# and UI/recipes linked back here, so the bench always measures the working tree.
+# The host is a project outside this checkout. It is created if missing, with Plugins/Folio, Source, UI/mock,
+# UI/recipes and UI/bench linked back here, so the bench always measures the working tree.
 
 set -euo pipefail
 
@@ -54,6 +54,7 @@ link "$host/Source" "$repo_root/Tools/bench/Host/Source"
 link "$host/Plugins/Folio" "$repo_root"
 link "$host/UI/mock" "$repo_root/UI/mock"
 link "$host/UI/recipes" "$repo_root/rcss/recipes"
+link "$host/UI/bench" "$repo_root/Tools/bench/Host/UI"
 
 [[ -n "$engine" ]] || engine="$(folio_resolve_engine "$host")"
 engine="$(cygpath -m "$engine")"

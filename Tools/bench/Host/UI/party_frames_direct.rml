@@ -1,0 +1,206 @@
+<rml>
+<!-- The party_frames recipe with the bars' transforms set from C++ (UFolioWidget::SetElementTransform) instead of bound, for the bench's folio_party_direct case. -->
+<head>
+	<meta name="folio-size" content="960x200"/>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		/*
+		 * Party and raid frames: one frame per member, five to a row, with health, a resource bar, a role
+		 * icon and the heal on its way drawn ahead of the health. Dead, offline and out-of-range members
+		 * read differently at a glance. Clicking a frame, or focusing it with the pad or the arrows,
+		 * targets that member.
+		 *
+		 * The "party_frames" model this expects:
+		 *
+		 *   Members   array   one row per member, in frame order:
+		 *     Name        string  shown and read aloud
+		 *     Role        string  "tank", "healer" or "damage"
+		 *     Health      float   0 to 1
+		 *     Incoming    float   0 to 1, heals on their way, drawn after the health. Clamped to the bar
+		 *     Resource    float   0 to 1, the bar under the health
+		 *     ResourceKind string "mana", "energy" or "rage", which colours that bar
+		 *     State       string  "alive", "dead" or "offline"
+		 *     bInRange    bool    within reach of the player's abilities; out of range dims the frame
+		 *     bTarget     bool    the player's current target
+		 *     HealthText  string  what is printed on the right: "84%", "-3.2k"
+		 *   Target(i)   command  a frame was clicked or focused
+		 *
+		 * Each frame's id is "party-<index>", so the game can put focus on one with FocusElement.
+		 *
+		 * Bars are fixed boxes scaled with transform, so a health change moves no layout. The health, the
+		 * incoming heal and the empty part never overlap, and out of range dims colours rather than
+		 * setting opacity, because opacity on the frame would draw its bars through each other.
+		 * docs/tutorials/party_frames.md fills the model.
+		 */
+		body {
+			background-color: transparent;
+			pointer-events: none;
+		}
+
+		.party-frames {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			/* Five frames, four gaps and the padding. Frames are sized in rem, so they grow with the text. */
+			box-sizing: border-box;
+			width: calc(44rem + 56dp);
+			gap: 8dp 8dp;
+			padding: 12dp;
+			pointer-events: auto;
+		}
+
+		.party-frames-member {
+			position: relative;
+			width: 8.8rem;
+			padding: 6dp 8dp;
+			border-radius: 6dp;
+			background-color: #121218e6;
+			nav: auto;
+		}
+
+		/* Grids do not wrap: the outer edges stop. Five to a row, so the edges are every fifth frame. */
+		.party-frames-member:nth-child(5n+1)    { nav-left: none; }
+		.party-frames-member:nth-child(5n)      { nav-right: none; }
+		.party-frames-member:nth-child(-n+5)    { nav-up: none; }
+		.party-frames-member:nth-last-child(-n+5) { nav-down: none; }
+
+		.party-frames-member.party-frames-target { border-color: #e8e8f0; }
+		.party-frames-member:focus-visible { border-color: #f0c674; }
+
+		.party-frames-top {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			min-height: 22dp;
+		}
+
+		.party-frames-role {
+			flex: 0 0 auto;
+			width: 16dp;
+			height: 16dp;
+			margin-right: 6dp;
+			color: #c8c8d4;
+			path-fill: #c8c8d4;
+			path-width: 0dp;
+		}
+		.party-frames-role.party-frames-damage { path-fill: transparent; path-width: 2dp; path-cap: round; }
+
+		.party-frames-name {
+			flex: 1 1 0;
+			font-size: 0.75rem;
+			font-weight: bold;
+			color: #e8e8f0;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.party-frames-value {
+			flex: 0 0 auto;
+			margin-left: 6dp;
+			font-size: 0.7rem;
+			font-weight: bold;
+			color: #c8c8d4;
+		}
+
+		.party-frames-health {
+			position: relative;
+			height: 14dp;
+			margin-top: 3dp;
+			border-radius: 3dp;
+			background-color: #2a2a33;
+			overflow: hidden;
+		}
+
+		.party-frames-fill, .party-frames-incoming {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 100%;
+			height: 100%;
+			transform-origin: 0% 50%;
+		}
+		.party-frames-fill     { background-color: #3fae55; transition: transform 0.15s cubic-out; }
+		.party-frames-incoming { background-color: #9be3a8; }
+
+		.party-frames-resource {
+			position: relative;
+			height: 5dp;
+			margin-top: 3dp;
+			border-radius: 2dp;
+			background-color: #2a2a33;
+			overflow: hidden;
+		}
+		.party-frames-resource .party-frames-fill        { background-color: #4f8dff; }
+		.party-frames-resource .party-frames-fill.party-frames-energy { background-color: #f2d24b; }
+		.party-frames-resource .party-frames-fill.party-frames-rage   { background-color: #e0424a; }
+
+		/* Out of range: every colour drops toward the frame, nothing turns see-through. */
+		.party-frames-far .party-frames-name, .party-frames-far .party-frames-value         { color: #8a8a99; }
+		.party-frames-far .party-frames-role                      { color: #6a6a78; path-fill: #6a6a78; }
+		.party-frames-far .party-frames-role.party-frames-damage               { path-fill: transparent; }
+		.party-frames-far .party-frames-health .party-frames-fill              { background-color: #2f5a39; }
+		.party-frames-far .party-frames-incoming                  { background-color: #46624c; }
+		.party-frames-far .party-frames-resource .party-frames-fill            { background-color: #34466a; }
+		.party-frames-far .party-frames-resource .party-frames-fill.party-frames-energy     { background-color: #6a6236; }
+		.party-frames-far .party-frames-resource .party-frames-fill.party-frames-rage       { background-color: #6a3337; }
+
+		.party-frames-dead .party-frames-health, .party-frames-offline .party-frames-health { background-color: #3a1f22; }
+		.party-frames-offline .party-frames-health                { background-color: #26262e; }
+		.party-frames-dead .party-frames-value                    { color: #ff8a82; }
+		.party-frames-offline .party-frames-name, .party-frames-offline .party-frames-value { color: #8a8a99; }
+		.party-frames-offline .party-frames-role                  { color: #6a6a78; path-fill: #6a6a78; }
+		.party-frames-offline .party-frames-role.party-frames-damage           { path-fill: transparent; }
+
+		@media (theme: reduced-motion)
+		{
+			.party-frames-fill { transition: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.party-frames-member          { background-color: #000000; }
+			.party-frames-member.party-frames-target   { border-color: #ffffff; }
+			.party-frames-name, .party-frames-value   { color: #ffffff; }
+			.party-frames-far .party-frames-name, .party-frames-far .party-frames-value, .party-frames-offline .party-frames-name, .party-frames-offline .party-frames-value { color: #c6c6d2; }
+		}
+	</style>
+</head>
+
+<body data-model="party_frames">
+	<div class="party-frames">
+		<div class="party-frames-member focusable" data-for="m : Members" autofocus
+			data-attr-id="'party-' + it_index"
+			data-attr-folio-label="m.Name"
+			data-class-party-frames-target="m.bTarget"
+			data-class-party-frames-far="!m.bInRange &amp;&amp; m.State == 'alive'"
+			data-class-party-frames-dead="m.State == 'dead'"
+			data-class-party-frames-offline="m.State == 'offline'"
+			data-event-focus="Target(it_index)"
+			data-event-click="Target(it_index)">
+			<div class="party-frames-top">
+				<path class="party-frames-role" viewbox="0 0 24 24" data-if="m.Role == 'tank'"
+					d="M 12 2 L 20 5 V 11 C 20 16 16.5 19.8 12 22 C 7.5 19.8 4 16 4 11 V 5 Z"/>
+				<path class="party-frames-role" viewbox="0 0 24 24" data-if="m.Role == 'healer'"
+					d="M 9 3 H 15 V 9 H 21 V 15 H 15 V 21 H 9 V 15 H 3 V 9 H 9 Z"/>
+				<path class="party-frames-role party-frames-damage" viewbox="0 0 24 24" data-if="m.Role == 'damage'"
+					d="M 20 4 L 9 15 M 6 12 L 12 18 M 9 15 L 4.5 19.5"/>
+				<span class="party-frames-name">{{ m.Name }}</span>
+				<span class="party-frames-value" data-if="m.State == 'alive'">{{ m.HealthText }}</span>
+				<span class="party-frames-value" data-if="m.State == 'dead'" data-loc="party_dead">Dead</span>
+				<span class="party-frames-value" data-if="m.State == 'offline'" data-loc="party_offline">Offline</span>
+			</div>
+			<div class="party-frames-health">
+				<div class="party-frames-fill" data-attr-id="'hfill-' + it_index"></div>
+				<div class="party-frames-incoming" data-if="m.State == 'alive'" data-attr-id="'heal-' + it_index"></div>
+			</div>
+			<div class="party-frames-resource">
+				<div class="party-frames-fill"
+					data-class-party-frames-energy="m.ResourceKind == 'energy'"
+					data-class-party-frames-rage="m.ResourceKind == 'rage'"
+					data-attr-id="'rfill-' + it_index"></div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

@@ -24,6 +24,8 @@ public:
 	void Setup(const FString& DocumentPath, const FString& ModelName, UObject* Model, bool bInteractive,
 		EFolioUpdateThread UpdateThread);
 
+	UFolioWidget* GetDocument() const { return Document; }
+
 protected:
 	virtual void NativeOnInitialized() override;
 

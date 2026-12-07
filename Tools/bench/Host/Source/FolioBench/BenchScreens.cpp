@@ -334,8 +334,10 @@ void UBenchUmgParty::Build()
 			return Fill;
 		};
 		AddFill(Health, Hex(Track), 3.0f);
-		Out.HealthFill = AddFill(Health, Hex(bFar ? TEXT("2f5a39") : TEXT("3fae55")), 0.0f);
-		Out.Incoming = AddFill(Health, Hex(bFar ? TEXT("46624c") : TEXT("9be3a8")), 0.0f);
+		// Rounded like their track. The recipe clips its fills to the track's rounded shape, which UMG cannot do without a
+		// material, so this is the nearest a C++ UMG HUD gets: the ends round as the track's do.
+		Out.HealthFill = AddFill(Health, Hex(bFar ? TEXT("2f5a39") : TEXT("3fae55")), 3.0f);
+		Out.Incoming = AddFill(Health, Hex(bFar ? TEXT("46624c") : TEXT("9be3a8")), 3.0f);
 		Out.Incoming->SetVisibility(bAlive ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 
 		// Resource.
@@ -349,7 +351,7 @@ void UBenchUmgParty::Build()
 		ResourceBox->SetContent(Resource);
 		Column->AddChildToVerticalBox(ResourceBox)->SetPadding(FMargin(0, 3, 0, 0));
 		AddFill(Resource, Hex(TEXT("2a2a33")), 2.0f);
-		Out.ResourceFill = AddFill(Resource, Hex(ResourceColour), 0.0f);
+		Out.ResourceFill = AddFill(Resource, Hex(ResourceColour), 2.0f);
 	}
 
 	bBuilt = true;

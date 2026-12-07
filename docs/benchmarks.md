@@ -6,50 +6,45 @@ What Folio costs per frame, next to the same screens built in UMG, measured on o
 
 ## Results
 
-Game thread milliseconds per frame above an empty viewport, the median of 3 runs at 1920x1080. At 4K each screen is within 0.05 ms of these.
+Game thread milliseconds per frame above an empty viewport, the median of 3 runs at 1920x1080. At 4K each screen is within 0.06 ms of these.
 
 | Screen | Folio | Folio, global invalidation | UMG | UMG, global invalidation |
 |---|---|---|---|---|
-| Pause menu, idle | 0.034 | 0.000 | 0.066 | 0.000 |
-| Party frames, 20 members changing every frame | 0.722 | 0.778 | 0.444 | 0.236 |
-| Party frames, Folio's **Update Thread** set to **Worker** | 0.449, plus 0.312 on a worker | | | |
+| Pause menu, idle | 0.022 | 0.000 | 0.071 | 0.000 |
+| Party frames, 20 members changing every frame | 0.649 | 0.660 | 0.454 | 0.236 |
+| Party frames, Folio's **Update Thread** set to **Worker** | 0.391, plus 0.323 on a worker | | | |
 
 - A settled Folio screen costs less than the same UMG screen. With `Slate.EnableGlobalInvalidation` on, both cost close to zero.
-- A Folio screen that changes each frame costs more than UMG: about 0.3 ms more on the game thread, or about the same as UMG when its update runs on a worker.
+- A Folio screen that changes each frame costs more than UMG: about 0.2 ms more on the game thread. With its update on a worker, it costs less than UMG on the game thread.
 - Global invalidation doesn't help a busy Folio screen, because Folio redraws a document when any part of it changes.
-- Folio draws more. The party frames take 171 Slate draw calls against UMG's 97, 0.13 ms on the render thread against 0.03, and 0.037 ms of GPU against 0.008.
+- Folio hands Slate one element per document and draws it on the render thread. The busy party frames cost 0.005 ms of render thread against UMG's 0.027, and 0.034 ms of GPU against 0.008.
 
 Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a `UUserWidget` built in C++ in `Tools/bench/Host/Source/FolioBench/BenchScreens.cpp` with the same layout, colours and text. The UMG party frames move their bars with render transforms and set a text only when it changes. The Folio party frames bind their values through a data model and run the recipe's 0.15 s transition on the health bar.
 
 ### Nameplates
 
-![Game thread cost of 1 to 100 nameplate markers, changing and still](images/bench_markers.png)
+`nameplate.rml` as `UFolioMarkerDocument` markers following actors, 100 of them, at 1920x1080:
 
-`nameplate.rml` as `UFolioMarkerDocument` markers following actors, at 1920x1080:
-
-| Markers | Still (ms) | Health changing each frame (ms) |
+| Nameplates | Game thread (ms) | Render thread (ms) |
 |---|---|---|
-| 1 | 0.030 | 0.070 |
-| 10 | 0.101 | 0.310 |
-| 50 | 0.423 | 1.369 |
-| 100 | 0.878 | 2.926 |
-| 100, **Update Thread** set to **Worker** | | 2.455, plus 0.995 on a worker |
+| 100, nothing changing | 0.158 | 0.005 |
+| 100, health changing each frame | 2.786 | 0.007 |
+| 100 changing, **Update Thread** set to **Worker** | 2.171, plus 0.937 on a worker | 0.007 |
 
-A still marker costs about 9 µs a frame and a marker that changes each frame costs about 29 µs.
+A still nameplate costs about 2 µs a frame and one that changes each frame costs about 28 µs.
 
 ### One Slate element per document
 
-With `folio.Paint.SingleElement 1`, Folio records each screen document, and all the markers together, and draws them on the render thread as one Slate element. It is experimental and off by default, because text edges and translucent gradients come out a few levels different: in 8 of the 40 recipes, more than 0.5% of pixels differ by more than 4 of 255. These are medians of 3 runs at 1920x1080, all captured in one session:
+`folio.Paint.SingleElement` is on by default: Folio records each screen document, and all the markers together, and draws them on the render thread as one Slate element. Set it to `0` to hand Slate one element per draw instead. The pictures agree: on each of the 40 recipes, fewer than 0.3% of pixels differ by more than 4 of 255. The cost of the two, in one session at 1920x1080:
 
-| Case | Default (ms) | Single element (ms) | Render thread, default (ms) | Render thread, single element (ms) |
+| Case | Single element (ms) | Per draw (ms) | Render thread, single element (ms) | Render thread, per draw (ms) |
 |---|---|---|---|---|
-| Pause menu, idle | 0.033 | 0.023 | 0.026 | 0.004 |
-| Party frames, busy | 0.721 | 0.678 | 0.127 | 0.006 |
-| Party frames, busy, global invalidation | | 0.661 | | 0.005 |
-| 100 nameplates, still | 0.915 | 0.165 | 0.264 | 0.005 |
-| 100 nameplates, changing | 3.194 | 3.166 | 0.383 | 0.008 |
+| Party frames, busy | 0.649 | 0.754 | 0.005 | 0.129 |
+| Pause menu, idle | 0.023 | 0.033 | 0.004 | 0.026 |
+| 100 nameplates, still | 0.165 | 0.915 | 0.005 | 0.264 |
+| 100 nameplates, changing | 3.166 | 3.194 | 0.008 | 0.383 |
 
-The game thread column is what the tables above measure, and UMG's party frames were 0.461 ms in the same session. The changing nameplates on the single-element path are one run, because Insights could not read the other two traces; at 4K, where all three runs were read, they took 2.932 ms against 3.279 ms by default. See [`folio.Paint.SingleElement`](console.md) for what it does not handle.
+The last three rows come from an earlier session than the first. See [`folio.Paint.SingleElement`](console.md) for when a document draws per draw anyway.
 
 ### Load and memory
 

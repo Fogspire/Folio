@@ -71,6 +71,22 @@ Over the 40 recipes, with their mock data, at 1920x1080:
 
 The per-recipe numbers, and `uipreview`'s update and render times for each, are in `Tools/bench/results/summary.md` after a run.
 
+### What the memory is
+
+A memory trace of 50 party frames documents, loaded and laid out but not drawn, found 886 KB of heap per document still live at the end. Fonts, glyph atlas pages, images and the theme's files are loaded once and shared, so they are not in it.
+
+| Part | KB per document |
+|---|---|
+| Elements, with their style state and decorator state | 369 |
+| Data binding: views, their compiled expressions and addresses | 258 |
+| The document's own copy of its stylesheet | 184 |
+| Layout results kept for reuse | 42 |
+| Layout, and allocations with no RmlUi or Folio frame | 33 |
+
+Drawing a document adds its geometry. The party frames are about 4,800 vertices and 15,000 indices, which is roughly 270 KB of compiled geometry. With `folio.Paint.SingleElement` on, each recording is about another 210 KB.
+
+To trace a recipe yourself, run `bench.Memory <label> 50 <recipe>` with `-trace=memory,bookmark` and export the allocations live between the `FolioMemoryA` and `FolioMemoryB` bookmarks with `MemoryInsights.ExportAllocs -Rule=AaBf`.
+
 ### Sharpness
 
 ![The speedometer dial at 1080p with its pixels doubled, beside the same dial at 4K](images/bench_sharpness.png)

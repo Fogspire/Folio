@@ -5,7 +5,7 @@ import {
 } from '../edit/fsm';
 import type { Range } from '../edit/rcss';
 import { basename, extension, relativeTo } from '../paths';
-import { createFile, engine, getModel, openFile, peekModel, replaceText, resolveSourcePath, select, setHover, store } from '../session';
+import { clockWatchers, createFile, engine, getModel, openFile, peekModel, replaceText, resolveSourcePath, select, setHover, store } from '../session';
 
 /** How often the panel reads the running machines, often enough to watch a transition land. */
 const POLL_MS = 150;
@@ -507,7 +507,12 @@ export function MachinePanel() {
 		const read = () => setRunning(engine.isOpen ? engine.machines() : []);
 		read();
 		const timer = window.setInterval(read, POLL_MS);
-		return () => window.clearInterval(timer);
+		// The preview shows the machine stepping, so the document keeps running behind a hidden canvas tab.
+		++clockWatchers.value;
+		return () => {
+			--clockWatchers.value;
+			window.clearInterval(timer);
+		};
 	}, [open, revision]);
 
 	// The document's own <machine> elements are sources too, so its text is followed like a file's.

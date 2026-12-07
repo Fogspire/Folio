@@ -182,6 +182,9 @@ store.subscribe(() => {
 
 /** The scale the canvas is drawn at right now, which is what "fit" currently comes to. */
 export const canvasScale = { value: 1 };
+
+/** How many panels need the document's clock running while the canvas tab is hidden behind another. */
+export const clockWatchers = { value: 0 };
 export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 8;
 

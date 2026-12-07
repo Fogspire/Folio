@@ -627,13 +627,48 @@ select {
 	color: var(--text-dim);
 }
 
+/* The bar and the track rows share these columns, so a key sits under the scrub position for its time. */
+.toolbar.timeline,
+.timeline-track {
+	display: grid;
+	grid-template-columns: 220px 108px 1fr 56px 110px;
+	gap: 8px;
+}
+
+.toolbar.timeline {
+	overflow-y: hidden;
+	scrollbar-gutter: stable;
+}
+
+.timeline .button {
+	justify-self: start;
+}
+
 .timeline .timeline-scrub {
-	flex: 1;
+	-webkit-appearance: none;
+	appearance: none;
 	min-width: 80px;
+	height: 18px;
+	margin: 0;
+	background: transparent;
+}
+
+.timeline .timeline-scrub::-webkit-slider-runnable-track {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--bg-window);
+}
+
+/* As thin as the playhead below it, so the scrub's ends are the lanes' ends. */
+.timeline .timeline-scrub::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 2px;
+	height: 16px;
+	margin-top: -6px;
+	background: var(--accent);
 }
 
 .timeline .timeline-time {
-	width: 56px;
 	font-family: var(--mono);
 	color: var(--text-dim);
 	text-align: right;
@@ -2746,6 +2781,7 @@ select {
 	flex: none;
 	max-height: 200px;
 	overflow-y: auto;
+	scrollbar-gutter: stable;
 	padding: 4px 10px 6px;
 	border-bottom: 1px solid var(--line);
 	background: var(--bg-panel);
@@ -2756,10 +2792,7 @@ select {
 }
 
 .timeline-track {
-	display: grid;
-	grid-template-columns: 220px 108px 1fr;
 	align-items: center;
-	gap: 8px;
 	height: 26px;
 }
 

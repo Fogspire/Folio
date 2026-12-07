@@ -13,7 +13,7 @@ import { BACKGROUNDS } from '../settings';
 import { TimelineTracks } from './TimelineTracks';
 import { ColourPicker } from '../ColourPicker';
 import {
-	advanceTimeline, canvasScale, changedPlayerSettings, ColourVision, copyLibraryDocument, DEFAULT_PLAYER, discoverThemes, documentRootPath, engine, findNode,
+	advanceTimeline, canvasScale, clockWatchers, changedPlayerSettings, ColourVision, copyLibraryDocument, DEFAULT_PLAYER, discoverThemes, documentRootPath, engine, findNode,
 	isLibraryDocument, MIN_ZOOM, restart, seekTimeline, select, setCulture, setEditing, setHover, setPlayer, setRenderScale, setTimelinePlaying, setViewport, setZoom, store,
 	toggleTimeline, updateSettings,
 } from '../session';
@@ -914,7 +914,8 @@ export function CanvasPanel(props: IDockviewPanelProps) {
 			handle = requestAnimationFrame(tick);
 			const elapsed = last ? (time - last) / 1000 : 0;
 			last = time;
-			if (!engine.isOpen || document.visibilityState !== 'visible' || !props.api.isVisible) return;
+			if (!engine.isOpen || document.visibilityState !== 'visible') return;
+			if (!props.api.isVisible && clockWatchers.value === 0) return;
 			// The timeline owns the clock while it is open, and draws only when it moves.
 			if (store.get().timeline) advanceTimeline(elapsed);
 			else engine.frame(time / 1000);

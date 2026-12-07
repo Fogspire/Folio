@@ -29,13 +29,13 @@ expect(byAttribute('id', 'new_game').text.includes('Begin & Play'), 'canvas show
 expect(store.get().selection === idOf('id', 'new_game'), 'selection survives a text edit');
 
 // A value that a rule of the document already sets is changed where it is written.
-session.select(idOf('class', 'menu-shell'));
+session.select(idOf('class', 'main-menu-shell'));
 let inspection = store.get().inspection;
 let target = edit.defaultTarget(inspection, 'width');
-expect(target.kind === 'rule' && target.rule === '.menu-shell', 'width targets the rule that sets it');
+expect(target.kind === 'rule' && target.rule === '.main-menu-shell', 'width targets the rule that sets it');
 await edit.setStyle(inspection.id, 'width', '520dp', target);
-expect(text().includes('.menu-shell { width: 520dp; }'), 'rule value changed in place');
-expect(Math.round(byAttribute('class', 'menu-shell').rect[2]) === 520, 'canvas reflects the new width');
+expect(text().includes('.main-menu-shell { width: 520dp; }'), 'rule value changed in place');
+expect(Math.round(byAttribute('class', 'main-menu-shell').rect[2]) === 520, 'canvas reflects the new width');
 
 // A property nothing of the project's sets yet goes to a new rule in the document's own style block.
 session.select(idOf('id', 'continue'));
@@ -73,7 +73,7 @@ await edit.setElementAttribute(idOf('id', 'load'), 'data-if', 'saves > 0');
 expect(text().includes('data-if="saves > 0"') || text().includes('data-if="saves &gt; 0"'), 'attribute added');
 
 // A drag on the canvas: the build label is pinned from the right and bottom, and stays so.
-const build = byAttribute('class', 'build');
+const build = byAttribute('class', 'main-menu-build');
 session.select(build.id);
 await wait(100);
 const overlay = document.querySelector('.overlay');
@@ -89,20 +89,20 @@ await wait(100);
 await capture(studio.shots + '/studio-drag.png');
 window.dispatchEvent(new MouseEvent('mouseup', at(cx - 100, cy - 50)));
 await wait(300);
-const rule = /\.build \{([^}]*)\}/.exec(text())[1];
-log('     .build {' + rule + '}');
+const rule = /\.main-menu-build \{([^}]*)\}/.exec(text())[1];
+log('     .main-menu-build {' + rule + '}');
 const right = Number(/right: (\d+)dp;/.exec(rule)?.[1]);
 const bottom = Number(/bottom: (\d+)dp;/.exec(rule)?.[1]);
 // A screen pixel is about two document pixels at this zoom, which is the grain a drag has.
 expect(Math.abs(right - 124) <= 2 && Math.abs(bottom - 70) <= 2, 'drag moved right and bottom by the distance dragged, in whole dp');
 expect(!/left:|top:/.test(rule), 'and did not pin the element from a second side');
-const moved = byAttribute('class', 'build');
+const moved = byAttribute('class', 'main-menu-build');
 expect(Math.abs(moved.rect[0] - (build.rect[0] - 100)) <= 2.5 && Math.abs(moved.rect[1] - (build.rect[1] - 50)) <= 2.5, 'the element is where it was dropped');
 
 // A resize writes each side where it is set: the width in its rule, the height in the style attribute.
-const shell = idOf('class', 'menu-shell');
+const shell = idOf('class', 'main-menu-shell');
 await edit.setStyle(shell, 'height', '400dp', { kind: 'inline' });
-session.select(idOf('class', 'menu-shell'));
+session.select(idOf('class', 'main-menu-shell'));
 await wait(150);
 const corner = document.querySelector('.handle-se').getBoundingClientRect();
 const grab = (x, y) => ({ clientX: x, clientY: y, button: 0, buttons: 1, bubbles: true });
@@ -111,24 +111,24 @@ document.querySelector('.handle-se').dispatchEvent(new MouseEvent('mousedown', g
 window.dispatchEvent(new MouseEvent('mousemove', grab(hx + 20 * scale, hy + 30 * scale)));
 window.dispatchEvent(new MouseEvent('mouseup', grab(hx + 20 * scale, hy + 30 * scale)));
 await wait(400);
-expect(/\.menu-shell \{ width: 5(3[7-9]|4[0-3])dp; \}/.test(text()), 'resized width stays in the rule that sets it: ' + /\.menu-shell \{[^}]*\}/.exec(text())[0]);
-expect(/class="menu-shell" style="height: 4(2[7-9]|3[0-3])dp;"/.test(text()), 'resized height lands in the style attribute that sets it: ' + /<div class="menu-shell"[^>]*>/.exec(text())[0]);
+expect(/\.main-menu-shell \{ width: 5(3[7-9]|4[0-3])dp; \}/.test(text()), 'resized width stays in the rule that sets it: ' + /\.main-menu-shell \{[^}]*\}/.exec(text())[0]);
+expect(/class="main-menu-shell" style="height: 4(2[7-9]|3[0-3])dp;"/.test(text()), 'resized height lands in the style attribute that sets it: ' + /<div class="main-menu-shell"[^>]*>/.exec(text())[0]);
 
 // Shift writes the size to this element alone, leaving the rule it shares untouched.
-const ruleBefore = /\.menu-shell \{[^}]*\}/.exec(text())[0];
+const ruleBefore = /\.main-menu-shell \{[^}]*\}/.exec(text())[0];
 const corner2 = document.querySelector('.handle-se').getBoundingClientRect();
 const [sx, sy] = [corner2.left + corner2.width / 2, corner2.top + corner2.height / 2];
 document.querySelector('.handle-se').dispatchEvent(new MouseEvent('mousedown', { ...grab(sx, sy), shiftKey: true }));
 window.dispatchEvent(new MouseEvent('mousemove', { ...grab(sx + 20 * scale, sy), shiftKey: true }));
 window.dispatchEvent(new MouseEvent('mouseup', grab(sx + 20 * scale, sy)));
 await wait(400);
-expect(/\.menu-shell \{[^}]*\}/.exec(text())[0] === ruleBefore, 'a Shift resize leaves the shared rule alone');
-expect(/class="menu-shell" style="height: 4(2[7-9]|3[0-3])dp; width: 5(5[6-9]|6[0-4])dp;"/.test(text()), 'and writes the width to the element: ' + /<div class="menu-shell"[^>]*>/.exec(text())[0]);
+expect(/\.main-menu-shell \{[^}]*\}/.exec(text())[0] === ruleBefore, 'a Shift resize leaves the shared rule alone');
+expect(/class="main-menu-shell" style="height: 4(2[7-9]|3[0-3])dp; width: 5(5[6-9]|6[0-4])dp;"/.test(text()), 'and writes the width to the element: ' + /<div class="main-menu-shell"[^>]*>/.exec(text())[0]);
 
 // With the preference off, Shift is ignored and the size goes to the rule as usual.
 studio.session.updateSettings({ shiftResize: false });
 await edit.setStyle(shell, 'width', null, { kind: 'inline' });
-session.select(idOf('class', 'menu-shell'));
+session.select(idOf('class', 'main-menu-shell'));
 await wait(150);
 const corner3 = document.querySelector('.handle-se').getBoundingClientRect();
 const [tx, ty] = [corner3.left + corner3.width / 2, corner3.top + corner3.height / 2];
@@ -136,7 +136,7 @@ document.querySelector('.handle-se').dispatchEvent(new MouseEvent('mousedown', {
 window.dispatchEvent(new MouseEvent('mousemove', { ...grab(tx + 20 * scale, ty), shiftKey: true }));
 window.dispatchEvent(new MouseEvent('mouseup', grab(tx + 20 * scale, ty)));
 await wait(400);
-expect(/\.menu-shell \{ width: 5(5[6-9]|6[0-4])dp; \}/.test(text()) && !/class="menu-shell" style="[^"]*width/.test(text()), 'with Shift resizing turned off, Shift resizes through the rule as usual: ' + /\.menu-shell \{[^}]*\}/.exec(text())[0]);
+expect(/\.main-menu-shell \{ width: 5(5[6-9]|6[0-4])dp; \}/.test(text()) && !/class="main-menu-shell" style="[^"]*width/.test(text()), 'with Shift resizing turned off, Shift resizes through the rule as usual: ' + /\.main-menu-shell \{[^}]*\}/.exec(text())[0]);
 studio.session.updateSettings({ shiftResize: true });
 
 // A resize that lands in a rule other elements share says how many it changed.
@@ -162,10 +162,10 @@ await wait(600);
 expect(store.get().status === 'Resized this element alone: its height no longer follows .btn-wide, which 4 other elements still share', 'a Shift resize says which shared rule it left: ' + store.get().status);
 
 // A move with the button no longer held ends the gesture rather than dragging on.
-session.select(idOf('class', 'build'));
+session.select(idOf('class', 'main-menu-build'));
 await wait(150);
 const before = text();
-const label = byAttribute('class', 'build');
+const label = byAttribute('class', 'main-menu-build');
 overlay.dispatchEvent(new MouseEvent('mousedown', at(label.rect[0] + 4, label.rect[1] + 4)));
 window.dispatchEvent(new MouseEvent('mousemove', { ...at(label.rect[0] - 60, label.rect[1] - 60), buttons: 0 }));
 window.dispatchEvent(new MouseEvent('mousemove', at(label.rect[0] - 90, label.rect[1] - 90)));

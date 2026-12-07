@@ -1,0 +1,59 @@
+From: Folio
+Subject: [PATCH] Element backgrounds found by type without a map search
+
+    ElementBackgroundBorder::Render looks up the box-shadow background and then the
+    plain one in a map, for every element, every frame a document draws. A sampling
+    profile of busy party frames put GetBackground near the top of the game thread's
+    own time.
+
+    The entries are now also held by type in a small array, set where an entry is
+    created and cleared where it is erased; map nodes do not move, so the pointers stay
+    valid. What is drawn is unchanged.
+
+    Removable if upstream stores backgrounds by type.
+
+diff --git a/Source/Core/ElementBackgroundBorder.cpp b/Source/Core/ElementBackgroundBorder.cpp
+index 409b1d8a..4f7a08b1 100644
+--- a/Source/Core/ElementBackgroundBorder.cpp
++++ b/Source/Core/ElementBackgroundBorder.cpp
+@@ -77,10 +77,7 @@ Geometry* ElementBackgroundBorder::GetClipGeometry(Element* element, BoxArea cli
+ 
+ ElementBackgroundBorder::Background* ElementBackgroundBorder::GetBackground(BackgroundType type)
+ {
+-	auto it = backgrounds.find(type);
+-	if (it != backgrounds.end())
+-		return &it->second;
+-	return nullptr;
++	return backgrounds_by_type[size_t(type)];
+ }
+ 
+ ElementBackgroundBorder::Background& ElementBackgroundBorder::GetOrCreateBackground(BackgroundType type)
+@@ -90,12 +87,14 @@ ElementBackgroundBorder::Background& ElementBackgroundBorder::GetOrCreateBackgro
+ 		return it->second;
+ 
+ 	Background& background = backgrounds[type];
++	backgrounds_by_type[size_t(type)] = &background;
+ 	return background;
+ }
+ 
+ void ElementBackgroundBorder::EraseBackground(BackgroundType type)
+ {
+ 	backgrounds.erase(type);
++	backgrounds_by_type[size_t(type)] = nullptr;
+ }
+ 
+ void ElementBackgroundBorder::GenerateGeometry(Element* element)
+diff --git a/Source/Core/ElementBackgroundBorder.h b/Source/Core/ElementBackgroundBorder.h
+index d0ffcaf6..8ce2773a 100644
+--- a/Source/Core/ElementBackgroundBorder.h
++++ b/Source/Core/ElementBackgroundBorder.h
+@@ -36,6 +36,9 @@ private:
+ 	bool border_dirty = false;
+ 
+ 	StableMap<BackgroundType, Background> backgrounds;
++	// The entries above by type, so a render does not search the map. Map nodes do not move, so these stay valid
++	// until the entry is erased, and every insertion and erasure goes through the functions that keep them.
++	Background* backgrounds_by_type[size_t(BackgroundType::Count)] = {};
+ };
+ 
+ } // namespace Rml

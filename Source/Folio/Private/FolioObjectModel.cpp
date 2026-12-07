@@ -236,8 +236,12 @@ namespace
 	 *
 	 * True when anything moved, including a change of length, which is what makes `data-for` rebuild its
 	 * children rather than reuse them against stale values.
+	 *
+	 * Changed, when given, receives where each change was, relative to the array: {row} for a scalar row,
+	 * {row, member} for a member, and an empty address when the length moved, which means all of it.
 	 */
-	bool RefreshRows(FArrayField& Field, const void* ArrayPtr, UObject* Parent)
+	bool RefreshRows(FArrayField& Field, const void* ArrayPtr, UObject* Parent,
+		TArray<Rml::DataAddress>* Changed = nullptr)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(FolioObjectModel::RefreshRows);
 
@@ -258,6 +262,12 @@ namespace
 			bMoved = true;
 		}
 
+		if (bMoved && Changed)
+		{
+			Changed->Emplace();
+			Changed = nullptr;
+		}
+
 		for (int32 Index = 0; Index < Num; ++Index)
 		{
 			FRow& Row = *Field.Rows[Index];
@@ -265,7 +275,12 @@ namespace
 
 			if (Row.Scalar)
 			{
-				bMoved |= ReadInto(Row.Scalar->Value, *Row.Scalar->Property, Element, Parent);
+				const bool bRowMoved = ReadInto(Row.Scalar->Value, *Row.Scalar->Property, Element, Parent);
+				if (bRowMoved && Changed)
+				{
+					Changed->Add(Rml::DataAddress{ Rml::DataAddressEntry(Index) });
+				}
+				bMoved |= bRowMoved;
 				continue;
 			}
 
@@ -280,7 +295,12 @@ namespace
 			for (TUniquePtr<FLeaf>& Leaf : Row.Members)
 			{
 				// A null element still occupies a row, so it blanks rather than reading through nothing.
-				bMoved |= Element ? ReadLeaf(*Leaf, Element, Owner) : ResetLeaf(*Leaf);
+				const bool bLeafMoved = Element ? ReadLeaf(*Leaf, Element, Owner) : ResetLeaf(*Leaf);
+				if (bLeafMoved && Changed)
+				{
+					Changed->Add(Rml::DataAddress{ Rml::DataAddressEntry(Index), Rml::DataAddressEntry(Leaf->Name) });
+				}
+				bMoved |= bLeafMoved;
 			}
 		}
 
@@ -956,9 +976,8 @@ bool FFolioObjectModel::Tick()
 		if (Field->bPending)
 		{
 			Field->bPending = false;
-			if (Refresh(*Field) && Handle)
+			if (RefreshAndDirty(*Field) && Handle)
 			{
-				Handle.DirtyVariable(Field->Name);
 				bWasNotified = true;
 			}
 		}
@@ -988,11 +1007,7 @@ bool FFolioObjectModel::Tick()
 
 	for (TUniquePtr<FArrayField>& Field : ArrayFields)
 	{
-		if (Refresh(*Field))
-		{
-			Handle.DirtyVariable(Field->Name);
-			bMoved = true;
-		}
+		bMoved |= RefreshAndDirty(*Field);
 	}
 
 	return bMoved || bWasNotified;
@@ -1015,7 +1030,7 @@ bool FFolioObjectModel::Refresh(FField& Field)
 	return bMoved;
 }
 
-bool FFolioObjectModel::Refresh(FArrayField& Field)
+bool FFolioObjectModel::Refresh(FArrayField& Field, TArray<Rml::DataAddress>* Changed)
 {
 	UObject* Object = Source.Get();
 	if (!Object || !Field.Property)
@@ -1023,7 +1038,40 @@ bool FFolioObjectModel::Refresh(FArrayField& Field)
 		return false;
 	}
 
-	return RefreshRows(Field, Field.Property->ContainerPtrToValuePtr<void>(Object), Object);
+	return RefreshRows(Field, Field.Property->ContainerPtrToValuePtr<void>(Object), Object, Changed);
+}
+
+bool FFolioObjectModel::RefreshAndDirty(FArrayField& Field)
+{
+	TArray<Rml::DataAddress> Changed;
+	if (!Refresh(Field, &Changed))
+	{
+		return false;
+	}
+
+	if (!Handle)
+	{
+		return true;
+	}
+
+	// Only the views reading a changed value update, rather than every view of every row.
+	for (Rml::DataAddress& Relative : Changed)
+	{
+		if (Relative.empty())
+		{
+			Handle.DirtyVariable(Field.Name);
+			return true;
+		}
+	}
+	for (const Rml::DataAddress& Relative : Changed)
+	{
+		Rml::DataAddress Address;
+		Address.reserve(Relative.size() + 1);
+		Address.emplace_back(Field.Name);
+		Address.insert(Address.end(), Relative.begin(), Relative.end());
+		Handle.DirtyAddress(Address);
+	}
+	return true;
 }
 
 bool FFolioObjectModel::Write(FField& Field, const Rml::Variant& Value)

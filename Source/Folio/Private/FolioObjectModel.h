@@ -180,9 +180,13 @@ private:
 	 * Re-reads a bound array: its length, then every mirrored value in it.
 	 *
 	 * Returns true when anything moved, including a change of length, which is what makes `data-for`
-	 * rebuild its children rather than reuse them against stale values.
+	 * rebuild its children rather than reuse them against stale values. Changed, when given, receives
+	 * where, relative to the array; an empty address means its length moved.
 	 */
-	bool Refresh(FArrayField& Field);
+	bool Refresh(FArrayField& Field, TArray<Rml::DataAddress>* Changed = nullptr);
+
+	/** Refreshes the array and dirties what moved in it: each changed value, or the whole array if its length moved. */
+	bool RefreshAndDirty(FArrayField& Field);
 
 	/**
 	 * Writes a value from markup back through the property to the source object.

@@ -1,0 +1,394 @@
+From: Folio
+Subject: [PATCH] Data models: dirty one value instead of the whole variable
+
+    DirtyVariable is the only way to say a value changed, and it updates every view
+    reading anything in that variable. A list of twenty rows with a dozen bindings each
+    re-evaluates all of them when one row's health moves.
+
+    DataModelHandle::DirtyAddress names the value, such as {"rows", 3, "health"}. A view
+    is updated when an address it reads is that value, inside it, or contains it, so a
+    data-for over "rows" still sees the change and the other rows' views do not run.
+    Views index their addresses by variable and array element, so finding them does not
+    scan every view. A view that cannot say what it reads keeps the old behaviour.
+
+    Removable if upstream gains finer dirtying than a variable name.
+
+diff --git a/Include/RmlUi/Core/DataModelHandle.h b/Include/RmlUi/Core/DataModelHandle.h
+index 3aa65fa4..34107594 100644
+--- a/Include/RmlUi/Core/DataModelHandle.h
++++ b/Include/RmlUi/Core/DataModelHandle.h
+@@ -19,6 +19,10 @@ public:
+ 	void DirtyVariable(const String& variable_name);
+ 	void DirtyAllVariables();
+ 
++	// Dirty one value inside a variable, such as {"rows", 3, "health"}. Only the views reading that value, a value
++	// inside it, or a value containing it are updated, where DirtyVariable("rows") would update every view of 'rows'.
++	void DirtyAddress(const DataAddress& address);
++
+ 	explicit operator bool() { return model; }
+ 
+ private:
+diff --git a/Source/Core/DataExpression.h b/Source/Core/DataExpression.h
+index 4c809338..61287a45 100644
+--- a/Source/Core/DataExpression.h
++++ b/Source/Core/DataExpression.h
+@@ -40,6 +40,7 @@ public:
+ 
+ 	// Available after Parse()
+ 	StringList GetVariableNameList() const;
++	const AddressList& GetVariableAddressList() const { return addresses; }
+ 
+ private:
+ 	String expression;
+diff --git a/Source/Core/DataModel.cpp b/Source/Core/DataModel.cpp
+index 19237ac5..6c4de26e 100644
+--- a/Source/Core/DataModel.cpp
++++ b/Source/Core/DataModel.cpp
+@@ -361,10 +361,28 @@ void DataModel::DirtyVariable(const String& variable_name)
+ 	dirty_variables.emplace(variable_name);
+ }
+ 
++void DataModel::DirtyAddress(const DataAddress& address)
++{
++	if (address.empty())
++		return;
++	RMLUI_ASSERTMSG(variables.count(address.front().name) == 1, "In DirtyAddress: Variable name not found among added variables.");
++	if (address.size() == 1)
++	{
++		dirty_variables.emplace(address.front().name);
++		return;
++	}
++	dirty_addresses.push_back(address);
++}
++
+ bool DataModel::IsVariableDirty(const String& variable_name) const
+ {
+ 	RMLUI_ASSERTMSG(LegalVariableName(variable_name) == nullptr, "Illegal variable name provided. Only top-level variables can be dirtied.");
+-	return dirty_variables.count(variable_name) == 1;
++	if (dirty_variables.count(variable_name) == 1)
++		return true;
++	for (const DataAddress& address : dirty_addresses)
++		if (address.front().name == variable_name)
++			return true;
++	return false;
+ }
+ 
+ void DataModel::DirtyAllVariables()
+@@ -403,10 +421,13 @@ void DataModel::OnElementRemove(Element* element)
+ 
+ bool DataModel::Update(bool clear_dirty_variables)
+ {
+-	const bool result = views->Update(*this, dirty_variables);
++	const bool result = views->Update(*this, dirty_variables, dirty_addresses);
+ 
+ 	if (clear_dirty_variables)
++	{
+ 		dirty_variables.clear();
++		dirty_addresses.clear();
++	}
+ 
+ 	return result;
+ }
+diff --git a/Source/Core/DataModel.h b/Source/Core/DataModel.h
+index fb97384c..47163418 100644
+--- a/Source/Core/DataModel.h
++++ b/Source/Core/DataModel.h
+@@ -41,6 +41,7 @@ public:
+ 	bool GetVariableInto(const DataAddress& address, Variant& out_value) const;
+ 
+ 	void DirtyVariable(const String& variable_name);
++	void DirtyAddress(const DataAddress& address);
+ 	bool IsVariableDirty(const String& variable_name) const;
+ 	void DirtyAllVariables();
+ 
+@@ -63,6 +64,8 @@ private:
+ 
+ 	UnorderedMap<String, DataVariable> variables;
+ 	DirtyVariables dirty_variables;
++	// Values dirtied by address, for variables not dirtied as a whole.
++	Vector<DataAddress> dirty_addresses;
+ 
+ 	UnorderedMap<String, UniquePtr<FuncDefinition>> function_variable_definitions;
+ 	UnorderedMap<String, DataEventFunc> event_callbacks;
+diff --git a/Source/Core/DataModelHandle.cpp b/Source/Core/DataModelHandle.cpp
+index 41b3dc91..70707b50 100644
+--- a/Source/Core/DataModelHandle.cpp
++++ b/Source/Core/DataModelHandle.cpp
+@@ -15,6 +15,11 @@ void DataModelHandle::DirtyVariable(const String& variable_name)
+ 	model->DirtyVariable(variable_name);
+ }
+ 
++void DataModelHandle::DirtyAddress(const DataAddress& address)
++{
++	model->DirtyAddress(address);
++}
++
+ void DataModelHandle::DirtyAllVariables()
+ {
+ 	model->DirtyAllVariables();
+diff --git a/Source/Core/DataView.cpp b/Source/Core/DataView.cpp
+index 710ba29e..6250991b 100644
+--- a/Source/Core/DataView.cpp
++++ b/Source/Core/DataView.cpp
+@@ -2,6 +2,7 @@
+ #include "../../Include/RmlUi/Core/Element.h"
+ #include "../../Include/RmlUi/Core/Profiling.h"
+ #include <algorithm>
++#include <string>
+ 
+ namespace Rml {
+ 
+@@ -36,6 +37,38 @@ DataView::DataView(Element* element, int bias) : attached_element(element->GetOb
+ 	}
+ }
+ 
++Vector<DataAddress> DataView::GetVariableAddressList() const
++{
++	Vector<DataAddress> list;
++	for (String& name : GetVariableNameList())
++		list.push_back(DataAddress{DataAddressEntry(std::move(name))});
++	return list;
++}
++
++namespace {
++	String AddressKey(const DataAddress& address)
++	{
++		if (address.size() >= 2 && address[1].index >= 0 && address[1].name.empty())
++			return address[0].name + '[' + std::to_string(address[1].index) + ']';
++		return address[0].name;
++	}
++
++	bool EntriesMatch(const DataAddressEntry& a, const DataAddressEntry& b)
++	{
++		return a.index == b.index && a.name == b.name;
++	}
++
++	// One address reads the other's value when either is a prefix of the other.
++	bool AddressesOverlap(const DataAddress& a, const DataAddress& b)
++	{
++		const size_t common = Math::Min(a.size(), b.size());
++		for (size_t i = 0; i < common; i++)
++			if (!EntriesMatch(a[i], b[i]))
++				return false;
++		return true;
++	}
++} // namespace
++
+ DataViews::DataViews() {}
+ 
+ DataViews::~DataViews() {}
+@@ -60,18 +93,50 @@ void DataViews::OnElementRemove(Element* element)
+ 	}
+ }
+ 
+-bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
++void DataViews::AddDirtyViewsForAddress(const DataAddress& address, Vector<DataView*>& dirty_views) const
++{
++	auto add_overlapping = [&](const String& key) {
++		auto range = address_view_map.equal_range(key);
++		for (auto it = range.first; it != range.second; ++it)
++		{
++			auto it_addresses = view_addresses.find(it->second);
++			if (it_addresses == view_addresses.end())
++				continue;
++			for (const DataAddress& view_address : it_addresses->second)
++			{
++				if (AddressesOverlap(view_address, address))
++				{
++					dirty_views.push_back(it->second);
++					break;
++				}
++			}
++		}
++	};
++
++	add_overlapping(address[0].name);
++	const String indexed_key = AddressKey(address);
++	if (indexed_key.size() != address[0].name.size())
++		add_overlapping(indexed_key);
++}
++
++bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables, const Vector<DataAddress>& dirty_addresses)
+ {
+ 	RMLUI_ZoneScoped;
+ 	bool result = false;
+ 	size_t num_dirty_variables_prev = 0;
++	size_t num_dirty_addresses_prev = 0;
+ 
+ 	// View updates may result in newly added views, or even new dirty variables. Thus, we do the
+ 	// update recursively but with an upper limit. Without the loop, newly added views won't be
+ 	// updated until the next Update() call.
+-	for (int i = 0; (i == 0 || !views_to_add.empty() || num_dirty_variables_prev != dirty_variables.size()) && i < 10; i++)
++	for (int i = 0;
++		(i == 0 || !views_to_add.empty() || num_dirty_variables_prev != dirty_variables.size() ||
++			num_dirty_addresses_prev != dirty_addresses.size()) &&
++		i < 10;
++		i++)
+ 	{
+ 		num_dirty_variables_prev = dirty_variables.size();
++		num_dirty_addresses_prev = dirty_addresses.size();
+ 
+ 		Vector<DataView*> dirty_views;
+ 
+@@ -84,6 +149,15 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
+ 				for (const String& variable_name : view->GetVariableNameList())
+ 					name_view_map.emplace(variable_name, view.get());
+ 
++				Vector<DataAddress> addresses = view->GetVariableAddressList();
++				SmallUnorderedSet<String> keys;
++				for (const DataAddress& address : addresses)
++					if (!address.empty())
++						keys.insert(AddressKey(address));
++				for (const String& key : keys)
++					address_view_map.emplace(key, view.get());
++				view_addresses[view.get()] = std::move(addresses);
++
+ 				views.push_back(std::move(view));
+ 			}
+ 			views_to_add.clear();
+@@ -96,6 +170,13 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
+ 				dirty_views.push_back(it->second);
+ 		}
+ 
++		// An address inside a variable that is dirty as a whole adds nothing.
++		for (const DataAddress& address : dirty_addresses)
++		{
++			if (dirty_variables.count(address[0].name) == 0)
++				AddDirtyViewsForAddress(address, dirty_views);
++		}
++
+ 		// Remove duplicate entries
+ 		std::sort(dirty_views.begin(), dirty_views.end());
+ 		auto it_remove = std::unique(dirty_views.begin(), dirty_views.end());
+@@ -131,6 +212,14 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
+ 					else
+ 						++it;
+ 				}
++				for (auto it = address_view_map.begin(); it != address_view_map.end();)
++				{
++					if (it->second == view.get())
++						it = address_view_map.erase(it);
++					else
++						++it;
++				}
++				view_addresses.erase(view.get());
+ 			}
+ 
+ 			views_to_remove.clear();
+diff --git a/Source/Core/DataView.h b/Source/Core/DataView.h
+index df6b54b7..fc6fcdd7 100644
+--- a/Source/Core/DataView.h
++++ b/Source/Core/DataView.h
+@@ -53,6 +53,10 @@ public:
+ 	// Returns the list of data variable name(s) which can modify this view.
+ 	virtual StringList GetVariableNameList() const = 0;
+ 
++	// Returns the addresses this view reads, as specific as the view can tell. The default is the whole of each
++	// variable it names, so a view that does not override this is updated by any change to those variables.
++	virtual Vector<DataAddress> GetVariableAddressList() const;
++
+ 	// Returns the attached element if it still exists.
+ 	Element* GetElement() const;
+ 
+@@ -83,9 +87,11 @@ public:
+ 
+ 	void OnElementRemove(Element* element);
+ 
+-	bool Update(DataModel& model, const DirtyVariables& dirty_variables);
++	bool Update(DataModel& model, const DirtyVariables& dirty_variables, const Vector<DataAddress>& dirty_addresses);
+ 
+ private:
++	void AddDirtyViewsForAddress(const DataAddress& address, Vector<DataView*>& dirty_views) const;
++
+ 	using DataViewList = Vector<DataViewPtr>;
+ 
+ 	DataViewList views;
+@@ -95,6 +101,11 @@ private:
+ 
+ 	using NameViewMap = UnorderedMultimap<String, DataView*>;
+ 	NameViewMap name_view_map;
++
++	// Views by the first two entries of each address they read: the variable name, and the element index when the
++	// address goes into an array. An address reading the whole variable is keyed by the name alone.
++	NameViewMap address_view_map;
++	UnorderedMap<const DataView*, Vector<DataAddress>> view_addresses;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/DataViewDefault.cpp b/Source/Core/DataViewDefault.cpp
+index ba472b08..44f84959 100644
+--- a/Source/Core/DataViewDefault.cpp
++++ b/Source/Core/DataViewDefault.cpp
+@@ -42,6 +42,12 @@ StringList DataViewCommon::GetVariableNameList() const
+ 	return expression->GetVariableNameList();
+ }
+ 
++Vector<DataAddress> DataViewCommon::GetVariableAddressList() const
++{
++	RMLUI_ASSERT(expression);
++	return expression->GetVariableAddressList();
++}
++
+ const String& DataViewCommon::GetModifier() const
+ {
+ 	return modifier;
+@@ -396,6 +402,18 @@ StringList DataViewText::GetVariableNameList() const
+ 	return full_list;
+ }
+ 
++Vector<DataAddress> DataViewText::GetVariableAddressList() const
++{
++	Vector<DataAddress> full_list;
++	for (const DataEntry& entry : data_entries)
++	{
++		RMLUI_ASSERT(entry.data_expression);
++		const auto& entry_list = entry.data_expression->GetVariableAddressList();
++		full_list.insert(full_list.end(), entry_list.begin(), entry_list.end());
++	}
++	return full_list;
++}
++
+ void DataViewText::Release()
+ {
+ 	delete this;
+@@ -558,6 +576,12 @@ StringList DataViewFor::GetVariableNameList() const
+ 	return StringList{container_address.front().name};
+ }
+ 
++Vector<DataAddress> DataViewFor::GetVariableAddressList() const
++{
++	RMLUI_ASSERT(!container_address.empty());
++	return Vector<DataAddress>{container_address};
++}
++
+ void DataViewFor::Release()
+ {
+ 	delete this;
+diff --git a/Source/Core/DataViewDefault.h b/Source/Core/DataViewDefault.h
+index d7c4ff6b..9ffa30fe 100644
+--- a/Source/Core/DataViewDefault.h
++++ b/Source/Core/DataViewDefault.h
+@@ -18,6 +18,7 @@ public:
+ 	bool Initialize(DataModel& model, Element* element, const String& expression, const String& modifier) override;
+ 
+ 	StringList GetVariableNameList() const override;
++	Vector<DataAddress> GetVariableAddressList() const override;
+ 
+ protected:
+ 	const String& GetModifier() const;
+@@ -104,6 +105,7 @@ public:
+ 
+ 	bool Update(DataModel& model) override;
+ 	StringList GetVariableNameList() const override;
++	Vector<DataAddress> GetVariableAddressList() const override;
+ 
+ protected:
+ 	void Release() override;
+@@ -130,6 +132,7 @@ public:
+ 	bool Update(DataModel& model) override;
+ 
+ 	StringList GetVariableNameList() const override;
++	Vector<DataAddress> GetVariableAddressList() const override;
+ 
+ protected:
+ 	void Release() override;

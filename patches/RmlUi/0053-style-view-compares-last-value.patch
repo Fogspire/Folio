@@ -1,0 +1,65 @@
+From: Folio
+Subject: [PATCH] Style data views compare with the value they last set
+
+    A data-style view decides whether its value changed by turning the element's current
+    property back into a string and comparing. For a transform that is the whole transform
+    printed number by number, every time the bound data moves.
+
+    The view keeps the string it last set and the property that produced. While the element
+    still holds that property, the new string is compared with the old one. If something
+    else has set the property since, the view compares the slow way, as before.
+
+    Removable if upstream caches the comparison itself.
+
+diff --git a/Source/Core/DataViewDefault.cpp b/Source/Core/DataViewDefault.cpp
+index 44f84959..93ce0f14 100644
+--- a/Source/Core/DataViewDefault.cpp
++++ b/Source/Core/DataViewDefault.cpp
+@@ -170,13 +170,26 @@ bool DataViewStyle::Update(DataModel& model)
+ 
+ 	if (element && GetExpression().Run(expr_interface, variant))
+ 	{
+-		const String value = variant.Get<String>();
++		String value = variant.Get<String>();
+ 		const Property* p = element->GetLocalProperty(property_name);
+-		if (!p || p->Get<String>() != value)
++		const bool still_ours = has_applied && p && *p == applied_property;
++		const bool changed = still_ours ? value != applied_value : (!p || p->Get<String>() != value);
++		if (changed)
+ 		{
+ 			element->SetProperty(property_name, value);
+ 			result = true;
+ 		}
++
++		if (const Property* now = element->GetLocalProperty(property_name))
++		{
++			applied_property = *now;
++			applied_value = std::move(value);
++			has_applied = true;
++		}
++		else
++		{
++			has_applied = false;
++		}
+ 	}
+ 	return result;
+ }
+diff --git a/Source/Core/DataViewDefault.h b/Source/Core/DataViewDefault.h
+index 9ffa30fe..3bab2ee5 100644
+--- a/Source/Core/DataViewDefault.h
++++ b/Source/Core/DataViewDefault.h
+@@ -64,6 +64,14 @@ public:
+ 	DataViewStyle(Element* element);
+ 
+ 	bool Update(DataModel& model) override;
++
++private:
++	// The value this view last set and the property it produced. While the element still holds that
++	// property, comparing the new value with the old string is enough, and the property never has to be
++	// turned back into a string to find out whether it changed.
++	String applied_value;
++	Property applied_property;
++	bool has_applied = false;
+ };
+ 
+ class DataViewClass final : public DataViewCommon {

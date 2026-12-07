@@ -46,16 +46,17 @@ class Case:
 # folio.Show does not take focus, which is what the static case needs; folio.NavTest does, which is what
 # the caret needs, since the blink timer only runs while the field has focus.
 CASES = (
-    Case("static", "folio.Show", "UI/examples/panel.rml", 20,
+    Case("static", "folio.Show", "/folio/examples/borders.rml", 20,
          min_updates=1, max_updates=12, expect_delay="never"),
     Case("animated", "folio.Show", "/folio/examples/crt_terminal.rml", 20,
          min_updates=200, max_updates=10 ** 9, expect_delay="0.000s"),
-    Case("caret", "folio.NavTest", "/folio/examples/crt_terminal.rml", 20,
+    # A focused field with nothing animating, so only the caret's blink asks for updates.
+    Case("caret", "folio.NavTest", "/folio/examples/nav_test.rml", 20,
          min_updates=10, max_updates=400, expect_delay="timer"),
-    # RmlUi asks for nothing here, so only the animated filter keeps the document drawing.
     # A machine waiting out `after 0.6s` asks for an update when it is due and for nothing in between.
     Case("state machine", "folio.Show", "/folio/examples/state_machine.rml", 20,
          min_updates=20, max_updates=200, expect_delay="timer"),
+    # RmlUi asks for nothing here, so only the animated filter keeps the document drawing.
     Case("shader filter", "folio.Filters.RegisterExamples, folio.Show", "/folio/examples/shader_filters.rml", 20,
          min_updates=200, max_updates=10 ** 9, expect_delay="never"),
 )

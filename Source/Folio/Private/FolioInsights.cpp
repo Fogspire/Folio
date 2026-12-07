@@ -2,9 +2,12 @@
 
 #include "FolioCore/FolioTrace.h"
 
+#include "HAL/IConsoleManager.h"
 #include "HAL/LowLevelMemTracker.h"
 #include "ProfilingDebugging/CountersTrace.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+
+#include <RmlUi/Core/Profiling.h>
 
 DEFINE_STAT(STAT_FolioUpdate);
 DEFINE_STAT(STAT_FolioRender);
@@ -123,6 +126,38 @@ namespace FolioInsights
 		void AddCounter(Folio::Trace::FCounterSpec&, std::int64_t) {}
 #endif
 	}
+
+	static TAutoConsoleVariable<bool> CVarRmlUiZones(
+		TEXT("folio.Trace.RmlUi"),
+		false,
+		TEXT("Shows RmlUi's own zones in Insights: data views, style, layout and render. Some open once per ")
+		TEXT("element, so leave it off when timing anything."),
+		ECVF_Default);
+
+#if CPUPROFILERTRACE_ENABLED
+	void BeginRmlUiZone(Rml::Profiling::ZoneSite& Site)
+	{
+		if (Site.host_id == 0)
+		{
+			Site.host_id = FCpuProfilerTrace::OutputDynamicEventType(Site.name);
+		}
+		FCpuProfilerTrace::OutputBeginEvent(Site.host_id);
+	}
+
+	void EndRmlUiZone()
+	{
+		FCpuProfilerTrace::OutputEndEvent();
+	}
+
+	// RmlUi is linked into each Folio module separately, so these are the copy this module updates and
+	// draws documents with.
+	static FAutoConsoleVariableSink GRmlUiZonesSink(FConsoleCommandDelegate::CreateLambda([]
+	{
+		const bool bOn = CVarRmlUiZones.GetValueOnGameThread();
+		Rml::Profiling::begin_zone = bOn ? &BeginRmlUiZone : nullptr;
+		Rml::Profiling::end_zone = bOn ? &EndRmlUiZone : nullptr;
+	}));
+#endif
 
 	void Install()
 	{

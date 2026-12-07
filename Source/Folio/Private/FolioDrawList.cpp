@@ -17,12 +17,13 @@ namespace
 		// approximating it lands #1f1f28 on (22,22,34) instead of (31,31,40). UI colours are dark, which
 		// is precisely where the two disagree most.
 		// Not decoded when the destination is already encoded, which is the case after the tonemapper.
+		constexpr float ByteToUnit = 1.0f / 255.0f;
 		FLinearColor Linear = bDecodeSrgb
 			? FLinearColor::FromSRGBColor(Color)
-			: FLinearColor(Color.R / 255.0f, Color.G / 255.0f, Color.B / 255.0f, 1.0f);
+			: FLinearColor(Color.R * ByteToUnit, Color.G * ByteToUnit, Color.B * ByteToUnit, 1.0f);
 
 		// Alpha is coverage, not a colour, and must not be decoded.
-		Linear.A = Color.A / 255.0f;
+		Linear.A = Color.A * ByteToUnit;
 		return Linear;
 	}
 }
@@ -30,7 +31,9 @@ namespace
 void FFolioDrawList::Convert(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
 	const FVector2f Offset, const bool bUnpremultiply, const bool bDecodeSrgb, FFolioDraw& OutDraw)
 {
-	OutDraw.Vertices.Reserve(Vertices.Num());
+	const int32 FirstVertex = OutDraw.Vertices.Num();
+	OutDraw.Vertices.SetNumUninitialized(FirstVertex + Vertices.Num(), EAllowShrinking::No);
+	FFolioUIVertex* Written = OutDraw.Vertices.GetData() + FirstVertex;
 	for (const FSlateVertex& Vertex : Vertices)
 	{
 		FColor Color = Vertex.Color;
@@ -47,16 +50,26 @@ void FFolioDrawList::Convert(const TArray<FSlateVertex>& Vertices, const TArray<
 			Color.B = uint8(FMath::Clamp(FMath::RoundToInt(float(Color.B) / Alpha), 0, 255));
 		}
 
-		FFolioUIVertex& Out = OutDraw.Vertices.AddDefaulted_GetRef();
+		FFolioUIVertex& Out = *Written++;
 		Out.Position = FVector2f(Vertex.Position) + Offset;
 		Out.UV = FVector2f(Vertex.TexCoords[0], Vertex.TexCoords[1]);
 		Out.Color = ToLinear(Color, bDecodeSrgb);
 	}
 
-	OutDraw.Indices.Reserve(Indices.Num());
-	for (const SlateIndex Index : Indices)
+	const uint32 Base = uint32(FirstVertex);
+	if (sizeof(SlateIndex) == sizeof(uint32) && Base == 0)
 	{
-		OutDraw.Indices.Add(static_cast<uint32>(Index));
+		OutDraw.Indices.Append(reinterpret_cast<const uint32*>(Indices.GetData()), Indices.Num());
+	}
+	else
+	{
+		const int32 FirstIndex = OutDraw.Indices.Num();
+		OutDraw.Indices.SetNumUninitialized(FirstIndex + Indices.Num(), EAllowShrinking::No);
+		uint32* Out = OutDraw.Indices.GetData() + FirstIndex;
+		for (const SlateIndex Index : Indices)
+		{
+			*Out++ = Base + static_cast<uint32>(Index);
+		}
 	}
 }
 

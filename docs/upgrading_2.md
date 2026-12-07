@@ -18,6 +18,8 @@ Rebuild the RmlUi libraries with `./scripts/build_ue_libs.sh`, because 2.0 adds 
 
 **Transformed boxes have sharper edges.** A rotated, skewed or scaled panel's edges are antialiased across one screen pixel. Before, they stepped or blurred.
 
+**A screen document draws as one Slate element.** Folio records a screen's draws and draws them on the render thread, which takes most of its render thread cost away. Documents using `filter`, `backdrop-filter` or `mask-image`, and HDR output, still draw the way they did. If a screen looks different, set `folio.Paint.SingleElement 0` to compare. See [benchmarks](benchmarks.md).
+
 **The preview's colour matches the engine.** `uipreview` and Studio now draw with Slate's colour pipeline, so antialiased edges, translucent colours and gradients look brighter than they did in the preview. If you compare screenshots against saved references, record them again. `--draw-mode after-tonemap` draws the way a world document drawn after the tonemapper looks.
 
 ## What behaves differently
@@ -37,4 +39,5 @@ Recipe class names start with the recipe's file name, such as `.nameplate-bar` i
 ## If something looks wrong
 
 - **A grid column is too wide:** an item in it has a long word or a fixed width. Use `minmax(0, 1fr)` for that track.
+- **A screen looks slightly different from 1.x:** set `folio.Paint.SingleElement 0` and compare. If that fixes it, report it with a screenshot of each.
 - **Small text looks different:** set `folio.Font.HintBelow 0` to draw it from distance fields, and compare the two in the engine.

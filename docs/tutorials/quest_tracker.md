@@ -231,7 +231,7 @@ Call it from the HUD's tick. The model is polled once a frame, so the new `Top` 
 
 - **How long a finished quest stays:** the `1.5f` in `Tick`. The slide out is `qt-quest-out` in the recipe, and the `1.95f` follows it.
 - **How fast the others move up:** the `10.f` in `FInterpTo`.
-- **Row heights:** `height` and `line-height` on `.qt-title` and `.qt-obj`, together with the numbers in `TargetTop`.
-- **Colours:** the title's `#ffd27a`, the finished green `#8be08a`, and the gold in `.qt-glow`.
-- **Width:** `width` on `.qt-area`, in rem so it grows with the text.
+- **Row heights:** `height` and `line-height` on `.quest-tracker-title` and `.quest-tracker-objective`, together with the numbers in `TargetTop`.
+- **Colours:** the title's `#ffd27a`, the finished green `#8be08a`, and the gold in `.quest-tracker-glow`.
+- **Width:** `width` on `.quest-tracker`, in rem so it grows with the text.
 - **How many quests:** the 5 in the constructor.

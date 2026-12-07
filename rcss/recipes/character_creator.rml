@@ -42,34 +42,34 @@
 		 */
 		body { justify-content: center; align-items: center; }
 
-		.creator {
+		.character-creator {
 			display: flex;
 			flex-direction: row;
 			align-items: stretch;
 			gap: 24dp;
 		}
 
-		.stage {
+		.character-creator-stage {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 		}
 
 		/* A 2:3 picture: the height is set, the width comes from the image. */
-		.preview {
+		.character-creator-preview {
 			height: 600dp;
 			drag: drag;
 		}
 
-		.turn-hint { margin-top: 8dp; }
+		.character-creator-turn-hint { margin-top: 8dp; }
 
-		.options {
+		.character-creator-options {
 			display: flex;
 			flex-direction: column;
 			width: 28rem;
 		}
 
-		.categories {
+		.character-creator-categories {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
@@ -78,52 +78,52 @@
 			border-bottom-width: 2dp;
 		}
 
-		.category {
+		.character-creator-category {
 			padding: 10dp 14dp;
 			border-radius: 8dp;
 			font-size: 0.9rem;
 			nav: auto;
 		}
 
-		.category.is-selected { font-weight: bold; }
+		.character-creator-category.character-creator-selected { font-weight: bold; }
 
 		/* LB and RB beside the tabs, only while a pad is in use. */
-		.shoulder { display: none; }
-		body.folio-input-gamepad .shoulder { display: inline-block; }
+		.character-creator-shoulder { display: none; }
+		body.folio-input-gamepad .character-creator-shoulder { display: inline-block; }
 
-		.body {
+		.character-creator-body {
 			display: flex;
 			flex-direction: column;
 			flex: 1 1 auto;
 			padding: 20dp 24dp;
 		}
 
-		.group-title { margin-top: 12dp; margin-bottom: 8dp; }
+		.character-creator-group-title { margin-top: 12dp; margin-bottom: 8dp; }
 
-		.presets {
+		.character-creator-presets {
 			display: flex;
 			flex-direction: row;
 			flex-wrap: wrap;
 			gap: 8dp;
 		}
 
-		.preset {
+		.character-creator-preset {
 			width: 160dp;
 			padding: 12dp 14dp;
 			border-radius: 8dp;
 			nav: auto;
 		}
-		.preset.is-picked { border-color: #e8e8f0; }
+		.character-creator-preset.character-creator-picked { border-color: #e8e8f0; }
 
-		.setting { padding: 6dp 0dp; }
-		.setting-label { flex: 0 0 7.5rem; }
-		.slider { width: 240dp; }
+		.character-creator-body .setting { padding: 6dp 0dp; }
+		.character-creator-body .setting-label { flex: 0 0 7.5rem; }
+		.character-creator-body .slider { width: 240dp; }
 
 		/* The swatches start where the sliders do, so up and down find the control in line with them. */
-		.swatch-row { align-items: flex-start; margin-top: 8dp; }
-		.swatch-row .setting-label { padding-top: 6dp; }
+		.character-creator-swatch-row { align-items: flex-start; margin-top: 8dp; }
+		.character-creator-swatch-row .setting-label { padding-top: 6dp; }
 
-		.swatches {
+		.character-creator-swatches {
 			display: flex;
 			flex-direction: row;
 			flex-wrap: wrap;
@@ -131,7 +131,7 @@
 			gap: 6dp;
 		}
 
-		.swatch {
+		.character-creator-swatch {
 			position: relative;
 			width: 36dp;
 			height: 36dp;
@@ -140,7 +140,7 @@
 		}
 
 		/* A dot with a light rim, so the picked mark reads on dark and light swatches alike. */
-		.picked {
+		.character-creator-picked-mark {
 			position: absolute;
 			left: 11dp;
 			top: 11dp;
@@ -152,9 +152,9 @@
 			background-color: #14141a;
 		}
 
-		.spacer { flex: 1 1 auto; }
+		.character-creator-spacer { flex: 1 1 auto; }
 
-		.actions {
+		.character-creator-actions {
 			display: flex;
 			flex-direction: row;
 			justify-content: flex-end;
@@ -162,38 +162,38 @@
 			padding: 16dp 24dp;
 			border-top-width: 1dp;
 		}
-		.actions .btn { nav: auto; }
-		.actions .btn:first-child { nav-left: none; }
-		.actions .btn:last-child  { nav-right: none; }
+		.character-creator-actions .btn { nav: auto; }
+		.character-creator-actions .btn:first-child { nav-left: none; }
+		.character-creator-actions .btn:last-child  { nav-right: none; }
 	</style>
 </head>
 
 <body class="screen s-pad-xl" data-model="character_creator">
-	<div class="creator">
-		<div class="stage">
-			<img class="preview" src="art/character_creator_preview.png" folio-label="Character preview"
+	<div class="character-creator">
+		<div class="character-creator-stage">
+			<img class="character-creator-preview" src="art/character_creator_preview.png" folio-label="Character preview"
 				data-event-drag="Turn(ev.mouse_delta_x)"/>
-			<span class="turn-hint t-small c-dim" data-loc="creator_turn">Drag to turn</span>
+			<span class="character-creator-turn-hint t-small c-dim" data-loc="creator_turn">Drag to turn</span>
 		</div>
 
-		<div class="options panel panel-flat">
-			<div class="categories c-line">
-				<span class="shoulder prompt"><span class="pg pg-bumper">LB</span></span>
-				<div class="category focusable" data-for="c : Categories"
-					data-class-is-selected="it_index == Category"
+		<div class="character-creator-options panel panel-flat">
+			<div class="character-creator-categories c-line">
+				<span class="character-creator-shoulder prompt"><span class="pg pg-bumper">LB</span></span>
+				<div class="character-creator-category focusable" data-for="c : Categories"
+					data-class-character-creator-selected="it_index == Category"
 					data-class-c-accent="it_index == Category"
 					data-class-c-muted="it_index != Category"
 					data-attr-id="'creator-tab-' + it_index"
 					data-event-click="SelectCategory(it_index)">{{ c.Name }}</div>
-				<span class="shoulder prompt"><span class="pg pg-bumper">RB</span></span>
+				<span class="character-creator-shoulder prompt"><span class="pg pg-bumper">RB</span></span>
 			</div>
 
-			<div class="body">
+			<div class="character-creator-body">
 				<div data-if="Presets.size &gt; 0">
-					<div class="group-title t-caption c-dim" data-loc="creator_presets">Presets</div>
-					<div class="presets">
-						<div class="preset focusable c-raised c-text" data-for="p : Presets" autofocus
-							data-class-is-picked="p.bPicked"
+					<div class="character-creator-group-title t-caption c-dim" data-loc="creator_presets">Presets</div>
+					<div class="character-creator-presets">
+						<div class="character-creator-preset focusable c-raised c-text" data-for="p : Presets" autofocus
+							data-class-character-creator-picked="p.bPicked"
 							data-event-click="PickPreset(it_index)">{{ p.Name }}</div>
 					</div>
 				</div>
@@ -209,22 +209,22 @@
 					</div>
 				</div>
 
-				<div class="setting swatch-row" data-if="Swatches.size &gt; 0">
+				<div class="setting character-creator-swatch-row" data-if="Swatches.size &gt; 0">
 					<span class="setting-label">{{ SwatchTitle }}</span>
-					<div class="swatches">
-						<div class="swatch focusable" data-for="w : Swatches"
+					<div class="character-creator-swatches">
+						<div class="character-creator-swatch focusable" data-for="w : Swatches"
 							data-attr-folio-label="w.Name"
 							data-style-background-color="w.Colour"
 							data-event-click="PickSwatch(it_index)">
-							<div class="picked" data-if="w.bPicked"></div>
+							<div class="character-creator-picked-mark" data-if="w.bPicked"></div>
 						</div>
 					</div>
 				</div>
 
-				<div class="spacer"></div>
+				<div class="character-creator-spacer"></div>
 			</div>
 
-			<div class="actions c-line">
+			<div class="character-creator-actions c-line">
 				<button class="btn focusable" data-event-click="Randomise" data-loc="creator_randomise">Randomise</button>
 				<button class="btn btn-primary focusable" data-event-click="Done" data-loc="creator_done">Done</button>
 			</div>

@@ -36,7 +36,7 @@
 			pointer-events: none;
 		}
 
-		.party {
+		.party-frames {
 			display: flex;
 			flex-direction: row;
 			flex-wrap: wrap;
@@ -48,7 +48,7 @@
 			pointer-events: auto;
 		}
 
-		.frame {
+		.party-frames-member {
 			position: relative;
 			width: 8.8rem;
 			padding: 6dp 8dp;
@@ -58,22 +58,22 @@
 		}
 
 		/* Grids do not wrap: the outer edges stop. Five to a row, so the edges are every fifth frame. */
-		.frame:nth-child(5n+1)    { nav-left: none; }
-		.frame:nth-child(5n)      { nav-right: none; }
-		.frame:nth-child(-n+5)    { nav-up: none; }
-		.frame:nth-last-child(-n+5) { nav-down: none; }
+		.party-frames-member:nth-child(5n+1)    { nav-left: none; }
+		.party-frames-member:nth-child(5n)      { nav-right: none; }
+		.party-frames-member:nth-child(-n+5)    { nav-up: none; }
+		.party-frames-member:nth-last-child(-n+5) { nav-down: none; }
 
-		.frame.target { border-color: #e8e8f0; }
-		.frame:focus-visible { border-color: #f0c674; }
+		.party-frames-member.party-frames-target { border-color: #e8e8f0; }
+		.party-frames-member:focus-visible { border-color: #f0c674; }
 
-		.top {
+		.party-frames-top {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
 			min-height: 22dp;
 		}
 
-		.role {
+		.party-frames-role {
 			flex: 0 0 auto;
 			width: 16dp;
 			height: 16dp;
@@ -82,9 +82,9 @@
 			path-fill: #c8c8d4;
 			path-width: 0dp;
 		}
-		.role.damage { path-fill: transparent; path-width: 2dp; path-cap: round; }
+		.party-frames-role.party-frames-damage { path-fill: transparent; path-width: 2dp; path-cap: round; }
 
-		.name {
+		.party-frames-name {
 			flex: 1 1 0;
 			font-size: 0.75rem;
 			font-weight: bold;
@@ -94,7 +94,7 @@
 			text-overflow: ellipsis;
 		}
 
-		.value {
+		.party-frames-value {
 			flex: 0 0 auto;
 			margin-left: 6dp;
 			font-size: 0.7rem;
@@ -102,7 +102,7 @@
 			color: #c8c8d4;
 		}
 
-		.health {
+		.party-frames-health {
 			position: relative;
 			height: 14dp;
 			margin-top: 3dp;
@@ -111,7 +111,7 @@
 			overflow: hidden;
 		}
 
-		.fill, .incoming {
+		.party-frames-fill, .party-frames-incoming {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -119,10 +119,10 @@
 			height: 100%;
 			transform-origin: 0% 50%;
 		}
-		.fill     { background-color: #3fae55; transition: transform 0.15s cubic-out; }
-		.incoming { background-color: #9be3a8; }
+		.party-frames-fill     { background-color: #3fae55; transition: transform 0.15s cubic-out; }
+		.party-frames-incoming { background-color: #9be3a8; }
 
-		.resource {
+		.party-frames-resource {
 			position: relative;
 			height: 5dp;
 			margin-top: 3dp;
@@ -130,74 +130,74 @@
 			background-color: #2a2a33;
 			overflow: hidden;
 		}
-		.resource .fill        { background-color: #4f8dff; }
-		.resource .fill.energy { background-color: #f2d24b; }
-		.resource .fill.rage   { background-color: #e0424a; }
+		.party-frames-resource .party-frames-fill        { background-color: #4f8dff; }
+		.party-frames-resource .party-frames-fill.party-frames-energy { background-color: #f2d24b; }
+		.party-frames-resource .party-frames-fill.party-frames-rage   { background-color: #e0424a; }
 
 		/* Out of range: every colour drops toward the frame, nothing turns see-through. */
-		.far .name, .far .value         { color: #8a8a99; }
-		.far .role                      { color: #6a6a78; path-fill: #6a6a78; }
-		.far .role.damage               { path-fill: transparent; }
-		.far .health .fill              { background-color: #2f5a39; }
-		.far .incoming                  { background-color: #46624c; }
-		.far .resource .fill            { background-color: #34466a; }
-		.far .resource .fill.energy     { background-color: #6a6236; }
-		.far .resource .fill.rage       { background-color: #6a3337; }
+		.party-frames-far .party-frames-name, .party-frames-far .party-frames-value         { color: #8a8a99; }
+		.party-frames-far .party-frames-role                      { color: #6a6a78; path-fill: #6a6a78; }
+		.party-frames-far .party-frames-role.party-frames-damage               { path-fill: transparent; }
+		.party-frames-far .party-frames-health .party-frames-fill              { background-color: #2f5a39; }
+		.party-frames-far .party-frames-incoming                  { background-color: #46624c; }
+		.party-frames-far .party-frames-resource .party-frames-fill            { background-color: #34466a; }
+		.party-frames-far .party-frames-resource .party-frames-fill.party-frames-energy     { background-color: #6a6236; }
+		.party-frames-far .party-frames-resource .party-frames-fill.party-frames-rage       { background-color: #6a3337; }
 
-		.dead .health, .offline .health { background-color: #3a1f22; }
-		.offline .health                { background-color: #26262e; }
-		.dead .value                    { color: #ff8a82; }
-		.offline .name, .offline .value { color: #8a8a99; }
-		.offline .role                  { color: #6a6a78; path-fill: #6a6a78; }
-		.offline .role.damage           { path-fill: transparent; }
+		.party-frames-dead .party-frames-health, .party-frames-offline .party-frames-health { background-color: #3a1f22; }
+		.party-frames-offline .party-frames-health                { background-color: #26262e; }
+		.party-frames-dead .party-frames-value                    { color: #ff8a82; }
+		.party-frames-offline .party-frames-name, .party-frames-offline .party-frames-value { color: #8a8a99; }
+		.party-frames-offline .party-frames-role                  { color: #6a6a78; path-fill: #6a6a78; }
+		.party-frames-offline .party-frames-role.party-frames-damage           { path-fill: transparent; }
 
 		@media (theme: reduced-motion)
 		{
-			.fill { transition: none; }
+			.party-frames-fill { transition: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.frame          { background-color: #000000; }
-			.frame.target   { border-color: #ffffff; }
-			.name, .value   { color: #ffffff; }
-			.far .name, .far .value, .offline .name, .offline .value { color: #c6c6d2; }
+			.party-frames-member          { background-color: #000000; }
+			.party-frames-member.party-frames-target   { border-color: #ffffff; }
+			.party-frames-name, .party-frames-value   { color: #ffffff; }
+			.party-frames-far .party-frames-name, .party-frames-far .party-frames-value, .party-frames-offline .party-frames-name, .party-frames-offline .party-frames-value { color: #c6c6d2; }
 		}
 	</style>
 </head>
 
 <body data-model="party_frames">
-	<div class="party">
-		<div class="frame focusable" data-for="m : Members" autofocus
+	<div class="party-frames">
+		<div class="party-frames-member focusable" data-for="m : Members" autofocus
 			data-attr-id="'party-' + it_index"
 			data-attr-folio-label="m.Name"
-			data-class-target="m.bTarget"
-			data-class-far="!m.bInRange &amp;&amp; m.State == 'alive'"
-			data-class-dead="m.State == 'dead'"
-			data-class-offline="m.State == 'offline'"
+			data-class-party-frames-target="m.bTarget"
+			data-class-party-frames-far="!m.bInRange &amp;&amp; m.State == 'alive'"
+			data-class-party-frames-dead="m.State == 'dead'"
+			data-class-party-frames-offline="m.State == 'offline'"
 			data-event-focus="Target(it_index)"
 			data-event-click="Target(it_index)">
-			<div class="top">
-				<path class="role" viewbox="0 0 24 24" data-if="m.Role == 'tank'"
+			<div class="party-frames-top">
+				<path class="party-frames-role" viewbox="0 0 24 24" data-if="m.Role == 'tank'"
 					d="M 12 2 L 20 5 V 11 C 20 16 16.5 19.8 12 22 C 7.5 19.8 4 16 4 11 V 5 Z"/>
-				<path class="role" viewbox="0 0 24 24" data-if="m.Role == 'healer'"
+				<path class="party-frames-role" viewbox="0 0 24 24" data-if="m.Role == 'healer'"
 					d="M 9 3 H 15 V 9 H 21 V 15 H 15 V 21 H 9 V 15 H 3 V 9 H 9 Z"/>
-				<path class="role damage" viewbox="0 0 24 24" data-if="m.Role == 'damage'"
+				<path class="party-frames-role party-frames-damage" viewbox="0 0 24 24" data-if="m.Role == 'damage'"
 					d="M 20 4 L 9 15 M 6 12 L 12 18 M 9 15 L 4.5 19.5"/>
-				<span class="name">{{ m.Name }}</span>
-				<span class="value" data-if="m.State == 'alive'">{{ m.HealthText }}</span>
-				<span class="value" data-if="m.State == 'dead'" data-loc="party_dead">Dead</span>
-				<span class="value" data-if="m.State == 'offline'" data-loc="party_offline">Offline</span>
+				<span class="party-frames-name">{{ m.Name }}</span>
+				<span class="party-frames-value" data-if="m.State == 'alive'">{{ m.HealthText }}</span>
+				<span class="party-frames-value" data-if="m.State == 'dead'" data-loc="party_dead">Dead</span>
+				<span class="party-frames-value" data-if="m.State == 'offline'" data-loc="party_offline">Offline</span>
 			</div>
-			<div class="health">
-				<div class="fill" data-style-transform="'scaleX(' + m.Health + ')'"></div>
-				<div class="incoming" data-if="m.State == 'alive'"
+			<div class="party-frames-health">
+				<div class="party-frames-fill" data-style-transform="'scaleX(' + m.Health + ')'"></div>
+				<div class="party-frames-incoming" data-if="m.State == 'alive'"
 					data-style-transform="'translateX(' + (m.Health * 100) + '%) scaleX(' + m.Incoming + ')'"></div>
 			</div>
-			<div class="resource">
-				<div class="fill"
-					data-class-energy="m.ResourceKind == 'energy'"
-					data-class-rage="m.ResourceKind == 'rage'"
+			<div class="party-frames-resource">
+				<div class="party-frames-fill"
+					data-class-party-frames-energy="m.ResourceKind == 'energy'"
+					data-class-party-frames-rage="m.ResourceKind == 'rage'"
 					data-style-transform="'scaleX(' + (m.State == 'alive' ? m.Resource : 0) + ')'"></div>
 			</div>
 		</div>

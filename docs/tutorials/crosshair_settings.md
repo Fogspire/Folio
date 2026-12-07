@@ -642,5 +642,5 @@ The crosshair component calls `LoadSettings` in `BeginPlay`. Use the local playe
 - **Slider ranges:** the attributes on each `<input type="range">`, and the matching `Min` and `Max` in the codec's `Numbers` table.
 - **Presets:** the codes in `Open`. Write one by tuning a crosshair on the screen and copying its code.
 - **The preview's error:** the `Move = 12` and `Fire = 16` in the **Motion** control's clicks. To show the error moving, set `Move` and `Fire` from a timer in C++ while `Motion` is `moving` or `firing`.
-- **Backdrops:** the gradients in the `.xs-preview` rules. Use a screenshot of your own game with `decorator: image(...)` to judge the crosshair against the real thing.
+- **Backdrops:** the gradients in the `.crosshair-settings-preview` rules. Use a screenshot of your own game with `decorator: image(...)` to judge the crosshair against the real thing.
 - **More profiles:** a sniper scope or a vehicle profile is another `FCrosshairProfile` in `FCrosshairSettings`, another scope letter in the codec, another tab, and another case in `Current()` and in the component's `Refresh`.

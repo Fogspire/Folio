@@ -31,7 +31,7 @@
 		}
 
 		/* Right of centre, below the top safe area, where a character action game keeps it. */
-		.rank {
+		.style-rank {
 			position: absolute;
 			right: 6%;
 			top: 22%;
@@ -40,15 +40,15 @@
 			transform: translateX(32dp);
 			transition: opacity 0.25s cubic-out, transform 0.25s cubic-out;
 		}
-		.rank.shown { opacity: 1; transform: translateX(0dp); }
+		.style-rank.style-rank-shown { opacity: 1; transform: translateX(0dp); }
 
 		/* A fixed box, so a wider letter does not push the meter around. */
-		.letters {
+		.style-rank-letters {
 			position: relative;
 			height: 7rem;
 		}
 
-		.letter, .ghost {
+		.style-rank-letter, .style-rank-ghost {
 			position: absolute;
 			left: 0;
 			bottom: 0;
@@ -62,19 +62,19 @@
 			transform-origin: 20% 80%;
 		}
 
-		.letter {
+		.style-rank-letter {
 			color: #b4bac4;
 			font-effect: outline(2dp #000000);
 		}
 
 		/* The rank just left, drawn over the new one. Invisible at rest; the up and down animations each end at opacity 0. */
-		.ghost {
+		.style-rank-ghost {
 			color: #ffffff;
 			font-effect: outline(2dp #000000);
 			opacity: 0;
 		}
 
-		.meter {
+		.style-rank-meter {
 			position: relative;
 			width: 200dp;
 			height: 8dp;
@@ -84,7 +84,7 @@
 		}
 
 		/* Drains with transform rather than width, so it never relays out. */
-		.fill {
+		.style-rank-fill {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -97,50 +97,50 @@
 
 		/* --- Each rank's look. The ghost is drawn at the new rank's size. ---------------------------- */
 
-		.r1 .letter { color: #b4bac4; font-size: 4.4rem; }
-		.r1 .ghost  { font-size: 4.4rem; }
-		.r1 .fill   { background-color: #b4bac4; }
+		.style-rank-r1 .style-rank-letter { color: #b4bac4; font-size: 4.4rem; }
+		.style-rank-r1 .style-rank-ghost  { font-size: 4.4rem; }
+		.style-rank-r1 .style-rank-fill   { background-color: #b4bac4; }
 
-		.r2 .letter { color: #74c0ff; font-size: 4.8rem; }
-		.r2 .ghost  { font-size: 4.8rem; }
-		.r2 .fill   { background-color: #74c0ff; }
+		.style-rank-r2 .style-rank-letter { color: #74c0ff; font-size: 4.8rem; }
+		.style-rank-r2 .style-rank-ghost  { font-size: 4.8rem; }
+		.style-rank-r2 .style-rank-fill   { background-color: #74c0ff; }
 
-		.r3 .letter { color: #6fe3a2; font-size: 5.2rem; }
-		.r3 .ghost  { font-size: 5.2rem; }
-		.r3 .fill   { background-color: #6fe3a2; }
+		.style-rank-r3 .style-rank-letter { color: #6fe3a2; font-size: 5.2rem; }
+		.style-rank-r3 .style-rank-ghost  { font-size: 5.2rem; }
+		.style-rank-r3 .style-rank-fill   { background-color: #6fe3a2; }
 
-		.r4 .letter { color: #ffd84a; font-size: 5.6rem; }
-		.r4 .ghost  { font-size: 5.6rem; }
-		.r4 .fill   { background-color: #ffd84a; }
+		.style-rank-r4 .style-rank-letter { color: #ffd84a; font-size: 5.6rem; }
+		.style-rank-r4 .style-rank-ghost  { font-size: 5.6rem; }
+		.style-rank-r4 .style-rank-fill   { background-color: #ffd84a; }
 
-		.r5 .letter { color: #ffa040; font-size: 6rem; font-effect: outline(2dp #000000), glow(5dp #ff6a00); }
-		.r5 .ghost  { font-size: 6rem; }
-		.r5 .fill   { background-color: #ffa040; }
+		.style-rank-r5 .style-rank-letter { color: #ffa040; font-size: 6rem; font-effect: outline(2dp #000000), glow(5dp #ff6a00); }
+		.style-rank-r5 .style-rank-ghost  { font-size: 6rem; }
+		.style-rank-r5 .style-rank-fill   { background-color: #ffa040; }
 
-		.r6 .letter { color: #ff5f5f; font-size: 6rem; font-effect: outline(2dp #000000), glow(6dp #ff1f3a); }
-		.r6 .ghost  { font-size: 6rem; }
-		.r6 .fill   { background-color: #ff5f5f; }
+		.style-rank-r6 .style-rank-letter { color: #ff5f5f; font-size: 6rem; font-effect: outline(2dp #000000), glow(6dp #ff1f3a); }
+		.style-rank-r6 .style-rank-ghost  { font-size: 6rem; }
+		.style-rank-r6 .style-rank-fill   { background-color: #ff5f5f; }
 
 		/* Three letters at the top rank, so each is a little narrower and the glow is hotter. */
-		.r7 .letter { color: #ffe9fb; font-size: 6rem; letter-spacing: -6dp; font-effect: outline(2dp #4a0040), glow(8dp #ff3fd2); }
-		.r7 .ghost  { font-size: 6rem; }
-		.r7 .fill   { background-color: #ff7ae0; }
+		.style-rank-r7 .style-rank-letter { color: #ffe9fb; font-size: 6rem; letter-spacing: -6dp; font-effect: outline(2dp #4a0040), glow(8dp #ff3fd2); }
+		.style-rank-r7 .style-rank-ghost  { font-size: 6rem; }
+		.style-rank-r7 .style-rank-fill   { background-color: #ff7ae0; }
 
 		/* --- Rank changes ------------------------------------------------------------------------ */
 
 		/* A change to `animation` is what restarts it, and an identical value is no change, so the
 		   flipped half runs a millisecond longer. */
-		.up .letter        { animation: 0.45s linear rank-slam; }
-		.up.flip .letter   { animation: 0.451s linear rank-slam; }
-		.up .ghost         { animation: 0.4s cubic-out ghost-burst; }
-		.up.flip .ghost    { animation: 0.401s cubic-out ghost-burst; }
-		.up .meter         { animation: 0.4s cubic-out meter-flash; }
-		.up.flip .meter    { animation: 0.401s cubic-out meter-flash; }
+		.style-rank-up .style-rank-letter                   { animation: 0.45s linear rank-slam; }
+		.style-rank-up.style-rank-flip .style-rank-letter   { animation: 0.451s linear rank-slam; }
+		.style-rank-up .style-rank-ghost                    { animation: 0.4s cubic-out ghost-burst; }
+		.style-rank-up.style-rank-flip .style-rank-ghost    { animation: 0.401s cubic-out ghost-burst; }
+		.style-rank-up .style-rank-meter                    { animation: 0.4s cubic-out meter-flash; }
+		.style-rank-up.style-rank-flip .style-rank-meter    { animation: 0.401s cubic-out meter-flash; }
 
-		.down .letter      { animation: 0.5s linear rank-shake; }
-		.down.flip .letter { animation: 0.501s linear rank-shake; }
-		.down .ghost       { animation: 0.55s linear ghost-fall; }
-		.down.flip .ghost  { animation: 0.551s linear ghost-fall; }
+		.style-rank-down .style-rank-letter                 { animation: 0.5s linear rank-shake; }
+		.style-rank-down.style-rank-flip .style-rank-letter { animation: 0.501s linear rank-shake; }
+		.style-rank-down .style-rank-ghost                  { animation: 0.55s linear ghost-fall; }
+		.style-rank-down.style-rank-flip .style-rank-ghost  { animation: 0.551s linear ghost-fall; }
 
 		@keyframes rank-slam {
 			0%   { transform: scale(2.2); opacity: 0; }
@@ -180,32 +180,32 @@
 		   itself: rank changes swap the letter in place, with no burst, shake or slide. */
 		@media (theme: reduced-motion)
 		{
-			.rank, .rank.shown { transform: none; }
-			.up .letter, .up.flip .letter, .down .letter, .down.flip .letter,
-			.up .ghost, .up.flip .ghost, .down .ghost, .down.flip .ghost { animation: none; }
+			.style-rank, .style-rank.style-rank-shown { transform: none; }
+			.style-rank-up .style-rank-letter, .style-rank-up.style-rank-flip .style-rank-letter, .style-rank-down .style-rank-letter, .style-rank-down.style-rank-flip .style-rank-letter,
+			.style-rank-up .style-rank-ghost, .style-rank-up.style-rank-flip .style-rank-ghost, .style-rank-down .style-rank-ghost, .style-rank-down.style-rank-flip .style-rank-ghost { animation: none; }
 		}
 	</style>
 </head>
 
 <body data-model="style_rank">
-	<div class="rank"
-		data-class-shown="Rank > 0"
-		data-class-up="Change == 'up'"
-		data-class-down="Change == 'down'"
-		data-class-flip="bFlip"
-		data-class-r1="Rank == 1"
-		data-class-r2="Rank == 2"
-		data-class-r3="Rank == 3"
-		data-class-r4="Rank == 4"
-		data-class-r5="Rank == 5"
-		data-class-r6="Rank == 6"
-		data-class-r7="Rank == 7">
-		<div class="letters">
-			<div class="letter" data-noloc folio-label="Style rank">{{ Letter }}</div>
-			<div class="ghost" folio-hidden data-noloc>{{ PrevLetter }}</div>
+	<div class="style-rank"
+		data-class-style-rank-shown="Rank > 0"
+		data-class-style-rank-up="Change == 'up'"
+		data-class-style-rank-down="Change == 'down'"
+		data-class-style-rank-flip="bFlip"
+		data-class-style-rank-r1="Rank == 1"
+		data-class-style-rank-r2="Rank == 2"
+		data-class-style-rank-r3="Rank == 3"
+		data-class-style-rank-r4="Rank == 4"
+		data-class-style-rank-r5="Rank == 5"
+		data-class-style-rank-r6="Rank == 6"
+		data-class-style-rank-r7="Rank == 7">
+		<div class="style-rank-letters">
+			<div class="style-rank-letter" data-noloc folio-label="Style rank">{{ Letter }}</div>
+			<div class="style-rank-ghost" folio-hidden data-noloc>{{ PrevLetter }}</div>
 		</div>
-		<div class="meter" folio-hidden>
-			<div class="fill" data-style-transform="'scaleX(' + Meter + ')'"></div>
+		<div class="style-rank-meter" folio-hidden>
+			<div class="style-rank-fill" data-style-transform="'scaleX(' + Meter + ')'"></div>
 		</div>
 	</div>
 </body>

@@ -129,12 +129,12 @@ Write `Position` from your race order whenever it changes. Call `OnLapFinished` 
 - **The split never appears on the first lap:** expected. There is no best lap to compare with until one is finished.
 - **Wrong way flickers on corners:** the car's forward vector briefly points away from the spline. Raise the 1 second, or test the velocity's direction instead of the car's.
 - **Wrong way never shows:** the spline runs the other way round the course. Flip the sign of `Ahead`.
-- **Times jitter in width:** the font is not monospaced. The recipe sets Roboto Mono on `.time` and `.delta`.
+- **Times jitter in width:** the font is not monospaced. The recipe sets Roboto Mono on `.race-hud-time` and `.race-hud-delta`.
 
 ## Tune it
 
 - **How long a split stays:** the 4 seconds on `bDeltaShown`.
-- **The flash:** `delta-ahead` and `delta-behind`. A changed duration goes on the `.flip` rules too, a millisecond longer. The flash keeps the fill dark enough for white text.
+- **The flash:** `delta-ahead` and `delta-behind`. A changed duration goes on the `.race-hud-flip` rules too, a millisecond longer. The flash keeps the fill dark enough for white text.
 - **The wrong-way pulse:** `wrong-way`, one cycle a second. `wrong-way-hc` is the darker pulse under high contrast. Under reduced motion the banner is a steady red.
 - **Position:** add an ordinal suffix in the game if your language wants one, and write it into a string field instead of `Position`.
-- **Layout:** `.place` and `.laps` are 5% from the edges, inside the safe area. The banner is at 22% from the top, clear of the car.
+- **Layout:** `.race-hud-place` and `.race-hud-laps` are 5% from the edges, inside the safe area. The banner is at 22% from the top, clear of the car.

@@ -45,18 +45,18 @@
 			padding: 54dp 96dp;
 		}
 
-		.xs-head { margin-bottom: 16dp; }
+		.crosshair-settings-head { margin-bottom: 16dp; }
 
 		/* A basis of 0 against the screen's definite height is what bounds the list, so it scrolls
 		   rather than running off the bottom. */
-		.xs-main {
+		.crosshair-settings-main {
 			display: flex;
 			flex-direction: row;
 			flex: 1 1 0;
 			gap: 48dp;
 		}
 
-		.xs-left {
+		.crosshair-settings-left {
 			display: flex;
 			flex-direction: column;
 			flex: 0 0 auto;
@@ -64,35 +64,35 @@
 		}
 
 		/* Every control here starts at the same x, so down and up step through them in order. */
-		.xs-right {
+		.crosshair-settings-right {
 			display: flex;
 			flex-direction: column;
 			flex: 1 1 0;
 			gap: 8dp;
 		}
 
-		.xs-tabs { margin-bottom: 12dp; }
-		.xs-tabs .segment-text { padding: 8dp 28dp; }
+		.crosshair-settings-tabs { margin-bottom: 12dp; }
+		.crosshair-settings-tabs .segment-text { padding: 8dp 28dp; }
 
 		/* The list scrolls, and a direction press searches only inside the scroll container it starts
 		   in, so focus crosses in and out of it by id: tabs and the preview column's left edge point at
 		   the first control of the page shown, its first row points up and its toggles point across. */
-		.xs-list {
+		.crosshair-settings-list {
 			flex: 1 1 auto;
 			overflow-y: auto;
 		}
 
-		.xs-sect { margin-top: 14dp; }
-		.xs-sect .setting-label { font-weight: bold; }
+		.crosshair-settings-section { margin-top: 14dp; }
+		.crosshair-settings-section .setting-label { font-weight: bold; }
 
-		.xs-swatches {
+		.crosshair-settings-swatches {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
 			gap: 8dp;
 		}
 
-		.xs-swatch {
+		.crosshair-settings-swatch {
 			position: relative;
 			width: 32dp;
 			height: 32dp;
@@ -101,7 +101,7 @@
 		}
 
 		/* The chosen swatch is marked with a dark pip as well as its ring, so it reads in greyscale. */
-		.xs-swatch .pip {
+		.crosshair-settings-swatch .crosshair-settings-pip {
 			display: none;
 			position: absolute;
 			left: 10dp;
@@ -111,21 +111,21 @@
 			border-radius: 4dp;
 			background-color: #000000c0;
 		}
-		.xs-swatch.on { border-color: #e8e8f0; }
-		.xs-swatch.on:focus-visible { border-color: #f0c674; }
-		.xs-swatch.on .pip { display: block; }
+		.crosshair-settings-swatch.crosshair-settings-on { border-color: #e8e8f0; }
+		.crosshair-settings-swatch.crosshair-settings-on:focus-visible { border-color: #f0c674; }
+		.crosshair-settings-swatch.crosshair-settings-on .crosshair-settings-pip { display: block; }
 
-		.sw-white   { background-color: #ffffff; }
-		.sw-green   { background-color: #3cff8c; }
-		.sw-lime    { background-color: #c8ff3c; }
-		.sw-yellow  { background-color: #ffe14d; }
-		.sw-cyan    { background-color: #3cf0ff; }
-		.sw-pink    { background-color: #ff5fd2; }
-		.sw-red     { background-color: #ff3b3b; }
-		.sw-orange  { background-color: #ff8a1f; }
+		.crosshair-settings-white   { background-color: #ffffff; }
+		.crosshair-settings-green   { background-color: #3cff8c; }
+		.crosshair-settings-lime    { background-color: #c8ff3c; }
+		.crosshair-settings-yellow  { background-color: #ffe14d; }
+		.crosshair-settings-cyan    { background-color: #3cf0ff; }
+		.crosshair-settings-pink    { background-color: #ff5fd2; }
+		.crosshair-settings-red     { background-color: #ff3b3b; }
+		.crosshair-settings-orange  { background-color: #ff8a1f; }
 
 		/* The library has no text field, so it gets the theme's field colours here. */
-		.xs-field {
+		.crosshair-settings-field {
 			box-sizing: border-box;
 			height: 2.4em;
 			padding: 6dp 10dp;
@@ -139,15 +139,15 @@
 			caret-color: #f0c674;
 			nav: auto;
 		}
-		.xs-field:focus-visible { border-color: #f0c674; }
-		.xs-field selection { background-color: #f0c6744d; }
-		.xs-hex { width: 120dp; margin-left: 8dp; }
+		.crosshair-settings-field:focus-visible { border-color: #f0c674; }
+		.crosshair-settings-field selection { background-color: #f0c6744d; }
+		.crosshair-settings-hex { width: 120dp; margin-left: 8dp; }
 
-		.xs-list .xs-first { nav-up: #xs-hip; }
-		.xs-list .toggle { nav-right: #pv-still; }
+		.crosshair-settings-list .crosshair-settings-first { nav-up: #xs-hip; }
+		.crosshair-settings-list .toggle { nav-right: #pv-still; }
 
 		/* One focus stop per weapon. Left and right step its choice, so it locks to the vertical axis. */
-		.xs-weapon {
+		.crosshair-settings-weapon {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
@@ -156,63 +156,63 @@
 			nav: vertical;
 		}
 		#xs-w-first { nav-up: #xs-weapons; }
-		.xs-weapon .wname { flex: 0 0 40%; }
-		.xs-weapon .wmotif { flex: 1 1 0; }
-		.xs-weapon .wchoice { flex: 0 0 auto; width: 240dp; text-align: center; }
+		.crosshair-settings-weapon .crosshair-settings-weapon-name { flex: 0 0 40%; }
+		.crosshair-settings-weapon .crosshair-settings-weapon-motif { flex: 1 1 0; }
+		.crosshair-settings-weapon .crosshair-settings-weapon-choice { flex: 0 0 auto; width: 240dp; text-align: center; }
 
-		.xs-note { margin-bottom: 6dp; }
+		.crosshair-settings-note { margin-bottom: 6dp; }
 
 		/* ---- Preview ---- */
 
 		/* As tall as the tab bar, so the preview starts level with the list. */
-		.xs-pvbar {
+		.crosshair-settings-preview-bar {
 			box-sizing: border-box;
 			height: 41dp;
 			margin-bottom: 4dp;
 			padding-top: 14dp;
 		}
 
-		.xs-preview {
+		.crosshair-settings-preview {
 			position: relative;
 			height: 340dp;
 			border-radius: 8dp;
 			overflow: hidden;
 			decorator: linear-gradient(to bottom, #8fb8e0 0%, #d4e2ee 52%, #a9a58e 52%, #6f6c5a 100%);
 		}
-		.xs-preview.dark { decorator: linear-gradient(to bottom, #222a33 0%, #10141a 60%, #050607 100%); }
-		.xs-preview.busy { decorator: repeating-linear-gradient(45deg, #d9d2bf 0dp, #d9d2bf 9dp, #3b3833 9dp, #3b3833 18dp); }
+		.crosshair-settings-preview.crosshair-settings-dark { decorator: linear-gradient(to bottom, #222a33 0%, #10141a 60%, #050607 100%); }
+		.crosshair-settings-preview.crosshair-settings-busy { decorator: repeating-linear-gradient(45deg, #d9d2bf 0dp, #d9d2bf 9dp, #3b3833 9dp, #3b3833 18dp); }
 
-		.xs-right .setting { padding: 4dp 0dp; }
-		.xs-right .setting-label { flex: 0 0 160dp; }
+		.crosshair-settings-right .setting { padding: 4dp 0dp; }
+		.crosshair-settings-right .setting-label { flex: 0 0 160dp; }
 
-		.xs-code { display: block; width: 100%; }
-		.xs-right .btn-small { min-width: 0dp; }
+		.crosshair-settings-code { display: block; width: 100%; }
+		.crosshair-settings-right .btn-small { min-width: 0dp; }
 
 		/* The magnified view, for judging a single dp of thickness or gap. */
-		.xs-zoom { position: absolute; left: 50%; top: 50%; width: 0dp; height: 0dp; }
-		.xs-zoom.x3 { transform: scale(3); }
+		.crosshair-settings-zoom { position: absolute; left: 50%; top: 50%; width: 0dp; height: 0dp; }
+		.crosshair-settings-zoom.crosshair-settings-x3 { transform: scale(3); }
 
-		.xs-foot {
+		.crosshair-settings-foot {
 			display: flex;
 			flex-direction: row;
 			gap: 24dp;
 			margin-top: 16dp;
 		}
-		.xs-foot .prompt { display: none; }
-		body.folio-input-kbm .xs-foot .prompt.key { display: inline-block; }
-		body.folio-input-gamepad .xs-foot .prompt.pad { display: inline-block; }
+		.crosshair-settings-foot .prompt { display: none; }
+		body.folio-input-kbm .crosshair-settings-foot .crosshair-settings-key { display: inline-block; }
+		body.folio-input-gamepad .crosshair-settings-foot .crosshair-settings-pad { display: inline-block; }
 
 		/* The theme's high-contrast block leaves an unselected segment at 5.7:1, so it is restated here. */
 		@media (theme: high-contrast)
 		{
-			.xs-field { background-color: #000000; border-color: #c6c6d2; color: #ffffff; }
-			.xs-field:focus-visible { border-color: #ffffff; }
-			.segment-text { color: #d0d0d8; }
+			.crosshair-settings-field { background-color: #000000; border-color: #c6c6d2; color: #ffffff; }
+			.crosshair-settings-field:focus-visible { border-color: #ffffff; }
+			.crosshair-settings-main .segment-text { color: #d0d0d8; }
 		}
 
 		/* ---- The reticle: crosshair.rml's, without reload ticks and hit markers ---- */
 
-		.xh {
+		.crosshair-settings-reticle {
 			position: absolute;
 			left: 50%;
 			top: 50%;
@@ -220,9 +220,9 @@
 			height: 0dp;
 			--line: var(--color);
 		}
-		.xh.enemy.tint { --line: var(--enemy); }
+		.crosshair-settings-reticle.crosshair-settings-enemy.crosshair-settings-tint { --line: var(--enemy); }
 
-		.xh u, .xh .pt {
+		.crosshair-settings-reticle u, .crosshair-settings-reticle .crosshair-settings-point {
 			position: absolute;
 			display: block;
 			left: 0dp;
@@ -231,21 +231,21 @@
 			height: 0dp;
 		}
 
-		.tier { transition: transform 0.1s cubic-out; }
-		.tier.inner { --t: var(--in-t); --len: var(--in-len); opacity: var(--in-op); }
-		.tier.outer { --t: var(--out-t); --len: var(--out-len); opacity: var(--out-op); }
-		.xh.enemy .tier { transform: scale(0.88); }
+		.crosshair-settings-tier { transition: transform 0.1s cubic-out; }
+		.crosshair-settings-tier.crosshair-settings-inner { --t: var(--in-t); --len: var(--in-len); opacity: var(--in-op); }
+		.crosshair-settings-tier.crosshair-settings-outer { --t: var(--out-t); --len: var(--out-len); opacity: var(--out-op); }
+		.crosshair-settings-reticle.crosshair-settings-enemy .crosshair-settings-tier { transform: scale(0.88); }
 
-		.xh .s { transform: rotate(0deg); }
-		.xh .w { transform: rotate(90deg); }
-		.xh .n { transform: rotate(180deg); }
-		.xh .e { transform: rotate(270deg); }
-		.xh .ne { transform: rotate(225deg); }
-		.xh .se { transform: rotate(315deg); }
-		.xh .sw { transform: rotate(45deg); }
-		.xh .nw { transform: rotate(135deg); }
+		.crosshair-settings-reticle .crosshair-settings-s { transform: rotate(0deg); }
+		.crosshair-settings-reticle .crosshair-settings-w { transform: rotate(90deg); }
+		.crosshair-settings-reticle .crosshair-settings-n { transform: rotate(180deg); }
+		.crosshair-settings-reticle .crosshair-settings-e { transform: rotate(270deg); }
+		.crosshair-settings-reticle .crosshair-settings-ne { transform: rotate(225deg); }
+		.crosshair-settings-reticle .crosshair-settings-se { transform: rotate(315deg); }
+		.crosshair-settings-reticle .crosshair-settings-sw { transform: rotate(45deg); }
+		.crosshair-settings-reticle .crosshair-settings-nw { transform: rotate(135deg); }
 
-		.xh .bar {
+		.crosshair-settings-reticle .crosshair-settings-bar {
 			left: calc(var(--t) * -0.5 - var(--o));
 			width: var(--t);
 			height: var(--len);
@@ -253,9 +253,10 @@
 			border-width: var(--o);
 			border-color: var(--ink);
 			background-color: var(--line);
+			border-radius: 6dp;
 		}
 
-		.xh .dot {
+		.crosshair-settings-reticle .crosshair-settings-dot {
 			left: calc(var(--dot) * -0.5 - var(--o));
 			top: calc(var(--dot) * -0.5 - var(--o));
 			width: var(--dot);
@@ -267,10 +268,10 @@
 			opacity: var(--dot-op);
 		}
 
-		.mk-ink { box-sizing: border-box; border-color: var(--ink); }
-		.mk-lit { box-sizing: border-box; border-color: var(--line); }
+		.crosshair-settings-mark-ink { box-sizing: border-box; border-color: var(--ink); }
+		.crosshair-settings-mark-lit { box-sizing: border-box; border-color: var(--line); }
 
-		.brackets .mk-ink {
+		.crosshair-settings-brackets .crosshair-settings-mark-ink {
 			left: -8dp;
 			top: -8dp;
 			width: 16dp;
@@ -278,7 +279,7 @@
 			border-right-width: calc(2dp + var(--o) * 2);
 			border-bottom-width: calc(2dp + var(--o) * 2);
 		}
-		.brackets .mk-lit {
+		.crosshair-settings-brackets .crosshair-settings-mark-lit {
 			right: calc(-2dp - var(--o));
 			bottom: calc(-2dp - var(--o));
 			left: auto;
@@ -289,7 +290,7 @@
 			border-bottom-width: 2dp;
 		}
 
-		.ring .mk-ink {
+		.crosshair-settings-ring .crosshair-settings-mark-ink {
 			left: -24dp;
 			top: -24dp;
 			width: 48dp;
@@ -297,7 +298,7 @@
 			border-radius: 50%;
 			border-width: calc(2dp + var(--o) * 2);
 		}
-		.ring .mk-lit {
+		.crosshair-settings-ring .crosshair-settings-mark-lit {
 			left: calc(-2dp - var(--o));
 			top: calc(-2dp - var(--o));
 			width: calc(48dp - var(--o) * 2);
@@ -306,15 +307,15 @@
 			border-width: 2dp;
 		}
 
-		.precision .hair {
+		.crosshair-settings-precision .crosshair-settings-hair {
 			box-sizing: content-box;
 			border-width: var(--o);
 			border-color: var(--ink);
 			background-color: var(--line);
 		}
-		.precision .hair.h { left: calc(-36dp - var(--o)); top: calc(-0.5dp - var(--o)); width: 72dp; height: 1dp; }
-		.precision .hair.v { left: calc(-0.5dp - var(--o)); top: calc(-36dp - var(--o)); width: 1dp; height: 72dp; }
-		.precision .pip {
+		.crosshair-settings-precision .crosshair-settings-hair.crosshair-settings-h { left: calc(-36dp - var(--o)); top: calc(-0.5dp - var(--o)); width: 72dp; height: 1dp; }
+		.crosshair-settings-precision .crosshair-settings-hair.crosshair-settings-v { left: calc(-0.5dp - var(--o)); top: calc(-36dp - var(--o)); width: 1dp; height: 72dp; }
+		.crosshair-settings-precision .crosshair-settings-pip {
 			left: calc(-1dp - var(--o));
 			top: 14dp;
 			width: 2dp;
@@ -325,7 +326,7 @@
 			background-color: var(--line);
 		}
 
-		.xh .mk-dot {
+		.crosshair-settings-reticle .crosshair-settings-mark-dot {
 			left: calc(-1dp - var(--o));
 			top: calc(-1dp - var(--o));
 			width: 2dp;
@@ -336,7 +337,7 @@
 			background-color: var(--line);
 		}
 
-		.xh .hold {
+		.crosshair-settings-reticle .crosshair-settings-hold {
 			top: -8dp;
 			width: 3dp;
 			height: 14dp;
@@ -347,25 +348,25 @@
 			opacity: 0;
 			transition: opacity 0.1s cubic-out, transform 0.12s back-out;
 		}
-		.xh .hold.l { left: -25dp; transform: translateX(6dp); }
-		.xh .hold.r { left: 20dp; transform: translateX(-6dp); }
-		.xh.friend .hold { opacity: 1; transform: translateX(0dp); }
+		.crosshair-settings-reticle .crosshair-settings-hold.crosshair-settings-hold-l { left: -25dp; transform: translateX(6dp); }
+		.crosshair-settings-reticle .crosshair-settings-hold.crosshair-settings-hold-r { left: 20dp; transform: translateX(-6dp); }
+		.crosshair-settings-reticle.crosshair-settings-friend .crosshair-settings-hold { opacity: 1; transform: translateX(0dp); }
 
 		@media (theme: reduced-motion)
 		{
-			.tier, .xh .hold { transition: none; }
+			.crosshair-settings-tier, .crosshair-settings-reticle .crosshair-settings-hold { transition: none; }
 		}
 	</style>
 </head>
 
 <body class="screen" data-model="crosshair_settings">
 
-<h1 class="xs-head t-title c-text" data-loc="xs_title">Crosshair</h1>
+<h1 class="crosshair-settings-head t-title c-text" data-loc="xs_title">Crosshair</h1>
 
-<div class="xs-main">
+<div class="crosshair-settings-main">
 
-<div class="xs-left">
-	<div class="segmented xs-tabs">
+<div class="crosshair-settings-left">
+	<div class="segmented crosshair-settings-tabs">
 		<div class="segment">
 			<input type="radio" class="segment-hit" id="xs-hip" name="xs-page"
 				data-style-nav-down="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')" value="hip" data-checked="Editing"
@@ -387,27 +388,27 @@
 	</div>
 
 	<!-- Every slider, toggle and field below raises change, which bubbles here. -->
-	<div class="xs-list" data-event-change="Edited()">
+	<div class="crosshair-settings-list" data-event-change="Edited()">
 
 	<div data-if="Editing != 'weapons'">
 		<div class="setting">
 			<span class="setting-label" data-loc="xs_color">Colour</span>
-			<div class="xs-swatches">
-				<span class="xs-swatch sw-white focusable xs-first" id="xs-sw-first" autofocus folio-label="White"
-					data-class-on="Color == '#ffffff'" data-event-click="Color = '#ffffff'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-green focusable xs-first" folio-label="Green"
-					data-class-on="Color == '#3cff8c'" data-event-click="Color = '#3cff8c'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-lime focusable xs-first" folio-label="Lime"
-					data-class-on="Color == '#c8ff3c'" data-event-click="Color = '#c8ff3c'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-yellow focusable xs-first" folio-label="Yellow"
-					data-class-on="Color == '#ffe14d'" data-event-click="Color = '#ffe14d'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-cyan focusable xs-first" folio-label="Cyan"
-					data-class-on="Color == '#3cf0ff'" data-event-click="Color = '#3cf0ff'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-pink focusable xs-first" folio-label="Pink"
-					data-class-on="Color == '#ff5fd2'" data-event-click="Color = '#ff5fd2'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-red focusable xs-first" folio-label="Red"
-					data-class-on="Color == '#ff3b3b'" data-event-click="Color = '#ff3b3b'; Edited()"><u class="pip"/></span>
-				<input type="text" class="xs-field xs-hex xs-first" maxlength="7" data-value="Color" folio-label="Colour as hex"/>
+			<div class="crosshair-settings-swatches">
+				<span class="crosshair-settings-swatch crosshair-settings-white focusable crosshair-settings-first" id="xs-sw-first" autofocus folio-label="White"
+					data-class-crosshair-settings-on="Color == '#ffffff'" data-event-click="Color = '#ffffff'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-green focusable crosshair-settings-first" folio-label="Green"
+					data-class-crosshair-settings-on="Color == '#3cff8c'" data-event-click="Color = '#3cff8c'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-lime focusable crosshair-settings-first" folio-label="Lime"
+					data-class-crosshair-settings-on="Color == '#c8ff3c'" data-event-click="Color = '#c8ff3c'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-yellow focusable crosshair-settings-first" folio-label="Yellow"
+					data-class-crosshair-settings-on="Color == '#ffe14d'" data-event-click="Color = '#ffe14d'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-cyan focusable crosshair-settings-first" folio-label="Cyan"
+					data-class-crosshair-settings-on="Color == '#3cf0ff'" data-event-click="Color = '#3cf0ff'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-pink focusable crosshair-settings-first" folio-label="Pink"
+					data-class-crosshair-settings-on="Color == '#ff5fd2'" data-event-click="Color = '#ff5fd2'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-red focusable crosshair-settings-first" folio-label="Red"
+					data-class-crosshair-settings-on="Color == '#ff3b3b'" data-event-click="Color = '#ff3b3b'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<input type="text" class="crosshair-settings-field crosshair-settings-hex crosshair-settings-first" maxlength="7" data-value="Color" folio-label="Colour as hex"/>
 			</div>
 		</div>
 
@@ -417,17 +418,17 @@
 		</div>
 		<div class="setting" data-if="bEnemyColor">
 			<span class="setting-label"/>
-			<div class="xs-swatches">
-				<span class="xs-swatch sw-red focusable" folio-label="Enemy red"
-					data-class-on="EnemyColor == '#ff3b3b'" data-event-click="EnemyColor = '#ff3b3b'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-pink focusable" folio-label="Enemy pink"
-					data-class-on="EnemyColor == '#ff5fd2'" data-event-click="EnemyColor = '#ff5fd2'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-orange focusable" folio-label="Enemy orange"
-					data-class-on="EnemyColor == '#ff8a1f'" data-event-click="EnemyColor = '#ff8a1f'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-yellow focusable" folio-label="Enemy yellow"
-					data-class-on="EnemyColor == '#ffe14d'" data-event-click="EnemyColor = '#ffe14d'; Edited()"><u class="pip"/></span>
-				<span class="xs-swatch sw-white focusable" folio-label="Enemy white"
-					data-class-on="EnemyColor == '#ffffff'" data-event-click="EnemyColor = '#ffffff'; Edited()"><u class="pip"/></span>
+			<div class="crosshair-settings-swatches">
+				<span class="crosshair-settings-swatch crosshair-settings-red focusable" folio-label="Enemy red"
+					data-class-crosshair-settings-on="EnemyColor == '#ff3b3b'" data-event-click="EnemyColor = '#ff3b3b'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-pink focusable" folio-label="Enemy pink"
+					data-class-crosshair-settings-on="EnemyColor == '#ff5fd2'" data-event-click="EnemyColor = '#ff5fd2'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-orange focusable" folio-label="Enemy orange"
+					data-class-crosshair-settings-on="EnemyColor == '#ff8a1f'" data-event-click="EnemyColor = '#ff8a1f'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-yellow focusable" folio-label="Enemy yellow"
+					data-class-crosshair-settings-on="EnemyColor == '#ffe14d'" data-event-click="EnemyColor = '#ffe14d'; Edited()"><u class="crosshair-settings-pip"/></span>
+				<span class="crosshair-settings-swatch crosshair-settings-white focusable" folio-label="Enemy white"
+					data-class-crosshair-settings-on="EnemyColor == '#ffffff'" data-event-click="EnemyColor = '#ffffff'; Edited()"><u class="crosshair-settings-pip"/></span>
 			</div>
 		</div>
 
@@ -438,7 +439,7 @@
 		</div>
 
 		<!-- value="1": the preview's mock stores what a control writes as text, and reads "1" back as checked. -->
-		<div class="setting xs-sect">
+		<div class="setting crosshair-settings-section">
 			<span class="setting-label" data-loc="xs_outline">Outline</span>
 			<input type="checkbox" class="toggle focusable" value="1" data-checked="bOutline" folio-label="Outline"/>
 		</div>
@@ -455,7 +456,7 @@
 			</div>
 		</div>
 
-		<div class="setting xs-sect">
+		<div class="setting crosshair-settings-section">
 			<span class="setting-label" data-loc="xs_dot">Centre dot</span>
 			<input type="checkbox" class="toggle focusable" value="1" data-checked="bDot" folio-label="Centre dot"/>
 		</div>
@@ -472,7 +473,7 @@
 			</div>
 		</div>
 
-		<div class="setting xs-sect">
+		<div class="setting crosshair-settings-section">
 			<span class="setting-label" data-loc="xs_inner">Inner lines</span>
 			<input type="checkbox" class="toggle focusable" value="1" data-checked="bInner" folio-label="Inner lines"/>
 		</div>
@@ -511,7 +512,7 @@
 			</div>
 		</div>
 
-		<div class="setting xs-sect">
+		<div class="setting crosshair-settings-section">
 			<span class="setting-label" data-loc="xs_outer">Outer lines</span>
 			<input type="checkbox" class="toggle focusable" value="1" data-checked="bOuter" folio-label="Outer lines"/>
 		</div>
@@ -552,17 +553,17 @@
 	</div>
 
 	<div data-if="Editing == 'weapons'">
-		<p class="xs-note t-small c-muted" data-loc="xs_weapons_note">Press left or right, or click, to choose what each weapon draws.</p>
-		<div class="xs-weapon focusable" data-for="w : Weapons"
+		<p class="crosshair-settings-note t-small c-muted" data-loc="xs_weapons_note">Press left or right, or click, to choose what each weapon draws.</p>
+		<div class="crosshair-settings-weapon focusable" data-for="w : Weapons"
 			data-attr-id="it_index == 0 ? 'xs-w-first' : ''"
 			data-attr-folio-label="w.Name + ', ' + w.ChoiceName"
 			data-event-focus="Motif = w.Motif; bLines = w.bLines"
 			data-event-mouseover="Motif = w.Motif; bLines = w.bLines"
 			data-event-click="StepWeapon(it_index, 0)"
 			data-event-keydown="StepWeapon(it_index, ev.key_identifier)">
-			<span class="wname c-text">{{ w.Name }}</span>
-			<span class="wmotif t-small c-muted">{{ w.MotifName }}</span>
-			<span class="wchoice c-accent"><span folio-hidden>&#8249; </span>{{ w.ChoiceName }}<span folio-hidden> &#8250;</span></span>
+			<span class="crosshair-settings-weapon-name c-text">{{ w.Name }}</span>
+			<span class="crosshair-settings-weapon-motif t-small c-muted">{{ w.MotifName }}</span>
+			<span class="crosshair-settings-weapon-choice c-accent"><span folio-hidden>&#8249; </span>{{ w.ChoiceName }}<span folio-hidden> &#8250;</span></span>
 		</div>
 		<p class="t-small c-muted" data-if="Weapons.size == 0" data-loc="xs_no_weapons">No weapons yet.</p>
 	</div>
@@ -570,59 +571,59 @@
 	</div>
 </div>
 
-<div class="xs-right">
-	<div class="xs-pvbar t-caption c-dim" data-loc="xs_preview">Preview</div>
+<div class="crosshair-settings-right">
+	<div class="crosshair-settings-preview-bar t-caption c-dim" data-loc="xs_preview">Preview</div>
 
-	<div class="xs-preview" folio-hidden data-class-dark="Backdrop == 'dark'" data-class-busy="Backdrop == 'busy'">
-		<div class="xs-zoom" data-class-x3="Zoom == 'x3'">
-		<div class="xh"
-			data-class-enemy="Target == 'enemy'"
-			data-class-friend="Target == 'friend'"
-			data-class-tint="bEnemyColor"
+	<div class="crosshair-settings-preview" folio-hidden data-class-crosshair-settings-dark="Backdrop == 'dark'" data-class-crosshair-settings-busy="Backdrop == 'busy'">
+		<div class="crosshair-settings-zoom" data-class-crosshair-settings-x3="Zoom == 'x3'">
+		<div class="crosshair-settings-reticle"
+			data-class-crosshair-settings-enemy="Target == 'enemy'"
+			data-class-crosshair-settings-friend="Target == 'friend'"
+			data-class-crosshair-settings-tint="bEnemyColor"
 			data-attr-style="'--color: ' + Color + '; --enemy: ' + EnemyColor
 				+ '; --ink: rgba(0, 0, 0, ' + (bOutline ? OutlineOpacity * 255 : 0) + '); --o: ' + (bOutline ? OutlineThickness : 0)
 				+ 'dp; --in-len: ' + InnerLength + 'dp; --in-t: ' + InnerThickness + 'dp; --in-op: ' + InnerOpacity
 				+ '; --out-len: ' + OuterLength + 'dp; --out-t: ' + OuterThickness + 'dp; --out-op: ' + OuterOpacity
 				+ '; --dot: ' + DotSize + 'dp; --dot-op: ' + DotOpacity + '; transform: scale(' + Scale + ');'">
 
-			<div class="pt aim">
-				<div class="pt tier outer" data-if="bLines &amp;&amp; bOuter">
-					<u class="n"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
-					<u class="e"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
-					<u class="s"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
-					<u class="w"><u class="bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+			<div class="crosshair-settings-point crosshair-settings-aim">
+				<div class="crosshair-settings-point crosshair-settings-tier crosshair-settings-outer" data-if="bLines &amp;&amp; bOuter">
+					<u class="crosshair-settings-n"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+					<u class="crosshair-settings-e"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+					<u class="crosshair-settings-s"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
+					<u class="crosshair-settings-w"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + OuterOffset + 'dp) translateY(' + (Move * OuterMoveMult + Fire * OuterFireMult) / Scale + 'dp)'"/></u>
 				</div>
 
-				<div class="pt tier inner" data-if="bLines &amp;&amp; bInner">
-					<u class="n"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
-					<u class="e"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
-					<u class="s"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
-					<u class="w"><u class="bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+				<div class="crosshair-settings-point crosshair-settings-tier crosshair-settings-inner" data-if="bLines &amp;&amp; bInner">
+					<u class="crosshair-settings-n"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+					<u class="crosshair-settings-e"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+					<u class="crosshair-settings-s"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
+					<u class="crosshair-settings-w"><u class="crosshair-settings-bar" data-style-transform="'translateY(' + InnerOffset + 'dp) translateY(' + (Move * InnerMoveMult + Fire * InnerFireMult) / Scale + 'dp)'"/></u>
 				</div>
 
-				<u class="dot" data-if="bLines &amp;&amp; bDot"/>
+				<u class="crosshair-settings-dot" data-if="bLines &amp;&amp; bDot"/>
 
-				<div class="pt brackets" data-if="Motif == 'brackets'">
-					<u class="ne"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
-					<u class="se"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
-					<u class="sw"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
-					<u class="nw"><u class="mk-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="mk-lit"/></u></u>
+				<div class="crosshair-settings-point crosshair-settings-brackets" data-if="Motif == 'brackets'">
+					<u class="crosshair-settings-ne"><u class="crosshair-settings-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-settings-mark-lit"/></u></u>
+					<u class="crosshair-settings-se"><u class="crosshair-settings-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-settings-mark-lit"/></u></u>
+					<u class="crosshair-settings-sw"><u class="crosshair-settings-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-settings-mark-lit"/></u></u>
+					<u class="crosshair-settings-nw"><u class="crosshair-settings-mark-ink" data-style-transform="'translateY(' + (Move / Scale + Fire / Scale) + 'dp) translateY(20dp) rotate(45deg)'"><u class="crosshair-settings-mark-lit"/></u></u>
 				</div>
 
-				<div class="pt ring" data-if="Motif == 'ring'">
-					<u class="mk-ink"><u class="mk-lit"/></u>
+				<div class="crosshair-settings-point crosshair-settings-ring" data-if="Motif == 'ring'">
+					<u class="crosshair-settings-mark-ink"><u class="crosshair-settings-mark-lit"/></u>
 				</div>
 
-				<div class="pt precision" data-if="Motif == 'precision'">
-					<u class="hair h"/><u class="hair v"/>
-					<u class="ne"><u class="pip"/></u><u class="se"><u class="pip"/></u>
-					<u class="sw"><u class="pip"/></u><u class="nw"><u class="pip"/></u>
+				<div class="crosshair-settings-point crosshair-settings-precision" data-if="Motif == 'precision'">
+					<u class="crosshair-settings-hair crosshair-settings-h"/><u class="crosshair-settings-hair crosshair-settings-v"/>
+					<u class="crosshair-settings-ne"><u class="crosshair-settings-pip"/></u><u class="crosshair-settings-se"><u class="crosshair-settings-pip"/></u>
+					<u class="crosshair-settings-sw"><u class="crosshair-settings-pip"/></u><u class="crosshair-settings-nw"><u class="crosshair-settings-pip"/></u>
 				</div>
 
-				<u class="mk-dot" data-if="!bLines &amp;&amp; Motif != 'none'"/>
+				<u class="crosshair-settings-mark-dot" data-if="!bLines &amp;&amp; Motif != 'none'"/>
 			</div>
 
-			<u class="hold l"/><u class="hold r"/>
+			<u class="crosshair-settings-hold crosshair-settings-hold-l"/><u class="crosshair-settings-hold crosshair-settings-hold-r"/>
 		</div>
 		</div>
 	</div>
@@ -715,16 +716,16 @@
 		<button class="btn btn-small focusable" data-event-click="CopyCode()" data-loc="xs_copy">Copy</button>
 		<button class="btn btn-small focusable" data-event-click="PasteCode()" data-loc="xs_paste">Paste</button>
 	</div>
-	<input type="text" class="xs-field xs-code" data-value="Code" data-event-change="CodeEdited(ev.linebreak)" folio-label="Share code"
+	<input type="text" class="crosshair-settings-field crosshair-settings-code" data-value="Code" data-event-change="CodeEdited(ev.linebreak)" folio-label="Share code"
 		data-style-nav-left="(Editing == 'weapons' ? '#xs-w-first' : '#xs-sw-first')"/>
 	<p class="t-small c-muted" folio-announce>{{ CodeNote }}</p>
 </div>
 
 </div>
 
-<div class="xs-foot">
-	<span class="prompt key"><span class="pg pg-key" data-noloc>ESC</span><span class="pg-label" data-loc="xs_back">Save and back</span></span>
-	<span class="prompt pad"><span class="pg pg-face" data-noloc>B</span><span class="pg-label" data-loc="xs_back_pad">Save and back</span></span>
+<div class="crosshair-settings-foot">
+	<span class="prompt crosshair-settings-key"><span class="pg pg-key" data-noloc>ESC</span><span class="pg-label" data-loc="xs_back">Save and back</span></span>
+	<span class="prompt crosshair-settings-pad"><span class="pg pg-face" data-noloc>B</span><span class="pg-label" data-loc="xs_back_pad">Save and back</span></span>
 </div>
 
 </body>

@@ -36,7 +36,7 @@ The map image is turned and moved under a round `mask-image`. The icons are outs
 
 ## 2. Choose where the map image comes from
 
-**Authored art.** The recipe draws `/folio/recipes/art/minimap_terrain.png`, a painted stand-in. Replace it with your own top-down art of the level and change the `src` on the `.terrain` image. Painted maps suit stylised games and let you leave out clutter.
+**Authored art.** The recipe draws `/folio/recipes/art/minimap_terrain.png`, a painted stand-in. Replace it with your own top-down art of the level and change the `src` on the `.minimap-terrain` image. Painted maps suit stylised games and let you leave out clutter.
 
 **A top-down capture.** Point an orthographic scene capture straight down over the play area, capture it once, and register the render target with the document:
 
@@ -60,7 +60,7 @@ Document->RegisterTexture(TEXT("hud/minimap"), Capture->TextureTarget);
 Then point the image at it:
 
 ```html
-<img class="terrain" src="folio://hud/minimap" .../>
+<img class="minimap-terrain" src="folio://hud/minimap" .../>
 ```
 
 `uipreview` and Studio have no engine, so they draw a placeholder for `folio://hud/minimap`. Put a still of the capture at `UI/art/preview/hud/minimap.png` to preview with it. See [textures the game provides](../images.md#textures-the-game-provides).
@@ -181,14 +181,14 @@ void UMyHud::UpdateMinimap()
 - **Icons slide across the map while it turns:** the icon offsets are not turned. Rotate them by `-Rotation`, the same angle as the map.
 - **East is on the left, or the map is upside down:** `ToMap` does not match the image. For a capture, check its rotation is `(-90, 0, 0)`. For painted art, flip the sign of the axis that is wrong.
 - **Icons sit at the right bearing but the wrong distance:** the offset was not multiplied by `Zoom`.
-- **The map shows as a square:** the `.window` lost its `mask-image`. The mask masks the window's children, the image included.
+- **The map shows as a square:** the `.minimap-window` lost its `mask-image`. The mask masks the window's children, the image included.
 - **A grey placeholder instead of the map in Studio:** expected for `folio://hud/minimap`. Add the preview still from step 2.
 
 ## Tune it
 
 - **North-up or turning:** `bRotateWithCamera`. Make it a player option. Players often prefer north-up, and many play better with a turning map.
 - **How much it shows:** `Zoom`. Lower shows more of the map.
-- **Size:** 240dp across. Change it on `.minimap`, `.window`, `.shade`, `.rim` and `.rim-inner`, move `.centre` to half of it, change the `-120dp` in the north marker, and scale `EdgeRadius`.
-- **Icons:** the `path-fill` colours on `.ally`, `.enemy` and `.objective`, and the shapes in the `d` attributes. Each kind has its own shape so the map works without colour.
+- **Size:** 240dp across. Change it on `.minimap`, `.minimap-window`, `.minimap-shade`, `.minimap-rim` and `.minimap-rim-inner`, move `.minimap-centre` to half of it, change the `-120dp` in the north marker, and scale `EdgeRadius`.
+- **Icons:** the `path-fill` colours on `.minimap-ally`, `.minimap-enemy` and `.minimap-objective`, and the shapes in the `d` attributes. Each kind has its own shape so the map works without colour.
 - **The rim pulse:** `minimap-pulse`. Under reduced motion the star only grows.
-- **Darker edge:** the second stop of `.shade`'s gradient.
+- **Darker edge:** the second stop of `.minimap-shade`'s gradient.

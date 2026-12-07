@@ -212,8 +212,8 @@ Call `PlaceCard` from the screen's tick. A rectangle is last frame's layout. A n
 
 ## Tune it
 
-- **Rarity colours:** the `.uncommon` to `.legendary` rules on `.it-slot`, `.it-card` and `.it-name`. The pips show rarity without colour. Keep `Tier` in step with `Rarity`.
-- **Better and worse:** `.it-delta.up` and `.it-delta.down`, and the `path-fill` on their arrows.
-- **Card width:** `width` on `.it-card`, in rem so it grows with the text.
-- **Grid size:** `width` on `.it-grid`, which is six slots of 64dp and their gaps.
-- **Focus:** `.it-slot:hover, .it-slot:focus-visible`. It is a white frame and a step forward, which differs from a rarity frame in more than colour.
+- **Rarity colours:** the `.item-tooltip-uncommon` to `.item-tooltip-legendary` rules on `.item-tooltip-slot`, `.item-tooltip-card` and `.item-tooltip-name`. The pips show rarity without colour. Keep `Tier` in step with `Rarity`.
+- **Better and worse:** `.item-tooltip-better` and `.item-tooltip-worse`, and the `path-fill` on their arrows.
+- **Card width:** `width` on `.item-tooltip-card`, in rem so it grows with the text.
+- **Grid size:** `width` on `.item-tooltip-grid`, which is six slots of 64dp and their gaps.
+- **Focus:** `.item-tooltip-slot:hover, .item-tooltip-slot:focus-visible`. It is a white frame and a step forward, which differs from a rarity frame in more than colour.

@@ -10,7 +10,7 @@ The markup is the `style_rank.rml` recipe, with a mock in `UI/mock/style_rank.js
 
 ## 1. Put the meter in your HUD
 
-Copy `rcss/recipes/style_rank.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.rank` block into an existing HUD document.
+Copy `rcss/recipes/style_rank.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.style-rank` block into an existing HUD document.
 
 The model it binds:
 
@@ -23,7 +23,7 @@ The model it binds:
 | `Change` | string | `up` or `down`, which picks the animation |
 | `bFlip` | bool | Toggled on every rank change, which restarts the animation |
 
-Each rank's colour, size and glow are classes `.r1` to `.r7` in the recipe. Your code only says which rank it is.
+Each rank's colour, size and glow are classes `.style-rank-r1` to `.style-rank-r7` in the recipe. Your code only says which rank it is.
 
 ## 2. The scoring rules
 
@@ -258,6 +258,6 @@ Give each move its own name. A light combo's three swings can share one, so mash
 - **How fast it drains:** `Drain` and `Grace`.
 - **How harsh repeats are:** the `0.5f` halving, the `3` threshold and `HistorySize`.
 - **The hit penalty:** `- 2` in `TakeHit`, and the `0.5f` it leaves in the meter.
-- **Each rank's look:** `.r1` to `.r7` in the recipe set colour, size and `font-effect`. Change the letters themselves in `Letters`.
-- **Where it sits:** `right` and `top` on `.rank`.
-- **The rank-up slam and the shake:** `rank-slam` and `rank-shake`. A changed duration goes on the `.flip` rule as well, a millisecond longer.
+- **Each rank's look:** `.style-rank-r1` to `.style-rank-r7` in the recipe set colour, size and `font-effect`. Change the letters themselves in `Letters`.
+- **Where it sits:** `right` and `top` on `.style-rank`.
+- **The rank-up slam and the shake:** `rank-slam` and `rank-shake`. A changed duration goes on the `.style-rank-flip` rule as well, a millisecond longer.

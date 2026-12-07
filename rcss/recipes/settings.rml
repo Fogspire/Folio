@@ -67,11 +67,11 @@
 		.settings .tab-panel { padding: 20dp 0dp 12dp 0dp; }
 
 		/* The bumper hints only mean something with a pad in hand. */
-		.tab-shoulder { display: none; }
-		body.folio-input-gamepad .tab-shoulder { display: flex; }
+		.settings-head .tab-shoulder { display: none; }
+		body.folio-input-gamepad .settings-head .tab-shoulder { display: flex; }
 
-		.setting { padding: 8dp 0dp; }
-		.setting .slider { width: 300dp; }
+		.settings .setting { padding: 8dp 0dp; }
+		.settings .setting .slider { width: 300dp; }
 
 		/* RmlUi builds the dropdown's parts itself; the library leaves them unstyled. */
 		select
@@ -136,16 +136,16 @@
 		select selectbox option:hover  { background-color: #3a3a48; }
 		select selectbox option:checked { color: #f0c674; }
 
-		.setting .btn { width: 300dp; min-width: 0dp; nav: vertical; }
+		.settings .setting .btn { width: 300dp; min-width: 0dp; nav: vertical; }
 
 		/* Up from the top of a page goes to that page's tab, not to whichever tab is above it. */
-		.up-video    { nav-up: #tab-video; }
-		.up-audio    { nav-up: #tab-audio; }
-		.up-controls { nav-up: #tab-controls; }
-		.up-access   { nav-up: #tab-access; }
+		.settings-up-video    { nav-up: #tab-video; }
+		.settings-up-audio    { nav-up: #tab-audio; }
+		.settings-up-controls { nav-up: #tab-controls; }
+		.settings-up-access   { nav-up: #tab-access; }
 
 		/* The toggles below are narrower than the segments, so a plain down would pass them by. */
-		.speed .segment-hit { nav-up: #text-size; nav-down: #reduced-motion; }
+		.settings-speed .segment-hit { nav-up: #text-size; nav-down: #reduced-motion; }
 
 		.settings-foot
 		{
@@ -160,17 +160,17 @@
 		}
 
 		/* Clickable, so a mouse can leave, but not a focus stop: back is a button press on a pad. */
-		.back { flex: 1 1 0; }
-		.back .prompt { cursor: pointer; }
+		.settings-back { flex: 1 1 0; }
+		.settings-back .prompt { cursor: pointer; }
 
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-esc { display: none; }
+		.settings-pad-glyph { display: none; }
+		body.folio-input-gamepad .settings-pad-glyph { display: inline-block; }
+		body.folio-input-gamepad .settings-key-glyph { display: none; }
 
 		/* The theme's high-contrast block leaves unselected tabs at their resting grey. */
 		@media (theme: high-contrast)
 		{
-			.tab                         { color: #c6c6d2; }
+			.settings .tab:not(:selected):not(:hover):not(:focus-visible) { color: #c6c6d2; }
 			select                       { border-color: #c6c6d2; color: #ffffff; background-color: #000000; }
 			select:focus-visible         { border-color: #ffffff; border-width: 3dp; }
 			select selectbox             { background-color: #101018; border-color: #c6c6d2; }
@@ -201,7 +201,7 @@
 				<panel class="tab-panel">
 					<div class="setting">
 						<span class="setting-label" data-loc="settings_display_mode">Display mode</span>
-						<select class="up-video" data-value="DisplayMode" folio-label="Display mode">
+						<select class="settings-up-video" data-value="DisplayMode" folio-label="Display mode">
 							<option value="fullscreen" data-loc="settings_fullscreen">Fullscreen</option>
 							<option value="borderless" data-loc="settings_borderless">Borderless</option>
 							<option value="windowed" data-loc="settings_windowed">Windowed</option>
@@ -228,7 +228,7 @@
 				<panel class="tab-panel">
 					<div class="setting">
 						<span class="setting-label" data-loc="settings_master">Master volume</span>
-						<input type="range" class="slider slider-filled focusable up-audio" min="0" max="100" step="5"
+						<input type="range" class="slider slider-filled focusable settings-up-audio" min="0" max="100" step="5"
 							data-value="MasterVolume" folio-label="Master volume"/>
 						<span class="setting-value" data-noloc>{{ MasterVolume | format(0) }}</span>
 					</div>
@@ -255,7 +255,7 @@
 				<panel class="tab-panel">
 					<div class="setting">
 						<span class="setting-label" data-loc="settings_sensitivity">Look sensitivity</span>
-						<input type="range" class="slider slider-filled focusable up-controls" min="10" max="200" step="5"
+						<input type="range" class="slider slider-filled focusable settings-up-controls" min="10" max="200" step="5"
 							data-value="LookSensitivity" folio-label="Look sensitivity"/>
 						<span class="setting-value" data-noloc>{{ LookSensitivity | format(0) }}%</span>
 					</div>
@@ -280,13 +280,13 @@
 				<panel class="tab-panel">
 					<div class="setting">
 						<span class="setting-label" data-loc="settings_text_size">Text size</span>
-						<input type="range" id="text-size" class="slider slider-filled focusable up-access" min="80" max="200" step="10"
+						<input type="range" id="text-size" class="slider slider-filled focusable settings-up-access" min="80" max="200" step="10"
 							data-value="TextScale" folio-label="Text size"/>
 						<span class="setting-value" data-noloc>{{ TextScale | format(0) }}%</span>
 					</div>
 					<div class="setting">
 						<span class="setting-label" data-loc="settings_text_speed">Text speed</span>
-						<div class="segmented speed">
+						<div class="segmented settings-speed">
 							<div class="segment">
 								<input type="radio" class="segment-hit focusable" name="text_speed" value="slow" data-checked="TextSpeed" folio-label="Slow"/>
 								<span class="segment-text" data-loc="settings_speed_slow">Slow</span>
@@ -322,10 +322,10 @@
 		</tabset>
 
 		<div class="settings-foot c-sunken c-line">
-			<div class="back">
+			<div class="settings-back">
 				<span class="prompt" data-event-click="Back">
-					<span class="pg pg-key pg-esc" data-noloc>Esc</span>
-					<span class="pg pg-face pg-pad" data-noloc>B</span>
+					<span class="pg pg-key settings-key-glyph" data-noloc>Esc</span>
+					<span class="pg pg-face settings-pad-glyph" data-noloc>B</span>
 					<span class="pg-label" data-loc="settings_back">Back</span>
 				</span>
 			</div>

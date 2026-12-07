@@ -29,14 +29,14 @@
 		body { justify-content: center; align-items: center; perspective: 1600dp; }
 
 		/* Turned a few degrees, so the card sits in the scene rather than flat on the glass. */
-		.card {
+		.results-screen {
 			width: 600dp;
 			padding: 32dp 40dp 28dp 40dp;
 			border-top-width: 4dp;
 			transform: rotateY(-6deg);
 		}
 
-		.kicker {
+		.results-screen-kicker {
 			font-style: italic;
 			font-weight: 900;
 			font-size: 2.2rem;
@@ -44,11 +44,11 @@
 			text-transform: uppercase;
 		}
 
-		.level { margin-bottom: 20dp; }
+		.results-screen-level { margin-bottom: 20dp; }
 
 		/* --- Stats -------------------------------------------------------------------------------- */
 
-		.stat {
+		.results-screen-stat {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
@@ -59,17 +59,17 @@
 			transform: translateX(-24dp);
 			transition: opacity 0.25s cubic-out, transform 0.25s cubic-out;
 		}
-		.stat.in { opacity: 1; transform: translateX(0dp); }
+		.results-screen-stat.results-screen-in { opacity: 1; transform: translateX(0dp); }
 
-		.stat.total {
+		.results-screen-stat.results-screen-total {
 			border-bottom-width: 0dp;
 			margin-top: 6dp;
 		}
-		.stat.total .stat-value { font-size: 1.8rem; }
+		.results-screen-stat.results-screen-total .results-screen-stat-value { font-size: 1.8rem; }
 
-		.stat-value { font-size: 1.15rem; }
+		.results-screen-stat-value { font-size: 1.15rem; }
 
-		.total-right {
+		.results-screen-stat-right {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
@@ -78,7 +78,7 @@
 
 		/* The badge ends where it rests: an animation has no fill mode, so the base style is its last
 		   frame. */
-		.badge {
+		.results-screen-badge {
 			padding: 3dp 10dp;
 			border-radius: 6dp;
 			font-size: 0.75rem;
@@ -88,7 +88,7 @@
 			opacity: 0;
 			transform: rotate(-6deg);
 		}
-		.badge.in {
+		.results-screen-badge.results-screen-in {
 			opacity: 1;
 			animation: 0.4s linear badge-pop;
 		}
@@ -101,7 +101,7 @@
 
 		/* --- Stars -------------------------------------------------------------------------------- */
 
-		.stars {
+		.results-screen-stars {
 			display: flex;
 			flex-direction: row;
 			justify-content: center;
@@ -109,7 +109,7 @@
 			margin: 22dp 0dp 6dp 0dp;
 		}
 
-		.star {
+		.results-screen-star {
 			display: block;
 			width: 84dp;
 			height: 84dp;
@@ -120,13 +120,13 @@
 			opacity: 0;
 			transition: opacity 0.2s cubic-out;
 		}
-		.star.in { opacity: 1; }
+		.results-screen-star.results-screen-in { opacity: 1; }
 
 		/* The middle star sits higher, as most of these screens arrange them. */
-		.star:nth-child(2) { margin-top: -14dp; }
+		.results-screen-star:nth-child(2) { margin-top: -14dp; }
 
-		.star.earned { color: #fff3c4; path-fill: #f0c674; }
-		.star.in.earned { animation: 0.32s linear star-stamp; }
+		.results-screen-star.results-screen-earned { color: #fff3c4; path-fill: #f0c674; }
+		.results-screen-star.results-screen-in.results-screen-earned { animation: 0.32s linear star-stamp; }
 
 		@keyframes star-stamp {
 			0%   { transform: scale(2.6) rotate(-25deg); opacity: 0; }
@@ -137,7 +137,7 @@
 
 		/* --- Actions ------------------------------------------------------------------------------ */
 
-		.actions {
+		.results-screen-actions {
 			display: flex;
 			flex-direction: row;
 			justify-content: flex-end;
@@ -147,82 +147,82 @@
 			min-height: 48dp;
 		}
 
-		.actions .btn {
+		.results-screen-actions .btn {
 			nav: horizontal;
 			opacity: 0;
 			transition: opacity 0.25s cubic-out, background-color 0.12s cubic-out, border-color 0.12s cubic-out;
 		}
-		.done .actions .btn { opacity: 1; }
+		.results-screen-done .results-screen-actions .btn { opacity: 1; }
 
 		/* Only while the reveal runs. Bottom right of the card, where prompts sit on every screen. */
-		.skip {
+		.results-screen-skip {
 			position: absolute;
 			right: 40dp;
 			bottom: 36dp;
 		}
-		.skip .prompt { display: none; }
-		body.folio-input-gamepad .skip .prompt.pad { display: inline-block; }
-		body.folio-input-kbm .skip .prompt.key { display: inline-block; }
+		.results-screen-skip .prompt { display: none; }
+		body.folio-input-gamepad .results-screen-skip .results-screen-pad { display: inline-block; }
+		body.folio-input-kbm .results-screen-skip .results-screen-key { display: inline-block; }
 
 		/* A skip lands everything at once. */
-		.skipped .stat, .skipped .star, .skipped .actions .btn { transition: none; }
-		.skipped .star.in.earned, .skipped .badge.in { animation: none; }
+		.results-screen-skipped .results-screen-stat, .results-screen-skipped .results-screen-star, .results-screen-skipped .results-screen-actions .btn { transition: none; }
+		.results-screen-skipped .results-screen-star.results-screen-in.results-screen-earned, .results-screen-skipped .results-screen-badge.results-screen-in { animation: none; }
 
 		@media (theme: reduced-motion)
 		{
-			.card { transform: none; }
-			.stat { transform: none; }
-			.star.in.earned, .badge.in { animation: none; }
+			.results-screen { transform: none; }
+			.results-screen-stat { transform: none; }
+			.results-screen-star.results-screen-in.results-screen-earned, .results-screen-badge.results-screen-in { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.star { color: #c6c6d2; }
+			.results-screen-star { color: #c6c6d2; }
 		}
 	</style>
 </head>
 
 <body class="screen c-scrim" data-model="results">
-	<div class="card c-surface c-line-accent r-l e-3"
-		data-class-done="bDone"
-		data-class-skipped="bSkipped">
-		<div class="kicker c-accent" data-loc="results_clear">Stage Clear</div>
-		<div class="level t-heading c-muted" data-noloc>{{ Title }}</div>
+	<div class="results-screen c-surface c-line-accent r-l e-3"
+		data-class-results-screen-done="bDone"
+		data-class-results-screen-skipped="bSkipped">
+		<div class="results-screen-kicker c-accent" data-loc="results_clear">Stage Clear</div>
+		<div class="results-screen-level t-heading c-muted" data-noloc>{{ Title }}</div>
 
-		<div class="stats">
-			<div class="stat c-line" data-for="s : Stats"
-				data-class-in="it_index &lt; Step"
-				data-class-total="s.bTotal">
-				<span class="stat-label t-body c-muted" data-noloc>{{ s.Label }}</span>
-				<div class="total-right">
-					<span class="badge c-fill-accent c-on-accent" data-if="s.bTotal &amp;&amp; bNewBest"
-						data-class-in="Step &gt; Stats.size + 3"
+		<div class="results-screen-stats">
+			<div class="results-screen-stat c-line" data-for="s : Stats"
+				data-class-results-screen-in="it_index &lt; Step"
+				data-class-results-screen-total="s.bTotal">
+				<span class="results-screen-stat-label t-body c-muted" data-noloc>{{ s.Label }}</span>
+				<div class="results-screen-stat-right">
+					<span class="results-screen-badge c-fill-accent c-on-accent" data-if="s.bTotal &amp;&amp; bNewBest"
+						data-class-results-screen-in="Step &gt; Stats.size + 3"
 						data-loc="results_new_best">New best</span>
-					<span class="stat-value t-numeric c-text" data-noloc>{{ s.Value }}</span>
+					<span class="results-screen-stat-value t-numeric c-text" data-noloc>{{ s.Value }}</span>
 				</div>
 			</div>
 		</div>
 
-		<div class="stars">
-			<path class="star" viewbox="0 0 100 100" folio-label="Star 1"
+		<div class="results-screen-stars">
+			<path class="results-screen-star" viewbox="0 0 100 100" folio-label="Star 1"
 				d="M 50.0 6.0 L 61.8 37.8 L 95.7 39.2 L 69.0 60.2 L 78.2 92.8 L 50.0 74.0 L 21.8 92.8 L 31.0 60.2 L 4.3 39.2 L 38.2 37.8 Z"
-				data-class-in="Step &gt; Stats.size" data-class-earned="Stars &gt;= 1"/>
-			<path class="star" viewbox="0 0 100 100" folio-label="Star 2"
+				data-class-results-screen-in="Step &gt; Stats.size" data-class-results-screen-earned="Stars &gt;= 1"/>
+			<path class="results-screen-star" viewbox="0 0 100 100" folio-label="Star 2"
 				d="M 50.0 6.0 L 61.8 37.8 L 95.7 39.2 L 69.0 60.2 L 78.2 92.8 L 50.0 74.0 L 21.8 92.8 L 31.0 60.2 L 4.3 39.2 L 38.2 37.8 Z"
-				data-class-in="Step &gt; Stats.size + 1" data-class-earned="Stars &gt;= 2"/>
-			<path class="star" viewbox="0 0 100 100" folio-label="Star 3"
+				data-class-results-screen-in="Step &gt; Stats.size + 1" data-class-results-screen-earned="Stars &gt;= 2"/>
+			<path class="results-screen-star" viewbox="0 0 100 100" folio-label="Star 3"
 				d="M 50.0 6.0 L 61.8 37.8 L 95.7 39.2 L 69.0 60.2 L 78.2 92.8 L 50.0 74.0 L 21.8 92.8 L 31.0 60.2 L 4.3 39.2 L 38.2 37.8 Z"
-				data-class-in="Step &gt; Stats.size + 2" data-class-earned="Stars &gt;= 3"/>
+				data-class-results-screen-in="Step &gt; Stats.size + 2" data-class-results-screen-earned="Stars &gt;= 3"/>
 		</div>
 
-		<div class="actions">
+		<div class="results-screen-actions">
 			<button class="btn focusable" id="retry" data-event-click="Retry()" data-loc="results_retry">Retry</button>
 			<button class="btn btn-primary focusable" id="continue" autofocus data-event-click="Continue()" data-loc="results_continue">Continue</button>
 		</div>
 
-		<div class="skip" data-if="!bDone">
-			<span class="prompt pad"><span class="pg pg-face" data-noloc>A</span><span class="pg-label c-muted" data-loc="results_skip">Skip</span></span>
-			<span class="prompt key"><span class="pg pg-key" data-noloc>ENTER</span><span class="pg-label c-muted" data-loc="results_skip_key">Skip</span></span>
+		<div class="results-screen-skip" data-if="!bDone">
+			<span class="prompt results-screen-pad"><span class="pg pg-face" data-noloc>A</span><span class="pg-label c-muted" data-loc="results_skip">Skip</span></span>
+			<span class="prompt results-screen-key"><span class="pg pg-key" data-noloc>ENTER</span><span class="pg-label c-muted" data-loc="results_skip_key">Skip</span></span>
 		</div>
 	</div>
 </body>

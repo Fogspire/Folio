@@ -126,8 +126,8 @@ The first row in each array is drawn on the right. Sort `Effects` before the cal
 ## Tune it
 
 - **When an effect counts as expiring:** the `3.f` in `Update`. A share of the duration works too: `Icon.Left < 0.2f`.
-- **The pulse:** `bf-pulse` and the `0.5s` on `.bf-cell.expiring .bf-icon`.
-- **Shapes and frames:** `.bf-buff` and `.bf-debuff`. Keep them different in shape, not only in colour.
+- **The pulse:** `bf-pulse` and the `0.5s` on `.buffs-cell.buffs-expiring .buffs-icon`.
+- **Shapes and frames:** `.buffs-buff` and `.buffs-debuff`. Keep them different in shape, not only in colour.
 - **Sweep darkness:** the `#00000090` stops in each `data-style-decorator`.
-- **Size:** 44dp on `.bf-cell` and `.bf-frame`, with the icon at 26dp.
-- **Where it sits:** `top` and `right` on `.bf-area`. The rows wrap when they run past its `width`.
+- **Size:** 44dp on `.buffs-cell` and `.buffs-frame`, with the icon at 26dp.
+- **Where it sits:** `top` and `right` on `.buffs`. The rows wrap when they run past its `width`.

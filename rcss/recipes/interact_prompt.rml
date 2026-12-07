@@ -37,7 +37,7 @@
 		}
 
 		/* Hidden is the base, so it takes no frame to vanish; showing pops it up from slightly small. */
-		.interact
+		.interact-prompt
 		{
 			display: flex;
 			flex-direction: row;
@@ -48,9 +48,9 @@
 			transform-origin: 38dp 38dp;
 			transition: transform 0.15s back-out;
 		}
-		.interact.shown { visibility: visible; transform: scale(1); }
+		.interact-prompt.interact-prompt-shown { visibility: visible; transform: scale(1); }
 
-		.badge
+		.interact-prompt-badge
 		{
 			position: relative;
 			flex: 0 0 auto;
@@ -63,7 +63,7 @@
 
 		/* The ring is a disc painted by a conic gradient and hollowed by a radial mask, so both edges
 		   are smooth circles. The mask is a render layer, and only exists on a hold. */
-		.ring
+		.interact-prompt-ring
 		{
 			position: absolute;
 			left: 0dp;
@@ -73,7 +73,7 @@
 			mask-image: radial-gradient(circle farthest-side at 50% 50%, #ffffff00 84%, #ffffffff 87%, #ffffffff 97%, #ffffff00 100%);
 		}
 
-		.disc
+		.interact-prompt-disc
 		{
 			position: absolute;
 			left: 8dp;
@@ -86,16 +86,16 @@
 
 		/* Positioned, so it paints over the disc. In dp, because the ring around it does not grow with
 		   the text scale; the label beside it does. */
-		.badge .pg { position: relative; font-size: 15dp; }
+		.interact-prompt-badge .pg { position: relative; font-size: 15dp; }
 
-		.label
+		.interact-prompt-label
 		{
 			padding: 6dp 12dp;
 			border-radius: 8dp;
 			background-color: #14141ad9;
 		}
 
-		.verb
+		.interact-prompt-verb
 		{
 			font-size: 1rem;
 			font-weight: bold;
@@ -103,7 +103,7 @@
 			white-space: nowrap;
 		}
 
-		.target
+		.interact-prompt-target
 		{
 			font-size: 0.75rem;
 			color: #c8c8d4;
@@ -112,32 +112,32 @@
 
 		@media (theme: reduced-motion)
 		{
-			.interact { transition: none; }
+			.interact-prompt { transition: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.disc, .label { background-color: #000000; }
-			.verb   { color: #ffffff; }
-			.target { color: #e0e0ea; }
+			.interact-prompt-disc, .interact-prompt-label { background-color: #000000; }
+			.interact-prompt-verb   { color: #ffffff; }
+			.interact-prompt-target { color: #e0e0ea; }
 		}
 	</style>
 </head>
 
 <body data-model="interact_prompt">
-	<div class="interact" data-class-shown="bShown">
-		<div class="badge">
-			<div class="ring" data-if="bHold" folio-hidden
+	<div class="interact-prompt" data-class-interact-prompt-shown="bShown">
+		<div class="interact-prompt-badge">
+			<div class="interact-prompt-ring" data-if="bHold" folio-hidden
 				data-style-decorator="'conic-gradient(from 0deg at 50% 50%, #f0c674 0deg, #f0c674 ' + (Progress * 360) + 'deg, #ffffff40 ' + (Progress * 360) + 'deg, #ffffff40 360deg)'"></div>
-			<div class="disc" folio-hidden></div>
+			<div class="interact-prompt-disc" folio-hidden></div>
 			<span data-if="bBound &amp;&amp; Glyph.Kind == 'drawn'" data-attr-class="'pg pg-' + Glyph.Shape" data-noloc>{{ Glyph.Cap }}</span>
 			<span class="pg pg-sprite" data-if="bBound &amp;&amp; Glyph.Kind == 'sprite'"><img data-attr-sprite="Glyph.Sprite" data-attr-folio-label="Glyph.Cap"/></span>
 			<span class="pg pg-image" data-if="bBound &amp;&amp; Glyph.Kind == 'image'"><img data-attr-src="Glyph.Image" data-attr-folio-label="Glyph.Cap"/></span>
 			<span class="pg pg-unbound" data-if="!bBound" folio-label="Unbound" data-noloc>&#8212;</span>
 		</div>
-		<div class="label">
-			<div class="target" data-if="Target != ''" data-noloc>{{ Target }}</div>
-			<div class="verb" data-noloc folio-announce>{{ Verb }}</div>
+		<div class="interact-prompt-label">
+			<div class="interact-prompt-target" data-if="Target != ''" data-noloc>{{ Target }}</div>
+			<div class="interact-prompt-verb" data-noloc folio-announce>{{ Verb }}</div>
 		</div>
 	</div>
 </body>

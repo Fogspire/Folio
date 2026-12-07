@@ -22,6 +22,7 @@ prevents it: every class a recipe makes up starts with the recipe's file name, u
 from __future__ import annotations
 
 import argparse
+import html
 import pathlib
 import re
 import sys
@@ -60,12 +61,44 @@ def library_classes(repo: pathlib.Path) -> tuple[set[str], set[str]]:
     return found, standalone
 
 
+# Classes a built-in element writes on the children it generates, which no `SetClass` call names:
+# `<scale>`'s ticks and numbers (Source/FolioCore/Public/FolioCore/FolioScale.h).
+GENERATED_CLASSES = {"minor", "major", "label"}
+
+
 def system_classes(repo: pathlib.Path) -> set[str]:
-    found: set[str] = set()
+    found: set[str] = set(GENERATED_CLASSES)
     for source in [*(repo / "Source/Folio").rglob("*.cpp"), *(repo / "Source/Folio").rglob("*.h"),
                    *(repo / "Source/FolioCore").rglob("*.h"), *(repo / "Source/FolioCore").rglob("*.cpp")]:
         found |= set(re.findall(r'SetClass\("([\w-]+)"', source.read_text(encoding="utf-8", errors="ignore")))
     return found
+
+
+def expression_classes(expression: str) -> tuple[set[str], set[str]]:
+    """The classes a `data-attr-class` expression names, and the prefixes it finishes with a value.
+
+    Only its string literals hold class text: identifiers and operators are the data. In `'pg pg-' + Shape`
+    the literal names `pg`, and `pg-` is a prefix the value completes. A fragment a value starts is not
+    checked, since what it joins comes from the data.
+    """
+    expression = html.unescape(expression)
+    names: set[str] = set()
+    prefixes: set[str] = set()
+    for match in re.finditer(r"'([^']*)'", expression):
+        literal = match.group(1)
+        tokens = literal.split()
+        if not tokens:
+            continue
+        joined_before = not literal[0].isspace() and re.search(r"\+\s*$", expression[:match.start()])
+        joined_after = not literal[-1].isspace() and re.match(r"\s*\+", expression[match.end():])
+        for index, token in enumerate(tokens):
+            if index == 0 and joined_before:
+                continue
+            if index == len(tokens) - 1 and joined_after:
+                prefixes.add(token)
+            else:
+                names.add(token)
+    return names, prefixes
 
 
 def check(recipe: pathlib.Path, library: set[str], standalone: set[str], system: set[str]) -> list[str]:
@@ -83,11 +116,19 @@ def check(recipe: pathlib.Path, library: set[str], standalone: set[str], system:
         problems.append(f"the prefix '{prefix}' is already a library class name; rename the recipe")
 
     markup = set()
-    for attribute in re.findall(r'\bclass="([^"]*)"', text):
+    for attribute in re.findall(r'(?<![\w-])class="([^"]*)"', text):
         markup |= set(attribute.split())
+    fragments: set[str] = set()
+    for expression in re.findall(r'\bdata-attr-class="([^"]*)"', text):
+        names, prefixes = expression_classes(expression)
+        markup |= names
+        fragments |= prefixes
     for name in sorted(markup):
         if not known(name):
             problems.append(f"class '{name}' is neither the library's nor prefixed '{prefix}-'")
+    for fragment in sorted(fragments):
+        if not own(fragment) and not any(name.startswith(fragment) for name in library):
+            problems.append(f"'{fragment}' + a value names classes that are neither the library's nor prefixed '{prefix}-'")
 
     for name in sorted(set(re.findall(r"data-class-([\w-]+)=", text))):
         if not own(name) and not (name in library and (name.startswith("is-") or name in standalone)):

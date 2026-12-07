@@ -320,6 +320,6 @@ Host it in a `UUserWidget` with a `UFolioWidget` named `Document`, like the [set
 - **The sell price:** the `/ 2` in `Rebuild`.
 - **The most that can be bought at once:** the `99` in `RefreshPane`.
 - **Which button the question starts on:** `PendingFocus` in `Trade`.
-- **What cannot be afforded looks like:** `.list-row.short` and the `c-danger` price cell. Keep a cue that is not colour, such as the dimmed name and the `Shortfall` line.
+- **What cannot be afforded looks like:** `.shop-short` rows and the `c-danger` price cell. Keep a cue that is not colour, such as the dimmed name and the `Shortfall` line.
 - **List height:** `.shop .list`, 330 dp, six rows. Longer stock scrolls.
-- **The coin:** `.coin`. Replace it with your currency's icon as an `<img>`.
+- **The coin:** `.shop-coin`. Replace it with your currency's icon as an `<img>`.

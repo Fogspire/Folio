@@ -243,5 +243,5 @@ Document->OnBack.AddDynamic(this, &UMyCraftingWidget::HandleBack);
 
 - **Craft time:** `SecondsPerCraft`. Multiply by `Quantity` for one long craft, or make one item per ring and restart it.
 - **The labels:** with a mouse the button reads **Hold to craft**, and with a keyboard or pad it reads **Craft**. The `folio-device-mouse` body class picks one. See [telling a document what the player is holding](../input_and_navigation.md#telling-a-document-what-the-player-is-holding).
-- **Ring size:** `.ring-box` and `.ring`, and the `16, 16, 13` centre and radius in both `arc` expressions.
+- **Ring size:** `.crafting-ring-box` and `.crafting-ring`, and the `16, 16, 13` centre and radius in both `arc` expressions.
 - **A hold on the pad too:** bind your own craft action outside Folio and drive `bCrafting` from its start and end. Keep the press for players who cannot hold.

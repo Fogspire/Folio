@@ -34,7 +34,7 @@
 		}
 
 		/* Inside the 5% safe area, bottom left. */
-		.vitals {
+		.survival-vitals {
 			position: absolute;
 			left: 5%;
 			bottom: 5%;
@@ -43,18 +43,18 @@
 			gap: 10dp;
 		}
 
-		.vital {
+		.survival-vitals-meter {
 			position: relative;
 			width: 56dp;
 			height: 56dp;
 			transform: scale(0.8);
 			transition: transform 0.2s back-out;
 		}
-		.vital.shown { transform: scale(1); }
+		.survival-vitals-meter.survival-vitals-shown { transform: scale(1); }
 
-		.disc, .halo, .ring, .icon { position: absolute; }
+		.survival-vitals-disc, .survival-vitals-halo, .survival-vitals-ring, .survival-vitals-icon { position: absolute; }
 
-		.disc {
+		.survival-vitals-disc {
 			left: 6dp;
 			top: 6dp;
 			width: 44dp;
@@ -63,9 +63,9 @@
 			background-color: #0b0b1000;
 			transition: background-color 0.3s cubic-out;
 		}
-		.shown .disc { background-color: #0b0b10c0; }
+		.survival-vitals-shown .survival-vitals-disc { background-color: #0b0b10c0; }
 
-		.ring {
+		.survival-vitals-ring {
 			left: 0;
 			top: 0;
 			width: 56dp;
@@ -75,7 +75,7 @@
 			transition: color 0.3s cubic-out;
 		}
 
-		.icon {
+		.survival-vitals-icon {
 			left: 16dp;
 			top: 16dp;
 			width: 24dp;
@@ -87,18 +87,18 @@
 			transition: color 0.3s cubic-out;
 		}
 
-		.shown .track      { color: #ffffff38; }
-		.shown .fill       { color: #e8e8f0; }
-		.shown .icon       { color: #e8e8f0; }
-		.shown.low .fill,
-		.shown.low .icon   { color: #ff5c52; }
-		.shown.cold .fill,
-		.shown.cold .icon  { color: #6cb8ff; }
-		.shown.hot .fill,
-		.shown.hot .icon   { color: #ffa04a; }
+		.survival-vitals-shown .survival-vitals-track      { color: #ffffff38; }
+		.survival-vitals-shown .survival-vitals-fill       { color: #e8e8f0; }
+		.survival-vitals-shown .survival-vitals-icon       { color: #e8e8f0; }
+		.survival-vitals-shown.survival-vitals-low .survival-vitals-fill,
+		.survival-vitals-shown.survival-vitals-low .survival-vitals-icon   { color: #ff5c52; }
+		.survival-vitals-shown.survival-vitals-cold .survival-vitals-fill,
+		.survival-vitals-shown.survival-vitals-cold .survival-vitals-icon  { color: #6cb8ff; }
+		.survival-vitals-shown.survival-vitals-hot .survival-vitals-fill,
+		.survival-vitals-shown.survival-vitals-hot .survival-vitals-icon   { color: #ffa04a; }
 
 		/* Behind a low meter. Its own element, so its opacity can throb without fading the ring. */
-		.halo {
+		.survival-vitals-halo {
 			left: 0;
 			top: 0;
 			width: 56dp;
@@ -112,40 +112,40 @@
 
 		@media (theme: reduced-motion)
 		{
-			.vital, .vital.shown { transform: none; transition: none; }
-			.halo { animation: none; }
+			.survival-vitals-meter, .survival-vitals-meter.survival-vitals-shown { transform: none; transition: none; }
+			.survival-vitals-halo { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.shown .disc  { background-color: #000000e0; }
-			.shown .track { color: #ffffff70; }
-			.shown .fill, .shown .icon { color: #ffffff; }
+			.survival-vitals-shown .survival-vitals-disc  { background-color: #000000e0; }
+			.survival-vitals-shown .survival-vitals-track { color: #ffffff70; }
+			.survival-vitals-shown .survival-vitals-fill, .survival-vitals-shown .survival-vitals-icon { color: #ffffff; }
 		}
 	</style>
 </head>
 
 <body data-model="survival_vitals">
-	<div class="vitals">
-		<div class="vital" data-for="v : Vitals"
+	<div class="survival-vitals">
+		<div class="survival-vitals-meter" data-for="v : Vitals"
 			data-attr-folio-label="v.Name"
-			data-class-shown="v.bShown"
-			data-class-low="v.Tone == 'low'"
-			data-class-cold="v.Tone == 'cold'"
-			data-class-hot="v.Tone == 'hot'">
-			<div class="halo" data-if="v.bShown &amp;&amp; v.Tone == 'low'"></div>
-			<div class="disc"></div>
+			data-class-survival-vitals-shown="v.bShown"
+			data-class-survival-vitals-low="v.Tone == 'low'"
+			data-class-survival-vitals-cold="v.Tone == 'cold'"
+			data-class-survival-vitals-hot="v.Tone == 'hot'">
+			<div class="survival-vitals-halo" data-if="v.bShown &amp;&amp; v.Tone == 'low'"></div>
+			<div class="survival-vitals-disc"></div>
 			<!-- The fill runs clockwise from twelve; the track runs back from twelve to meet it. -->
-			<path class="ring fill" viewbox="0 0 56 56" data-attr-d="v.Value | arc(28, 28, 25, 0, 360)"/>
-			<path class="ring track" viewbox="0 0 56 56" data-attr-d="(1 - v.Value) | arc(28, 28, 25, 360, 0)"/>
+			<path class="survival-vitals-ring survival-vitals-fill" viewbox="0 0 56 56" data-attr-d="v.Value | arc(28, 28, 25, 0, 360)"/>
+			<path class="survival-vitals-ring survival-vitals-track" viewbox="0 0 56 56" data-attr-d="(1 - v.Value) | arc(28, 28, 25, 360, 0)"/>
 
-			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'hunger'"
+			<path class="survival-vitals-icon" viewbox="0 0 24 24" data-if="v.Kind == 'hunger'"
 				d="M 6 3 V 9 Q 6 12 8.5 12 Q 11 12 11 9 V 3 M 8.5 3 V 21 M 17 3 Q 14 6 14 11 L 17 12 V 21"/>
-			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'thirst'"
+			<path class="survival-vitals-icon" viewbox="0 0 24 24" data-if="v.Kind == 'thirst'"
 				d="M 12 3 C 12 3 5.5 10.5 5.5 14.5 A 6.5 6.5 0 0 0 18.5 14.5 C 18.5 10.5 12 3 12 3 Z"/>
-			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'temperature'"
+			<path class="survival-vitals-icon" viewbox="0 0 24 24" data-if="v.Kind == 'temperature'"
 				d="M 10 14.5 V 5 A 2 2 0 0 1 14 5 V 14.5 A 4 4 0 1 1 10 14.5 Z M 12 9 V 17"/>
-			<path class="icon" viewbox="0 0 24 24" data-if="v.Kind == 'rest'"
+			<path class="survival-vitals-icon" viewbox="0 0 24 24" data-if="v.Kind == 'rest'"
 				d="M 15 3.5 A 8.5 8.5 0 1 0 20.5 16 A 7 7 0 0 1 15 3.5 Z"/>
 		</div>
 	</div>

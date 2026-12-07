@@ -563,7 +563,7 @@ FString UCrosshairComponent::TraceTarget() const
 ## What it costs
 
 - **Each frame:** `Move` and `Fire` change while the cone does. The bars move by `transform`, which needs no layout. The outline is a border, not a render layer. A settled cone writes the same rounded value, the model reports no change, and the document is idle.
-- **On a setting:** the profile reaches the bars as custom properties on `.xh`, so changing one lays out a few small boxes once.
+- **On a setting:** the profile reaches the bars as custom properties on `.crosshair`, so changing one lays out a few small boxes once.
 - **On a hit:** a keyframe animation on up to seven small elements, for at most 0.45 s.
 - **During a reload:** twenty class changes, one per tick.
 - **The trace:** one line trace per frame, for the target colour. Drop it if your game has no teams.
@@ -576,14 +576,14 @@ FString UCrosshairComponent::TraceTarget() const
 - **A marker shows once and never again:** `bHitFlip` was not toggled. The animation restarts only when that class changes.
 - **A kill marker turns into a hit marker:** the hit that killed was reported after the kill. `NotifyHit` keeps the higher kind for 0.45 s, so report hits as they land and the kill when the target dies.
 - **The crosshair never turns red over enemies:** `bEnemyColor` is off in the profile, or `TraceTarget` returns `none` because the pawns don't implement `IGenericTeamAgentInterface`. The lines still close in when `Target` is `enemy`.
-- **A group fade does nothing:** a child that sets its own `opacity` ignores its parent's, and the tiers and the dot set theirs from the profile. Grey the reticle through `--line`, as `.cant-fire` does, or hide it with `visibility`.
+- **A group fade does nothing:** a child that sets its own `opacity` ignores its parent's, and the tiers and the dot set theirs from the profile. Grey the reticle through `--line`, as `.crosshair-cant-fire` does, or hide it with `visibility`.
 
 ## Tune it
 
-- **Weapon reticles:** each one is a `<div class="pt ...">` in the recipe with its own rules. To add one, give it `data-if="Motif == '...'"` and add a value to `ECrosshairMotif`. Use `.mk-ink` with `.mk-lit` inside it for a border-drawn mark with an outline.
+- **Weapon reticles:** each one is a `<div class="crosshair-point ...">` in the recipe with its own rules. To add one, give it `data-if="Motif == '...'"` and add a value to `ECrosshairMotif`. Use `.crosshair-mark-ink` with `.crosshair-mark-lit` inside it for a border-drawn mark with an outline.
 - **How far brackets sit:** the `translateY(20dp)` in each bracket's transform.
 - **How fast the lines follow movement:** `MoveEase`. Firing error is not eased. The lines open on the shot and close as the weapon's own bloom recovers.
-- **Hit markers:** the `xh-*` keyframes, and the colours in the `.fb` rules. A changed duration goes on the `.flip` rule as well, a millisecond longer, and on `HitSeconds`.
-- **Can't fire:** the `--line` colour on `.xh.cant-fire .aim`.
-- **Teammate bars:** `.xh .hold`. Their amber is fixed on purpose, so no setting can make the warning disappear.
-- **Reload ticks:** the count and radius in the `.reload u` rules. Change the step in `SetReload` to match.
+- **Hit markers:** the `xh-*` keyframes, and the colours in the `.crosshair-marker` rules. A changed duration goes on the `.crosshair-flip` rule as well, a millisecond longer, and on `HitSeconds`.
+- **Can't fire:** the `--line` colour on `.crosshair.crosshair-cant-fire .crosshair-aim`.
+- **Teammate bars:** `.crosshair .crosshair-hold`. Their amber is fixed on purpose, so no setting can make the warning disappear.
+- **Reload ticks:** the count and radius in the `.crosshair-reload u` rules. Change the step in `SetReload` to match.

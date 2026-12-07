@@ -41,7 +41,7 @@
 		.shop-head .t-title { flex: 1 1 0; }
 
 		/* A coin, drawn: a gold disc with a darker rim. */
-		.coin
+		.shop-coin
 		{
 			display: inline-block;
 			width: 0.9rem;
@@ -54,7 +54,7 @@
 			vertical-align: middle;
 		}
 
-		.purse { font-size: 1.1rem; }
+		.shop-purse { font-size: 1.1rem; }
 
 		.shop-body { display: flex; flex-direction: row; gap: 24dp; }
 
@@ -65,8 +65,8 @@
 		.shop .list { height: 330dp; }
 
 		/* Up from the top row goes to its own tab: the list is a scroll container, which keeps focus in. */
-		.buy-list .list-row:first-child  { nav-up: #tab-buy; }
-		.sell-list .list-row:first-child { nav-up: #tab-sell; }
+		.shop-buy-list .list-row:first-child  { nav-up: #tab-buy; }
+		.shop-sell-list .list-row:first-child { nav-up: #tab-sell; }
 
 		/* And down from a tab is named, because the search from outside never looks inside it. */
 		#tab-buy  { nav-down: #buy-0; }
@@ -75,9 +75,9 @@
 		.shop .list-row img { width: 2rem; height: 2rem; flex: 0 0 auto; }
 
 		/* Red is the first cue and dim text the second, so the row reads in greyscale too. */
-		.list-row.short .list-cell-grow { color: #8a8a99; }
+		.shop .shop-short .list-cell-grow { color: #8a8a99; }
 
-		.pane
+		.shop-pane
 		{
 			flex: 0 0 auto;
 			width: 330dp;
@@ -86,15 +86,15 @@
 			border-radius: 10dp;
 		}
 
-		.pane-top { display: flex; flex-direction: row; align-items: center; gap: 14dp; margin-bottom: 10dp; }
-		.pane-top img { width: 3.2rem; height: 3.2rem; flex: 0 0 auto; }
+		.shop-pane-top { display: flex; flex-direction: row; align-items: center; gap: 14dp; margin-bottom: 10dp; }
+		.shop-pane-top img { width: 3.2rem; height: 3.2rem; flex: 0 0 auto; }
 
-		.pane .row { display: flex; flex-direction: row; align-items: center; margin-top: 12dp; }
-		.pane .row .x-fill { flex: 1 1 0; }
+		.shop-pane .shop-row { display: flex; flex-direction: row; align-items: center; margin-top: 12dp; }
+		.shop-pane .shop-row .x-fill { flex: 1 1 0; }
 
 		/* The pane is for reading and for the mouse: a pad and a keyboard change the quantity with left
 		   and right on the row, and confirm on the row. Nothing in it takes focus. */
-		.qty
+		.shop-quantity
 		{
 			width: 3.2rem;
 			padding: 4dp 0dp;
@@ -102,7 +102,7 @@
 			text-align: center;
 		}
 
-		.step
+		.shop-step
 		{
 			width: 30dp;
 			text-align: center;
@@ -110,21 +110,21 @@
 			cursor: pointer;
 		}
 
-		.pane .btn { width: 100%; min-width: 0dp; margin-top: 16dp; cursor: pointer; }
+		.shop-pane .btn { width: 100%; min-width: 0dp; margin-top: 16dp; cursor: pointer; }
 
-		.short-note { margin-top: 8dp; }
-		.owned { margin-left: 6dp; }
+		.shop-short-note { margin-top: 8dp; }
+		.shop-owned { margin-left: 6dp; }
 
-		.prompt-row { margin-top: 16dp; }
-		.prompt { cursor: pointer; }
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-kbm { display: none; }
+		.shop .prompt-row { margin-top: 16dp; }
+		.shop .prompt { cursor: pointer; }
+		.shop-pad { display: none; }
+		body.folio-input-gamepad .shop-pad { display: inline-block; }
+		body.folio-input-gamepad .shop-kbm { display: none; }
 
 		@media (theme: high-contrast)
 		{
-			.tab { color: #c6c6d2; }
-			.list-row.short .list-cell-grow { color: #c6c6d2; }
+			.shop .tab:not(:selected):not(:hover):not(:focus-visible) { color: #c6c6d2; }
+			.shop .shop-short .list-cell-grow { color: #c6c6d2; }
 		}
 	</style>
 </head>
@@ -133,7 +133,7 @@
 	<div class="shop c-surface" data-class-is-inert="bConfirm">
 		<div class="shop-head x-row">
 			<h1 class="t-title c-text" data-noloc>{{ Vendor }}</h1>
-			<span class="purse t-numeric c-text" data-noloc><span class="coin" folio-hidden></span>{{ Coins }}</span>
+			<span class="shop-purse t-numeric c-text" data-noloc><span class="shop-coin" folio-hidden></span>{{ Coins }}</span>
 		</div>
 
 		<div class="shop-body">
@@ -144,10 +144,10 @@
 				</tabs>
 				<panels>
 					<panel class="tab-panel">
-						<div class="list buy-list">
+						<div class="list shop-buy-list">
 							<div class="list-row focusable" autofocus data-for="i : BuyItems"
 								data-attr-id="'buy-' + it_index"
-								data-class-short="!i.bAfford"
+								data-class-shop-short="!i.bAfford"
 								data-event-focus="Select(it_index)"
 								data-event-mouseover="Select(it_index)"
 								data-event-keydown="Step(ev.key_identifier == 90 ? -1 : (ev.key_identifier == 92 ? 1 : 0))"
@@ -160,7 +160,7 @@
 						</div>
 					</panel>
 					<panel class="tab-panel">
-						<div class="list sell-list">
+						<div class="list shop-sell-list">
 							<div class="list-row focusable" data-for="i : SellItems"
 								data-attr-id="'sell-' + it_index"
 								data-event-focus="Select(it_index)"
@@ -177,29 +177,29 @@
 				</panels>
 			</tabset>
 
-			<div class="pane c-sunken">
+			<div class="shop-pane c-sunken">
 				<div data-if="bHasItem">
-					<div class="pane-top">
+					<div class="shop-pane-top">
 						<img data-attr-src="ItemIcon" folio-hidden/>
 						<div>
 							<div class="t-heading c-text" data-noloc>{{ ItemName }}</div>
-							<div class="t-small c-muted"><span data-loc="shop_owned">Owned</span><span class="owned" data-noloc>{{ Owned }}</span></div>
+							<div class="t-small c-muted"><span data-loc="shop_owned">Owned</span><span class="shop-owned" data-noloc>{{ Owned }}</span></div>
 						</div>
 					</div>
 					<div class="t-small c-muted" data-noloc>{{ ItemText }}</div>
 
-					<div class="row">
+					<div class="shop-row">
 						<span class="x-fill t-label c-muted" data-loc="shop_quantity">Quantity</span>
-						<span class="step c-muted" data-event-click="Step(-1)" folio-hidden data-noloc>&#8722;</span>
-						<span class="qty c-surface t-numeric c-text" data-noloc folio-announce>{{ Quantity }}</span>
-						<span class="step c-muted" data-event-click="Step(1)" folio-hidden data-noloc>+</span>
+						<span class="shop-step c-muted" data-event-click="Step(-1)" folio-hidden data-noloc>&#8722;</span>
+						<span class="shop-quantity c-surface t-numeric c-text" data-noloc folio-announce>{{ Quantity }}</span>
+						<span class="shop-step c-muted" data-event-click="Step(1)" folio-hidden data-noloc>+</span>
 					</div>
-					<div class="row">
+					<div class="shop-row">
 						<span class="x-fill t-label c-muted" data-loc="shop_total">Total</span>
-						<span class="t-numeric c-text" data-if="bCanTrade" data-noloc><span class="coin" folio-hidden></span>{{ Total }}</span>
-						<span class="t-numeric c-danger" data-if="!bCanTrade" data-noloc><span class="coin" folio-hidden></span>{{ Total }}</span>
+						<span class="t-numeric c-text" data-if="bCanTrade" data-noloc><span class="shop-coin" folio-hidden></span>{{ Total }}</span>
+						<span class="t-numeric c-danger" data-if="!bCanTrade" data-noloc><span class="shop-coin" folio-hidden></span>{{ Total }}</span>
 					</div>
-					<div class="short-note t-small c-danger" data-if="Shortfall != ''" data-noloc>{{ Shortfall }}</div>
+					<div class="shop-short-note t-small c-danger" data-if="Shortfall != ''" data-noloc>{{ Shortfall }}</div>
 
 					<!-- The mouse's copy of confirm on the row, which is how a pad, a keyboard and a screen reader trade. -->
 					<button class="btn btn-primary" data-attrif-disabled="!bCanTrade" data-event-click="Trade" folio-hidden>
@@ -211,19 +211,19 @@
 
 		<div class="prompt-row">
 			<span class="prompt" data-event-click="Trade">
-				<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
-				<span class="pg pg-face pg-pad" data-noloc>A</span>
+				<span class="pg pg-key shop-kbm" data-noloc>Enter</span>
+				<span class="pg pg-face shop-pad" data-noloc>A</span>
 				<span class="pg-label" data-if="Mode == 'buy'" data-loc="shop_buy">Buy</span>
 				<span class="pg-label" data-if="Mode == 'sell'" data-loc="shop_sell">Sell</span>
 			</span>
 			<span class="prompt">
-				<span class="pg pg-key pg-kbm" data-noloc>&#8592; &#8594;</span>
-				<span class="pg pg-dpad pg-pad"><u/><u/><u/><u/></span>
+				<span class="pg pg-key shop-kbm" data-noloc>&#8592; &#8594;</span>
+				<span class="pg pg-dpad shop-pad"><u/><u/><u/><u/></span>
 				<span class="pg-label" data-loc="shop_amount">Amount</span>
 			</span>
 			<span class="prompt" data-event-click="Back">
-				<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
-				<span class="pg pg-face pg-pad" data-noloc>B</span>
+				<span class="pg pg-key shop-kbm" data-noloc>Esc</span>
+				<span class="pg pg-face shop-pad" data-noloc>B</span>
 				<span class="pg-label" data-loc="shop_back">Back</span>
 			</span>
 		</div>

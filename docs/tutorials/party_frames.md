@@ -169,13 +169,13 @@ Bind `LeavePartyTargeting` to the widget's `OnBack`, which needs it to be a `UFU
 - **The pad does nothing:** the document does not have focus. Call `TakeFocus` and `FocusElement` when the player enters targeting mode.
 - **A frame shows the wrong member after someone leaves:** the array changed order under a focused frame. Rebuild `Members` in party order and move focus to the target's new index.
 - **The incoming heal starts at the left edge:** `Health` is a percentage. Both bars take 0 to 1.
-- **A long name is cut off:** names end in an ellipsis past the frame's width. Widen `.frame` in `rem`, and the grid with it.
+- **A long name is cut off:** names end in an ellipsis past the frame's width. Widen `.party-frames-member` in `rem`, and the grid with it.
 - **Up, down or sideways stops at the edge:** that is on purpose. The `nth-child` rules stop focus at the grid's edges instead of wrapping.
 
 ## Tune it
 
-- **Frames per row:** the `5n` and `-n+5` selectors and the `44rem` (five frames of `8.8rem`) on `.party`.
-- **Bar colours:** `.fill`, `.incoming` and the `.energy` and `.rage` rules. Add a `data-class-*` and a rule per resource your game has.
-- **Out of range:** the `.far` rules. They dim colours instead of using `opacity`, which would draw each bar through the one under it.
+- **Frames per row:** the `5n` and `-n+5` selectors and the `44rem` (five frames of `8.8rem`) on `.party-frames`.
+- **Bar colours:** `.party-frames-fill`, `.party-frames-incoming` and the `.party-frames-energy` and `.party-frames-rage` rules. Add a `data-class-*` and a rule per resource your game has.
+- **Out of range:** the `.party-frames-far` rules. They dim colours instead of using `opacity`, which would draw each bar through the one under it.
 - **Health text:** `HealthText` is any string, so show a deficit such as `-3.2k` if your healers prefer it.
-- **Low health:** add `data-class-low="m.Health &lt; 0.3"` to the frame and a `.low .health .fill` colour.
+- **Low health:** add `data-class-party-frames-low="m.Health &lt; 0.3"` to the frame and a `.party-frames-low .party-frames-health .party-frames-fill` colour.

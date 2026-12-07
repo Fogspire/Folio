@@ -128,8 +128,8 @@ Call `SetAmount` whenever the economy changes a stockpile, `WarnShort` when a bu
 
 ## Tune it
 
-- **Which resources:** rows in `Resources`. A new icon is a `<path>` with `data-if="r.Icon == 'name'"` in the `.icon-box`. Its `viewbox` is 24 units across.
-- **Delta speed and distance:** `res-delta`. A changed duration goes on `.delta.flip` too, a millisecond longer, and on the reduced-motion rules.
+- **Which resources:** rows in `Resources`. A new icon is a `<path>` with `data-if="r.Icon == 'name'"` in the `.resource-bar-icon`. Its `viewbox` is 24 units across.
+- **Delta speed and distance:** `res-delta`. A changed duration goes on `.resource-bar-delta.resource-bar-flip` too, a millisecond longer, and on the reduced-motion rules.
 - **The warning:** `res-short` pulses a red plate behind the resource. Under reduced motion the plate is tinted without the pulse.
-- **Colours:** `.i-*` for the icons, `.income.upkeep` for negative income, `.delta` and `.delta.spend` for the deltas, and their brighter values in the `high-contrast` block.
-- **Width:** `min-width` on `.res`. It stops the bar shifting as amounts change.
+- **Colours:** `.resource-bar-gold` to `.resource-bar-supply` for the icons, `.resource-bar-income.resource-bar-upkeep` for negative income, `.resource-bar-delta` and `.resource-bar-delta.resource-bar-spend` for the deltas, and their brighter values in the `high-contrast` block.
+- **Width:** `min-width` on `.resource-bar-item`. It stops the bar shifting as amounts change.

@@ -45,14 +45,14 @@
 		}
 
 		/* Right edge, under where a minimap usually sits, inside the 5% safe area. */
-		.qt-area {
+		.quest-tracker {
 			position: absolute;
 			right: 96dp;
 			top: 300dp;
 			width: 19rem;
 		}
 
-		.qt-slot {
+		.quest-tracker-slot {
 			position: absolute;
 			left: 0;
 			right: 0;
@@ -60,7 +60,7 @@
 		}
 
 		/* A plate darkest under the counts, so the text reads over a bright scene. */
-		.qt-quest {
+		.quest-tracker-quest {
 			padding: 0 0.5rem 0 0.8rem;
 			border-radius: 6dp;
 			decorator: horizontal-gradient(#00000000 #00000080);
@@ -69,7 +69,7 @@
 			animation: 0.35s cubic-out qt-quest-in;
 		}
 
-		.qt-quest.leaving {
+		.quest-tracker-quest.quest-tracker-leaving {
 			opacity: 0;
 			transform: translateX(48dp);
 			animation: 0.4s cubic-in qt-quest-out;
@@ -85,7 +85,7 @@
 			to   { opacity: 0; transform: translateX(48dp); }
 		}
 
-		.qt-title {
+		.quest-tracker-title {
 			position: relative;
 			height: 1.5rem;
 			line-height: 1.5rem;
@@ -97,9 +97,9 @@
 			overflow: hidden;
 			text-overflow: ellipsis;
 		}
-		.qt-quest.complete .qt-title { color: #8be08a; }
+		.quest-tracker-quest.quest-tracker-complete .quest-tracker-title { color: #8be08a; }
 
-		.qt-obj {
+		.quest-tracker-objective {
 			position: relative;
 			height: 1.3rem;
 			line-height: 1.3rem;
@@ -110,7 +110,7 @@
 			transform: translateX(0dp);
 			animation: 0.4s cubic-out qt-obj-in;
 		}
-		.qt-obj.done { color: #a4a8b4; }
+		.quest-tracker-objective.quest-tracker-done { color: #a4a8b4; }
 
 		@keyframes qt-obj-in {
 			from { transform: translateX(-16dp); }
@@ -119,7 +119,7 @@
 
 		/* A gold wash behind a row that lights when the row arrives or completes, then fades. Its own
 		   element, so the row's text never fades with it. */
-		.qt-glow {
+		.quest-tracker-glow {
 			position: absolute;
 			left: -6dp;
 			right: -6dp;
@@ -130,19 +130,19 @@
 			opacity: 0;
 			animation: 1.5s cubic-out qt-glow;
 		}
-		.qt-title .qt-glow { animation: none; }
-		.complete .qt-title .qt-glow { animation: 1.5s cubic-out qt-glow; }
+		.quest-tracker-title .quest-tracker-glow { animation: none; }
+		.quest-tracker-complete .quest-tracker-title .quest-tracker-glow { animation: 1.5s cubic-out qt-glow; }
 
 		/* A child that sets its own opacity does not take its parent's, so a glow still running would
 		   outlive the quest fading round it. */
-		.qt-quest.leaving .qt-obj .qt-glow, .qt-quest.leaving .qt-title .qt-glow { animation: none; }
+		.quest-tracker-quest.quest-tracker-leaving .quest-tracker-objective .quest-tracker-glow, .quest-tracker-quest.quest-tracker-leaving .quest-tracker-title .quest-tracker-glow { animation: none; }
 
 		@keyframes qt-glow {
 			from { opacity: 1; }
 			to   { opacity: 0; }
 		}
 
-		.qt-text {
+		.quest-tracker-text {
 			display: block;
 			margin-right: 3rem;
 			white-space: nowrap;
@@ -150,7 +150,7 @@
 			text-overflow: ellipsis;
 		}
 
-		.qt-count {
+		.quest-tracker-count {
 			position: absolute;
 			right: 0;
 			top: 0;
@@ -160,7 +160,7 @@
 			transform: scale(1);
 		}
 
-		.qt-box {
+		.quest-tracker-box {
 			position: absolute;
 			left: 0.1rem;
 			top: 0.3rem;
@@ -171,9 +171,9 @@
 			border-radius: 2dp;
 			transform: scale(1);
 		}
-		.qt-obj.done .qt-box { background-color: #8be08a; border-color: #8be08a; }
+		.quest-tracker-objective.quest-tracker-done .quest-tracker-box { background-color: #8be08a; border-color: #8be08a; }
 
-		.qt-check {
+		.quest-tracker-check {
 			display: block;
 			width: 100%;
 			height: 100%;
@@ -185,12 +185,12 @@
 
 		/* Each change of Pulse swaps two classes whose animations differ by a millisecond, which is what
 		   restarts them. A count pops; a box ticks and the row flashes. */
-		.pulse-a .qt-count { animation: 0.35s back-out qt-pop; }
-		.pulse-b .qt-count { animation: 0.351s back-out qt-pop; }
-		.done.pulse-a .qt-box { animation: 0.4s back-out qt-tick; }
-		.done.pulse-b .qt-box { animation: 0.401s back-out qt-tick; }
-		.done.pulse-a .qt-glow { animation: 1.2s cubic-out qt-glow; }
-		.done.pulse-b .qt-glow { animation: 1.201s cubic-out qt-glow; }
+		.quest-tracker-pulse-a .quest-tracker-count { animation: 0.35s back-out qt-pop; }
+		.quest-tracker-pulse-b .quest-tracker-count { animation: 0.351s back-out qt-pop; }
+		.quest-tracker-done.quest-tracker-pulse-a .quest-tracker-box { animation: 0.4s back-out qt-tick; }
+		.quest-tracker-done.quest-tracker-pulse-b .quest-tracker-box { animation: 0.401s back-out qt-tick; }
+		.quest-tracker-done.quest-tracker-pulse-a .quest-tracker-glow { animation: 1.2s cubic-out qt-glow; }
+		.quest-tracker-done.quest-tracker-pulse-b .quest-tracker-glow { animation: 1.201s cubic-out qt-glow; }
 
 		@keyframes qt-pop {
 			from { transform: scale(1.5); }
@@ -206,10 +206,10 @@
 		   rules: the glows still fade, and nothing moves or grows. The game snaps Top. */
 		@media (theme: reduced-motion)
 		{
-			.qt-quest, .qt-obj { animation: none; }
-			.qt-quest.leaving { animation: 0.4s linear-in qt-fade-out; }
-			.pulse-a .qt-count, .pulse-b .qt-count { animation: none; }
-			.done.pulse-a .qt-box, .done.pulse-b .qt-box { animation: none; }
+			.quest-tracker-quest, .quest-tracker-objective { animation: none; }
+			.quest-tracker-quest.quest-tracker-leaving { animation: 0.4s linear-in qt-fade-out; }
+			.quest-tracker-pulse-a .quest-tracker-count, .quest-tracker-pulse-b .quest-tracker-count { animation: none; }
+			.quest-tracker-done.quest-tracker-pulse-a .quest-tracker-box, .quest-tracker-done.quest-tracker-pulse-b .quest-tracker-box { animation: none; }
 		}
 
 		@keyframes qt-fade-out {
@@ -220,18 +220,18 @@
 </head>
 
 <body data-model="quest_tracker">
-	<div class="qt-area">
-		<div class="qt-slot" data-for="q : Quests" data-style-transform="'translateY(' + q.Top + 'rem)'">
-			<div class="qt-quest" data-if="q.bUsed" data-class-complete="q.bComplete" data-class-leaving="q.bLeaving">
-				<div class="qt-title"><div class="qt-glow" folio-hidden></div><span data-noloc>{{ q.Title }}</span></div>
-				<div class="qt-obj" data-for="o : q.Objectives"
-					data-class-done="o.bDone"
-					data-class-pulse-a="o.Pulse == 1"
-					data-class-pulse-b="o.Pulse == 2">
-					<div class="qt-glow" folio-hidden></div>
-					<div class="qt-box" folio-hidden><path class="qt-check" data-if="o.bDone" viewbox="0 0 12 12" d="M 2.5 6.5 L 5 9 L 9.5 3.5"/></div>
-					<span class="qt-text" data-noloc>{{ o.Text }}</span>
-					<span class="qt-count" data-noloc data-if="o.Count != ''">{{ o.Count }}</span>
+	<div class="quest-tracker">
+		<div class="quest-tracker-slot" data-for="q : Quests" data-style-transform="'translateY(' + q.Top + 'rem)'">
+			<div class="quest-tracker-quest" data-if="q.bUsed" data-class-quest-tracker-complete="q.bComplete" data-class-quest-tracker-leaving="q.bLeaving">
+				<div class="quest-tracker-title"><div class="quest-tracker-glow" folio-hidden></div><span data-noloc>{{ q.Title }}</span></div>
+				<div class="quest-tracker-objective" data-for="o : q.Objectives"
+					data-class-quest-tracker-done="o.bDone"
+					data-class-quest-tracker-pulse-a="o.Pulse == 1"
+					data-class-quest-tracker-pulse-b="o.Pulse == 2">
+					<div class="quest-tracker-glow" folio-hidden></div>
+					<div class="quest-tracker-box" folio-hidden><path class="quest-tracker-check" data-if="o.bDone" viewbox="0 0 12 12" d="M 2.5 6.5 L 5 9 L 9.5 3.5"/></div>
+					<span class="quest-tracker-text" data-noloc>{{ o.Text }}</span>
+					<span class="quest-tracker-count" data-noloc data-if="o.Count != ''">{{ o.Count }}</span>
 				</div>
 			</div>
 		</div>

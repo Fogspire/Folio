@@ -10,7 +10,7 @@ The markup is the `boss_health.rml` recipe, with a mock in `UI/mock/boss_health.
 
 ## 1. Put the bar in your HUD
 
-Copy `rcss/recipes/boss_health.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.boss` block into an existing HUD document.
+Copy `rcss/recipes/boss_health.rml` into your `UI/hud/`. It is a full-screen layer that takes no input, so host it on its own or paste its `<style>` and `.boss-health` block into an existing HUD document.
 
 The model it binds:
 
@@ -252,9 +252,9 @@ GetWorld()->GetSubsystem<UBossBarSubsystem>()->SetHealth(Health / MaxHealth);
 
 ## Tune it
 
-- **Top of the screen:** change `.boss`'s `bottom: 72dp` to `top: 72dp`, and flip `boss-rise` to start at `translateY(-24dp)`.
-- **Width and thickness:** `.boss`'s width and margin, and `.bar`'s height. The sweep's end, `translateX(640dp)`, is the bar's width less the sweep's 120dp.
-- **Colours:** `.fill`'s gradient, `.chunk`, and `.notch`. A boss with an armour bar can stack a second `.bar` with its own fill.
+- **Top of the screen:** change `.boss-health`'s `bottom: 72dp` to `top: 72dp`, and flip `boss-rise` to start at `translateY(-24dp)`.
+- **Width and thickness:** `.boss-health`'s width and margin, and `.boss-health-bar`'s height. The sweep's end, `translateX(640dp)`, is the bar's width less the sweep's 120dp.
+- **Colours:** `.boss-health-fill`'s gradient, `.boss-health-chunk`, and `.boss-health-notch`. A boss with an armour bar can stack a second `.boss-health-bar` with its own fill.
 - **How long the chunk waits and how fast it drains:** `ChunkHold` and `ChunkDrain`.
-- **The flourish:** `boss-flash` for the flash and `boss-sweep` for the light. A changed duration also goes on the `.flip` rule beside it, a millisecond longer.
-- **A number:** add `<span>{{ HealthText }}</span>` to `.head` and fill `HealthText` from `SetHealth`.
+- **The flourish:** `boss-flash` for the flash and `boss-sweep` for the light. A changed duration also goes on the `.boss-health-flip` rule beside it, a millisecond longer.
+- **A number:** add `<span>{{ HealthText }}</span>` to `.boss-health-head` and fill `HealthText` from `SetHealth`.

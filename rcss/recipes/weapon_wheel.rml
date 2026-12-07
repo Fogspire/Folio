@@ -38,7 +38,7 @@
 		}
 
 		/* A zero-size point at the centre of the screen. */
-		.wheel {
+		.weapon-wheel {
 			position: absolute;
 			left: 50%;
 			top: 50%;
@@ -48,7 +48,7 @@
 		}
 
 		/* The base transform is the end of the pop, since an animation has no fill mode. */
-		.wheel.open {
+		.weapon-wheel.weapon-wheel-open {
 			visibility: visible;
 			transform: scale(1);
 			animation: 0.14s cubic-out wheel-open;
@@ -60,7 +60,7 @@
 		}
 
 		/* Darkens the world just around the wheel, so the segments read over a bright scene. */
-		.shade {
+		.weapon-wheel-shade {
 			position: absolute;
 			left: -340dp;
 			top: -340dp;
@@ -69,7 +69,7 @@
 			decorator: radial-gradient(circle closest-side, #000000b0 0%, #00000090 55%, #00000000 100%);
 		}
 
-		.seg {
+		.weapon-wheel-segment {
 			display: block;
 			position: absolute;
 			left: -220dp;
@@ -85,14 +85,14 @@
 		}
 
 		/* Every segment shares the wheel's centre, so scaling one pushes it outward along its own spoke. */
-		.seg.sel {
+		.weapon-wheel-segment.weapon-wheel-selected {
 			path-fill: #f0c674;
 			color: #fff3d0;
 			transform: scale(1.05);
 		}
 
 		/* A zero-size point at a segment's middle, placed by the rotate-out-rotate-back transform in the markup. */
-		.spoke {
+		.weapon-wheel-spoke {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -100,7 +100,7 @@
 			height: 0;
 		}
 
-		.item {
+		.weapon-wheel-item {
 			position: absolute;
 			left: -40dp;
 			top: -26dp;
@@ -110,28 +110,29 @@
 			align-items: center;
 		}
 
-		.icon {
+		.weapon-wheel-icon {
 			display: block;
 			width: 64dp;
 			height: 32dp;
+			flex: 0 0 auto;
 			path-fill: #e8e8f0;
 			path-width: 0dp;
 		}
 
-		.rounds {
+		.weapon-wheel-rounds {
 			margin-top: 2dp;
 			font-size: 0.75rem;
 			font-weight: 600;
 			color: #a8a8b8;
 		}
 
-		.spoke.sel .icon   { path-fill: #14141a; }
-		.spoke.sel .rounds { color: #14141a; }
+		.weapon-wheel-spoke.weapon-wheel-selected .weapon-wheel-icon   { path-fill: #14141a; }
+		.weapon-wheel-spoke.weapon-wheel-selected .weapon-wheel-rounds { color: #14141a; }
 
 		/* Out of ammo: dimmer, and struck through so it does not rest on brightness alone. */
-		.spoke.empty .icon   { path-fill: #6a6a78; }
-		.spoke.empty .rounds { color: #8a8a99; }
-		.strike {
+		.weapon-wheel-spoke.weapon-wheel-empty .weapon-wheel-icon   { path-fill: #6a6a78; }
+		.weapon-wheel-spoke.weapon-wheel-empty .weapon-wheel-rounds { color: #8a8a99; }
+		.weapon-wheel-strike {
 			display: none;
 			position: absolute;
 			left: 6dp;
@@ -141,10 +142,10 @@
 			background-color: #e06c75;
 			transform: rotate(-18deg);
 		}
-		.spoke.empty .strike { display: block; }
+		.weapon-wheel-spoke.weapon-wheel-empty .weapon-wheel-strike { display: block; }
 
 		/* The weapon in hand now. */
-		.held {
+		.weapon-wheel-held {
 			display: none;
 			width: 18dp;
 			height: 3dp;
@@ -152,10 +153,10 @@
 			border-radius: 2dp;
 			background-color: #f0c674;
 		}
-		.spoke.equipped .held     { display: block; }
-		.spoke.sel.equipped .held { background-color: #14141a; }
+		.weapon-wheel-spoke.weapon-wheel-equipped .weapon-wheel-held     { display: block; }
+		.weapon-wheel-spoke.weapon-wheel-selected.weapon-wheel-equipped .weapon-wheel-held { background-color: #14141a; }
 
-		.hub {
+		.weapon-wheel-hub {
 			position: absolute;
 			left: -88dp;
 			top: -88dp;
@@ -171,7 +172,7 @@
 			text-align: center;
 		}
 
-		.hub-name {
+		.weapon-wheel-hub-name {
 			width: 150dp;
 			font-size: 1.05rem;
 			font-weight: 700;
@@ -179,7 +180,7 @@
 			color: #e8e8f0;
 		}
 
-		.hub-ammo {
+		.weapon-wheel-hub-ammo {
 			margin-top: 6dp;
 			font-family: Roboto Mono;
 			font-size: 0.9rem;
@@ -188,46 +189,46 @@
 
 		@media (theme: reduced-motion)
 		{
-			.wheel.open      { animation: none; }
-			.seg             { transition: none; }
-			.seg.sel         { transform: none; }
+			.weapon-wheel.weapon-wheel-open      { animation: none; }
+			.weapon-wheel-segment             { transition: none; }
+			.weapon-wheel-segment.weapon-wheel-selected         { transform: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.seg           { path-fill: #000000f0; color: #ffffff80; }
-			.seg.sel       { path-fill: #ffd890; color: #ffffff; }
-			.hub           { background-color: #000000; border-color: #ffffff; }
-			.rounds        { color: #ffffff; }
-			.hub-ammo      { color: #ffd890; }
+			.weapon-wheel-segment           { path-fill: #000000f0; color: #ffffff80; }
+			.weapon-wheel-segment.weapon-wheel-selected       { path-fill: #ffd890; color: #ffffff; }
+			.weapon-wheel-hub           { background-color: #000000; border-color: #ffffff; }
+			.weapon-wheel-rounds        { color: #ffffff; }
+			.weapon-wheel-hub-ammo      { color: #ffd890; }
 		}
 	</style>
 </head>
 
 <body data-model="weapon_wheel">
-	<div class="wheel" data-class-open="bOpen">
-		<div class="shade" folio-hidden/>
+	<div class="weapon-wheel" data-class-weapon-wheel-open="bOpen">
+		<div class="weapon-wheel-shade" folio-hidden/>
 
-		<path class="seg" viewbox="0 0 440 440" folio-hidden data-for="w : Items"
-			data-class-sel="it_index == Selected"
+		<path class="weapon-wheel-segment" viewbox="0 0 440 440" folio-hidden data-for="w : Items"
+			data-class-weapon-wheel-selected="it_index == Selected"
 			data-attr-d="1 | wedge(220, 220, 206, it_index * 360 / Items.size - 180 / Items.size + 1, it_index * 360 / Items.size + 180 / Items.size - 1, 96)"></path>
 
-		<div class="spoke" data-for="w : Items"
-			data-class-sel="it_index == Selected"
-			data-class-empty="w.bEmpty"
-			data-class-equipped="it_index == Equipped"
+		<div class="weapon-wheel-spoke" data-for="w : Items"
+			data-class-weapon-wheel-selected="it_index == Selected"
+			data-class-weapon-wheel-empty="w.bEmpty"
+			data-class-weapon-wheel-equipped="it_index == Equipped"
 			data-style-transform="'rotate(' + it_index * 360 / Items.size + 'deg) translateY(' + (it_index == Selected ? -160 : -151) + 'dp) rotate(' + (0 - it_index * 360 / Items.size) + 'deg)'">
-			<div class="item">
-				<path class="icon" viewbox="0 0 48 24" fill-rule="evenodd" data-attr-folio-label="w.Name" data-attr-d="w.Icon"></path>
-				<span class="rounds" data-noloc>{{ w.Rounds }}</span>
-				<div class="held" folio-hidden/>
-				<div class="strike" folio-hidden/>
+			<div class="weapon-wheel-item">
+				<path class="weapon-wheel-icon" viewbox="0 0 48 24" fill-rule="evenodd" data-attr-folio-label="w.Name" data-attr-d="w.Icon"></path>
+				<span class="weapon-wheel-rounds" data-noloc>{{ w.Rounds }}</span>
+				<div class="weapon-wheel-held" folio-hidden/>
+				<div class="weapon-wheel-strike" folio-hidden/>
 			</div>
 		</div>
 
-		<div class="hub">
-			<div class="hub-name" folio-announce>{{ SelectedName }}</div>
-			<div class="hub-ammo" data-if="SelectedAmmo != ''">{{ SelectedAmmo }}</div>
+		<div class="weapon-wheel-hub">
+			<div class="weapon-wheel-hub-name" folio-announce>{{ SelectedName }}</div>
+			<div class="weapon-wheel-hub-ammo" data-if="SelectedAmmo != ''">{{ SelectedAmmo }}</div>
 		</div>
 	</div>
 </body>

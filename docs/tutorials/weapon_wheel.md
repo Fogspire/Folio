@@ -291,11 +291,11 @@ void AMyPlayerController::WheelReleased()
 
 ## Tune it
 
-- **Colours:** `.seg` for the segments, `.seg.sel` and the `.spoke.sel` rules for the picked one, `.hub` for the centre.
-- **Size:** the wedge's radii in the markup (206 outside, 96 inside, in a 440 box), the spoke offsets (-151 and -160) and `.hub`'s 176dp.
+- **Colours:** `.weapon-wheel-segment` for the segments, `.weapon-wheel-segment.weapon-wheel-selected` and the `.weapon-wheel-spoke.weapon-wheel-selected` rules for the picked one, `.weapon-wheel-hub` for the centre.
+- **Size:** the wedge's radii in the markup (206 outside, 96 inside, in a 440 box), the spoke offsets (-151 and -160) and `.weapon-wheel-hub`'s 176dp.
 - **Gap between segments:** the `+ 1` and `- 1` degrees in the wedge expression.
-- **How far the pick pushes out:** `scale(1.05)` on `.seg.sel`.
+- **How far the pick pushes out:** `scale(1.05)` on `.weapon-wheel-segment.weapon-wheel-selected`.
 - **How hard the mouse steers:** `MouseScale`. A smaller value needs a longer movement.
 - **Dead zone:** `DeadZone`, as a fraction of a full lean.
 - **Slow time while it is open:** call `UGameplayStatics::SetGlobalTimeDilation` in `WheelPressed` and set it back in `WheelReleased`.
-- **Icons from your own art:** replace the `.icon` path with `<img data-attr-sprite="w.Icon"/>` and put sprite names in `Icon`. See [images](../images.md).
+- **Icons from your own art:** replace the `.weapon-wheel-icon` path with `<img data-attr-sprite="w.Icon"/>` and put sprite names in `Icon`. See [images](../images.md).

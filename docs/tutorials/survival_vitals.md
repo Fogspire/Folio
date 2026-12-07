@@ -150,9 +150,9 @@ void USurvivalComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 ## Tune it
 
 - **How long a meter stays up:** `HoldTime`.
-- **Colours:** the `.shown.low` rule and its neighbours. Each tone colours the fill and the icon together.
-- **The pulse:** `vital-throb` on `.halo`. It runs under twice a second, well inside the flashing limit.
-- **Position:** `left` and `bottom` on `.vitals`. At 5% or more the meters are inside the safe area.
-- **Size:** the meter's parts are sized to each other. Change `.vital` and the parts inside it together, and the `28, 28, 25` centre and radius in both `arc` expressions.
-- **More vitals:** add a row and a `<path class="icon">` with its own `data-if="v.Kind == '...'"`. The icons are lines drawn in a 24 by 24 view box.
+- **Colours:** the `.survival-vitals-shown.survival-vitals-low` rule and its neighbours. Each tone colours the fill and the icon together.
+- **The pulse:** `vital-throb` on `.survival-vitals-halo`. It runs under twice a second, well inside the flashing limit.
+- **Position:** `left` and `bottom` on `.survival-vitals`. At 5% or more the meters are inside the safe area.
+- **Size:** the meter's parts are sized to each other. Change `.survival-vitals-meter` and the parts inside it together, and the `28, 28, 25` centre and radius in both `arc` expressions.
+- **More vitals:** add a row and a `<path class="survival-vitals-icon">` with its own `data-if="v.Kind == '...'"`. The icons are lines drawn in a 24 by 24 view box.
 - **Always on:** set `bShown` true for any meter a player has pinned in your HUD options.

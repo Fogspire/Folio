@@ -31,7 +31,7 @@
 		}
 
 		/* A zero-size point on the hit; the number sits centred on top of it. */
-		.slot {
+		.damage-numbers-slot {
 			position: absolute;
 			left: 0;
 			top: 0;
@@ -43,7 +43,7 @@
 		 * The base opacity and transform are the end of the animation: RmlUi's shorthand has no fill
 		 * mode, so a finished number falls back to these and stays gone until its slot is reused.
 		 */
-		.num {
+		.damage-numbers-number {
 			position: absolute;
 			left: -160dp;
 			bottom: 0;
@@ -61,21 +61,21 @@
 
 		/* A change to `animation` is what restarts it, and an identical value is no change, so the
 		   other half of the pool runs a millisecond longer. */
-		.num.flip { animation: 1.101s linear dmg-rise; }
+		.damage-numbers-number.damage-numbers-flip { animation: 1.101s linear dmg-rise; }
 
-		.num.crit {
+		.damage-numbers-number.damage-numbers-crit {
 			font-size: 2.2rem;
 			font-weight: 900;
 			transform: translateY(-60dp) scale(0.95);
 			animation: 1.5s linear dmg-crit;
 		}
-		.num.crit.flip { animation: 1.501s linear dmg-crit; }
+		.damage-numbers-number.damage-numbers-crit.damage-numbers-flip { animation: 1.501s linear dmg-crit; }
 
-		.num.spell { color: #ffd84a; }
-		.num.heal  { color: #6be37f; }
-		.num.taken { color: #ff5c52; }
+		.damage-numbers-number.damage-numbers-spell { color: #ffd84a; }
+		.damage-numbers-number.damage-numbers-heal  { color: #6be37f; }
+		.damage-numbers-number.damage-numbers-taken { color: #ff5c52; }
 
-		.num.miss {
+		.damage-numbers-number.damage-numbers-miss {
 			font-size: 1.25rem;
 			font-weight: 600;
 			color: #d2d2dc;
@@ -107,25 +107,25 @@
 		   numbers answer the setting themselves: no pop and no rise, only the fade. */
 		@media (theme: reduced-motion)
 		{
-			.num, .num.crit { transform: none; }
-			.num           { animation: 1.1s linear dmg-fade; }
-			.num.flip      { animation: 1.101s linear dmg-fade; }
-			.num.crit      { animation: 1.5s linear dmg-fade; }
-			.num.crit.flip { animation: 1.501s linear dmg-fade; }
+			.damage-numbers-number, .damage-numbers-number.damage-numbers-crit { transform: none; }
+			.damage-numbers-number           { animation: 1.1s linear dmg-fade; }
+			.damage-numbers-number.damage-numbers-flip      { animation: 1.101s linear dmg-fade; }
+			.damage-numbers-number.damage-numbers-crit      { animation: 1.5s linear dmg-fade; }
+			.damage-numbers-number.damage-numbers-crit.damage-numbers-flip { animation: 1.501s linear dmg-fade; }
 		}
 	</style>
 </head>
 
 <body data-model="damage_numbers">
 	<div folio-hidden>
-		<div class="slot" data-for="n : Numbers" data-style-transform="n.Position">
-			<span class="num" data-noloc
-				data-class-flip="n.bFlip"
-				data-class-crit="n.bCrit"
-				data-class-spell="n.Kind == 'spell'"
-				data-class-heal="n.Kind == 'heal'"
-				data-class-taken="n.Kind == 'taken'"
-				data-class-miss="n.Kind == 'miss'">{{ n.Text }}</span>
+		<div class="damage-numbers-slot" data-for="n : Numbers" data-style-transform="n.Position">
+			<span class="damage-numbers-number" data-noloc
+				data-class-damage-numbers-flip="n.bFlip"
+				data-class-damage-numbers-crit="n.bCrit"
+				data-class-damage-numbers-spell="n.Kind == 'spell'"
+				data-class-damage-numbers-heal="n.Kind == 'heal'"
+				data-class-damage-numbers-taken="n.Kind == 'taken'"
+				data-class-damage-numbers-miss="n.Kind == 'miss'">{{ n.Text }}</span>
 		</div>
 	</div>
 </body>

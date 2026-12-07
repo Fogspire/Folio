@@ -136,7 +136,7 @@ Two habits cover it:
 | **[A racing speedometer and tachometer](tutorials/speedometer.md)** | Two dials built from `<scale>` and `<path>`, with a redline band, a revs arc and a flashing gear. |
 | **[A race HUD](tutorials/race_hud.md)** | Position, laps and lap times, with a split against your best that flashes green or red. |
 
-### Survival and crafting
+### Survival
 
 | | |
 |---|---|

@@ -1,5 +1,6 @@
 <rml>
 <head>
+	<title>Round shapes</title>
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 	<style>
 		/* Round shapes, and the three ways to lose one.
@@ -18,63 +19,100 @@
 		   squircle. */
 
 		body {
-			font-family: Inter;
-			padding: 40dp;
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
+			padding: 54dp 96dp;
 			display: flex;
 			flex-direction: column;
-			gap: 30dp;
+			justify-content: center;
+			font-family: Inter;
+			color: #e8e8f0;
+			background-color: #121219;
+			decorator: vertical-gradient(#1b1b24 #0e0e13);
 		}
 
-		.row { display: flex; flex-direction: row; align-items: center; gap: 26dp; }
-		.cap { font-size: 0.75rem; color: #9a9aa8; width: 160dp; }
-		.note { font-size: 0.75rem; color: #9a9aa8; }
+		.sheet-title { font-size: 2.2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
+		.sheet-sub { margin-top: 6dp; font-size: 1rem; color: #a8a8b8; }
+
+		.cards { display: flex; flex-direction: row; gap: 24dp; margin-top: 36dp; }
+
+		.card {
+			flex: 1 1 0;
+			padding: 28dp 32dp 32dp 32dp;
+			border-radius: 16dp;
+			border-top: 2dp #ffffff14;
+			decorator: vertical-gradient(#262632 #1b1b24);
+		}
+
+		.card-head { display: flex; flex-direction: row; align-items: center; gap: 12dp; }
+		.card-title { font-size: 1.15rem; font-weight: bold; }
+
+		/* Right and wrong carry a word and a shape as well as a colour. */
+		.verdict {
+			padding: 2dp 10dp;
+			border-radius: 6dp;
+			font-size: 0.8rem;
+			font-weight: bold;
+			letter-spacing: 1dp;
+			text-transform: uppercase;
+		}
+		.verdict.right { background-color: #98c379; color: #14141a; }
+		.verdict.wrong { background-color: #00000000; border: 2dp #e06c75; color: #f0a0a6; }
+
+		.note { margin-top: 10dp; font-size: 1rem; line-height: 1.45; color: #b8b8c6; }
+
+		.samples { display: flex; flex-direction: row; align-items: flex-end; gap: 32dp; margin-top: 28dp; }
+		.sample { display: flex; flex-direction: column; align-items: center; }
+		.sample-name { margin-top: 12dp; font-family: Roboto Mono; font-size: 0.8rem; color: #f0c674; }
 
 		/* --- Circles ---------------------------------------------------------------- */
 
 		/* Square, radius past half, nothing touching the size. */
 		.disc {
-			width: 64dp;
-			height: 64dp;
+			width: 96dp;
+			height: 96dp;
 			background-color: #e8e8f0;
 			border-radius: 200dp;
 		}
 
 		/* A shadow follows the same radii, so a hard offset under a circle is a circle. */
-		.disc.dropped { box-shadow: #0000008c 0dp 5dp 0dp; }
+		.disc.dropped { box-shadow: #0000008c 0dp 6dp 0dp; }
 
-		/* A border makes it a ring. `box-sizing: border-box` keeps the border inside the 64dp, so
+		/* A border makes it a ring. `box-sizing: border-box` keeps the border inside the 96dp, so
 		   the shape does not grow when the outline gets thicker. */
 		.ring {
-			width: 64dp;
-			height: 64dp;
+			width: 96dp;
+			height: 96dp;
 			box-sizing: border-box;
-			border: 3dp #e8e8f0;
+			border: 4dp #e8e8f0;
 			border-radius: 200dp;
 		}
 
 		/* Filled, outlined, and with a glyph centred by line-height rather than by padding. The
-		   line box is the inner height: 64 - 2 * 3. */
+		   line box is the inner height: 96 - 2 * 4. */
 		.button {
-			width: 64dp;
-			height: 64dp;
+			width: 96dp;
+			height: 96dp;
 			box-sizing: border-box;
-			border: 3dp #0c0c12;
+			border: 4dp #0c0c12;
 			border-radius: 200dp;
 			background-color: #e8e8f0;
-			line-height: 58dp;
+			line-height: 88dp;
 			text-align: center;
-			font-size: 1.4rem;
+			font-size: 2rem;
+			font-weight: bold;
 			color: #0c0c12;
 		}
 
 		/* --- The two that are not circles ------------------------------------------- */
 
-		/* Padding. The box is 64 + 24 wide and 64 tall, so the radius clamps to 32 and the long
+		/* Padding. The box is 96 + 32 wide and 96 tall, so the radius clamps to 48 and the long
 		   sides stay straight: a capsule, whether or not one was wanted. */
 		.padded {
-			width: 64dp;
-			height: 64dp;
-			padding: 0dp 12dp;
+			width: 96dp;
+			height: 96dp;
+			padding: 0dp 16dp;
 			border-radius: 200dp;
 			background-color: #f0a8ae;
 		}
@@ -82,12 +120,14 @@
 		/* An automatic width, which is the same mistake arriving from the content instead. */
 		.auto {
 			width: auto;
-			min-width: 64dp;
-			height: 64dp;
+			min-width: 96dp;
+			height: 96dp;
 			border-radius: 200dp;
 			background-color: #f0a8ae;
-			line-height: 64dp;
+			line-height: 96dp;
 			text-align: center;
+			font-size: 1.2rem;
+			font-weight: bold;
 			color: #14141a;
 		}
 
@@ -96,51 +136,72 @@
 		/* A capsule is the same rule with a width on it: the radius clamps to half the height and
 		   every pixel of the long sides is straight because there is nothing left to curve. */
 		.capsule {
-			width: 150dp;
-			height: 40dp;
+			width: 200dp;
+			height: 56dp;
 			background-color: #e8e8f0;
 			border-radius: 200dp;
-			line-height: 40dp;
+			line-height: 56dp;
 			text-align: center;
 			color: #0c0c12;
-			font-size: 0.8rem;
+			font-size: 1.05rem;
+			font-weight: bold;
 		}
 
 		/* Clipping a child to the curve needs `overflow` on the round element itself, and the child
 		   has to be in flow: overflow does not clip an absolutely positioned one. */
 		.masked {
-			width: 64dp;
-			height: 64dp;
+			width: 96dp;
+			height: 96dp;
 			border-radius: 200dp;
 			overflow: hidden;
 			background-color: #0c0c12;
 		}
 
-		.masked .art { display: block; width: 64dp; height: 64dp; background-color: #7ad97a; }
+		.masked .art { display: block; width: 96dp; height: 96dp; decorator: linear-gradient(135deg, #a6e39a, #4f9f58); }
+
+		@media (theme: high-contrast)
+		{
+			body { decorator: none; background-color: #000000; }
+			.card { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
+			.sheet-sub, .note { color: #ffffff; }
+			.sample-name { color: #ffd98a; }
+			.verdict.wrong { color: #ffc0c4; border-color: #ff9aa2; }
+		}
 	</style>
 </head>
 <body>
-	<div class="row">
-		<span class="cap" data-loc>Circle, ring, button</span>
-		<div class="disc"/>
-		<div class="disc dropped"/>
-		<div class="ring"/>
-		<div class="button" data-noloc>A</div>
-		<span class="note" data-loc>Square box, radius past half.</span>
-	</div>
+	<h1 class="sheet-title" data-loc>Round shapes</h1>
+	<div class="sheet-sub" data-loc>A circle is a square box with a radius of at least half its width.</div>
 
-	<div class="row">
-		<span class="cap" data-loc>Not circles</span>
-		<div class="padded"/>
-		<div class="auto" data-noloc>LSHIFT</div>
-		<span class="note" data-loc>Padding and an automatic width both make the box wider than it is tall.</span>
-	</div>
+	<div class="cards">
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Circle, ring, button</span><span class="verdict right" data-loc>Right</span></div>
+			<div class="note" data-loc>Square box, radius past half.</div>
+			<div class="samples">
+				<div class="sample"><div class="disc"/><span class="sample-name" data-noloc>.disc</span></div>
+				<div class="sample"><div class="disc dropped"/><span class="sample-name" data-noloc>+ shadow</span></div>
+				<div class="sample"><div class="ring"/><span class="sample-name" data-noloc>.ring</span></div>
+				<div class="sample"><div class="button" data-noloc>A</div><span class="sample-name" data-noloc>.button</span></div>
+			</div>
+		</div>
 
-	<div class="row">
-		<span class="cap" data-loc>Capsule and mask</span>
-		<div class="capsule" data-loc>Capsule</div>
-		<div class="masked"><div class="art"/></div>
-		<span class="note" data-loc>Same rule. Clipping needs overflow on the round element.</span>
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Not circles</span><span class="verdict wrong" data-loc>Wrong</span></div>
+			<div class="note" data-loc>Padding and an automatic width both make the box wider than it is tall.</div>
+			<div class="samples">
+				<div class="sample"><div class="padded"/><span class="sample-name" data-noloc>padding</span></div>
+				<div class="sample"><div class="auto" data-noloc>SPACE BAR</div><span class="sample-name" data-noloc>width: auto</span></div>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Capsule and mask</span><span class="verdict right" data-loc>Right</span></div>
+			<div class="note" data-loc>Same rule. Clipping needs overflow on the round element.</div>
+			<div class="samples">
+				<div class="sample"><div class="capsule" data-loc>Capsule</div><span class="sample-name" data-noloc>.capsule</span></div>
+				<div class="sample"><div class="masked"><div class="art"/></div><span class="sample-name" data-noloc>.masked</span></div>
+			</div>
+		</div>
 	</div>
 </body>
 </rml>

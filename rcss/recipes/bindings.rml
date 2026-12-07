@@ -1,160 +1,257 @@
 <rml>
 <head>
 	<title>Controls</title>
-	<meta name="folio-size" content="900x700"/>
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 	<style>
-		body { background-color: #16161e; padding: 26dp; nav: auto; }
+		/*
+		 * A controls screen: every rebindable action with its two keys, a reset on the rows the player
+		 * changed, a press-any-key panel while a key is awaited, and a warning when the key pressed is
+		 * already taken.
+		 *
+		 * The "bindings" model is UFolioInputBindings, which Folio ships:
+		 *
+		 *   Bindings      array   one row per player-mappable action:
+		 *     Mapping       string  Enhanced Input's name for it; the commands take this back
+		 *     Action        string  the display name
+		 *     Category      string  the action's group
+		 *     PrimaryKey    string  the key as text, "" when unbound; and SecondaryKey
+		 *     PrimarySlot   int     the engine slot the column writes to; and SecondarySlot
+		 *     bCustomised   bool    the player changed this row, so a reset is offered
+		 *   bListening    bool    a key is being waited for
+		 *   Listening     string  the action being rebound
+		 *   bConflict     bool    the key pressed already has an action on it
+		 *   ConflictKey   string  that key; ConflictWith names what it is bound to
+		 *
+		 * Commands: Rebind(mapping, slot), CancelRebind, ConfirmConflict, ResetBinding(mapping),
+		 * ResetAll. docs/tutorials/keybinding.md wires it up.
+		 */
+		body { justify-content: center; align-items: center; }
 
-		h1 { display: block; font-size: 0.65rem; letter-spacing: 2dp; color: #8a8a99; margin-bottom: 14dp; }
+		.controls
+		{
+			width: 1040dp;
+			max-width: 94%;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.head
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: flex-end;
+			padding: 28dp 36dp 20dp 36dp;
+		}
+
+		.head .t-title { flex: 1 1 0; }
 
 		/*
-		 * Columns anchored to the row rather than shared out by flex. A flex row here grew the action
-		 * name into the space the keys needed and pushed them off the edge; anchoring says where each
-		 * column is and lets the name have whatever is left.
+		 * The key columns are fixed widths and the action takes the rest, so every key in a column
+		 * starts at the same x: the spatial navigation then moves straight down a column rather than
+		 * jumping to whichever cap happens to be closest.
 		 */
-		.bind {
-			position: relative;
-			display: block;
-			height: 46dp;
-			border-bottom: 1dp #2c2c38;
+		.cols, .bind
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			padding: 0dp 36dp;
 		}
 
-		.bind:hover { background-color: #1e1e28; }
+		.cols { padding-bottom: 10dp; border-bottom-width: 1dp; }
 
-		/* The action takes the slack and everything to its right is a fixed column, or a long name
-		   pushes the keys off the edge. */
-		/* Percentages, so the columns divide the row whatever the row turns out to be. Anchoring to a
-		   right edge in dp put the keys past it. */
-		.action {
-			position: absolute;
-			left: 2%;
-			right: 42%;
-			top: 14dp;
-			color: #e8e8f0;
-			font-size: 0.85rem;
-		}
+		.col-action { flex: 1 1 0; }
+		.col-key    { flex: 0 0 auto; width: 176dp; }
+		.col-reset  { flex: 0 0 auto; width: 120dp; text-align: right; }
+		.cols .col-key { text-align: center; }
 
-		.cat {
-			position: absolute;
-			left: 60%;
-			width: 16%;
-			top: 16dp;
-			color: #8a8a99;
-			font-size: 0.65rem;
-		}
+		.rows { padding: 8dp 0dp; }
 
-		/* Width as well as an edge: shrink-to-fit against a right edge alone did not hold the column,
-		   and the keys walked off the row. */
-		.keys {
-			position: absolute;
-			left: 70%;
-			width: 26%;
-			top: 8dp;
-			text-align: right;
-		}
+		.bind { min-height: 72dp; padding-top: 6dp; padding-bottom: 6dp; box-sizing: border-box; }
+		.bind:hover { background-color: #ffffff08; }
 
-		.keys .slot, .keys .reset { display: inline-block; vertical-align: middle; }
+		.action-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-		/* Not a flex row: a flex item does not shrink-wrap its text here, so a wide cap came out the
-		   width of a narrow one and clipped its own last letter. */
-		.slot {
-			display: block;
-			width: 74dp;
-			text-align: right;
-		}
-
-		/* The keycaps are the library's, so a rebind row and a prompt agree about what a key looks
-		   like. Focusable because clicking one is how a rebind starts. */
-		.bind .pg { margin-left: 8dp; }
-		.bind .pg:focus-visible { border-color: #f0c674; }
-
-		.reset {
-			tab-index: auto;
-			width: 54dp;
-			text-align: center;
-			margin-left: 10dp;
-			padding: 3dp 8dp 3dp 8dp;
-			border: 1dp #6a6a7a;
-			color: #a8a8b8;
-			font-size: 0.6rem;
-		}
-
-		.reset:focus-visible { border-color: #f0c674; color: #f0c674; }
-
-		/* Both overlays sit over the list rather than replacing it: the row being changed should
-		   stay visible behind the question about it. */
-		.over {
-			position: absolute;
-			left: 0dp;
-			top: 0dp;
-			right: 0dp;
-			bottom: 0dp;
-			display: none;
-			flex-direction: column;
+		/* The whole cell is the control, so the target is large and focus has room to show. */
+		.slot
+		{
+			display: flex;
+			flex-direction: row;
 			align-items: center;
 			justify-content: center;
-			background-color: #0b0b12d0;
+			height: 52dp;
+			border-radius: 8dp;
+			nav: auto;
 		}
 
+		.slot .pg { font-size: 0.95rem; }
+
+		.slot:hover         { background-color: #24242e; }
+		.slot:focus-visible { background-color: #2b2b36; }
+
+		.slot:focus-visible { transform: scale(1.04); }
+		.slot:active, .slot:focus-visible:active { transform: scale(0.97); }
+
+		/* Sideways only: most rows have no reset, so down from one would skip to the next row that does. */
+		.reset { min-width: 0dp; width: 100%; nav: horizontal; }
+
+		.foot
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 28dp;
+			padding: 18dp 36dp;
+			border-top-width: 1dp;
+			border-bottom-left-radius: 16dp;
+			border-bottom-right-radius: 16dp;
+		}
+
+		.foot .spacer { flex: 1 1 0; }
+		.foot .btn { nav: auto; }
+
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+
+		/* --- Listening and conflict --------------------------------------------------------------- */
+
+		/* Both sit over the list rather than replacing it, so the row being changed stays in view. */
+		.over { display: none; }
 		.over.on { display: flex; }
 
-		.over .big { font-size: 1.3rem; color: #e8e8f0; margin-bottom: 8dp; }
-		.over .small { font-size: 0.7rem; color: #a8a8b8; }
-		.over .warn { color: #f0c674; }
+		.listen { align-items: center; text-align: center; padding: 40dp 32dp 32dp 32dp; }
 
-		/*
-		 * A screen that writes its own colours has to answer the high-contrast setting itself: the
-		 * theme cannot reach a rule in here, and one that stays at 5.3:1 is the whole reason the
-		 * setting was turned on. Held to 7:1, which is what a high-contrast theme is for.
-		 */
+		/* A ring that breathes while the game waits for a key. */
+		.wait
+		{
+			width: 72dp;
+			height: 72dp;
+			box-sizing: border-box;
+			border-width: 3dp;
+			border-radius: 50%;
+			margin-bottom: 20dp;
+		}
+
+		/* Only while the panel is up, or the screen never idles. */
+		.over.on .wait { animation: 1.4s sine-in-out infinite alternate wait-pulse; }
+
+		@keyframes wait-pulse
+		{
+			from { transform: scale(0.86); }
+			to   { transform: scale(1.0); }
+		}
+
+		.listen-action { margin: 4dp 0dp 12dp 0dp; }
+
+		.over .modal-actions .btn { nav: horizontal; }
+
+		/* A row with a gap, because the space between two inline spans is dropped here. */
+		.taken { display: flex; flex-direction: row; align-items: center; gap: 12dp; }
+		.taken .pg { font-size: 1.1rem; }
+		.modal-body .taken { gap: 6dp; margin-bottom: 4dp; }
+
+		@media (theme: reduced-motion)
+		{
+			.over.on .wait { animation: none; }
+		}
+
 		@media (theme: high-contrast)
 		{
-			body { background-color: #000000; }
-			h1, .cat { color: #c6c6d2; }
-			.action, .over .big { color: #ffffff; }
-			.reset, .over .small { color: #d0d0dc; }
+			.bind:hover { background-color: #ffffff14; }
+			.wait { border-color: #ffffff; }
 		}
 	</style>
 </head>
-<body data-model="bindings">
+<body class="screen c-scrim" data-model="bindings">
 
-<h1>CONTROLS</h1>
+<div class="controls c-surface c-line r-l e-3" data-class-is-inert="bListening || bConflict">
+	<div class="head">
+		<h1 class="t-title c-text" data-loc="bindings_title">Controls</h1>
+	</div>
 
-<div class="rows">
-	<div class="bind" data-for="row : Bindings">
-		<span class="action">{{ row.Action }}</span>
-		<span class="cat">{{ row.Category }}</span>
+	<div class="cols c-line t-caption c-muted">
+		<span class="col-action" data-loc="bindings_col_action">Action</span>
+		<span class="col-key" data-loc="bindings_col_primary">Primary</span>
+		<span class="col-key" data-loc="bindings_col_secondary">Secondary</span>
+		<span class="col-reset"></span>
+	</div>
 
-		<span class="keys">
-			<span class="slot">
-				<span class="pg pg-key focusable" data-if="row.PrimaryKey != ''"
-					data-event-click="Rebind(row.Mapping, row.PrimarySlot)">{{ row.PrimaryKey }}</span>
-				<span class="pg pg-unbound focusable" data-if="row.PrimaryKey == ''"
-					folio-label="Unbound, primary" data-event-click="Rebind(row.Mapping, row.PrimarySlot)">&#8212;</span>
-			</span>
-			<span class="slot">
-				<span class="pg pg-key focusable" data-if="row.SecondaryKey != ''"
-					data-event-click="Rebind(row.Mapping, row.SecondarySlot)">{{ row.SecondaryKey }}</span>
-				<span class="pg pg-unbound focusable" data-if="row.SecondaryKey == ''"
-					folio-label="Unbound, secondary" data-event-click="Rebind(row.Mapping, row.SecondarySlot)">&#8212;</span>
-			</span>
-			<span class="reset focusable" data-if="row.bCustomised"
-				data-event-click="ResetBinding(row.Mapping)">reset</span>
+	<div class="rows">
+		<div class="bind" data-for="row : Bindings">
+			<div class="col-action">
+				<div class="action-name t-body c-text" data-noloc>{{ row.Action }}</div>
+				<div class="t-small c-muted" data-noloc>{{ row.Category }}</div>
+			</div>
+
+			<div class="col-key slot c-sunken focusable" autofocus
+				data-attr-folio-label="row.Action + ', primary'"
+				data-event-click="Rebind(row.Mapping, row.PrimarySlot)">
+				<span class="pg pg-key" data-if="row.PrimaryKey != ''" data-noloc>{{ row.PrimaryKey }}</span>
+				<span class="pg pg-unbound" data-if="row.PrimaryKey == ''" data-noloc>&#8212;</span>
+			</div>
+			<div class="col-key slot c-sunken focusable"
+				data-attr-folio-label="row.Action + ', secondary'"
+				data-event-click="Rebind(row.Mapping, row.SecondarySlot)">
+				<span class="pg pg-key" data-if="row.SecondaryKey != ''" data-noloc>{{ row.SecondaryKey }}</span>
+				<span class="pg pg-unbound" data-if="row.SecondaryKey == ''" data-noloc>&#8212;</span>
+			</div>
+
+			<div class="col-reset">
+				<button class="reset btn btn-ghost btn-small focusable" data-if="row.bCustomised"
+					data-attr-folio-label="'Reset ' + row.Action"
+					data-event-click="ResetBinding(row.Mapping)" data-loc="bindings_reset">Reset</button>
+			</div>
+		</div>
+	</div>
+
+	<div class="foot c-sunken c-line">
+		<span class="prompt">
+			<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+			<span class="pg pg-face pg-pad" data-noloc>A</span>
+			<span class="pg-label" data-loc="bindings_change">Change</span>
 		</span>
+		<span class="prompt">
+			<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
+			<span class="pg pg-face pg-pad" data-noloc>B</span>
+			<span class="pg-label" data-loc="bindings_back">Back</span>
+		</span>
+		<span class="spacer"/>
+		<button class="btn btn-ghost focusable" data-event-click="ResetAll" data-loc="bindings_reset_all">Reset all</button>
 	</div>
 </div>
 
-<div class="over" data-class-on="bListening">
-	<div class="big">PRESS A KEY FOR {{ Listening }}</div>
-	<div class="small">Escape cancels</div>
+<div class="over modal-scrim" data-class-on="bListening">
+	<div class="modal modal-narrow listen">
+		<div class="wait c-line-accent" folio-hidden/>
+		<div class="t-caption c-muted" data-loc="bindings_press">Press a key for</div>
+		<div class="listen-action t-title c-text" data-noloc>{{ Listening }}</div>
+		<div class="prompt">
+			<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
+			<span class="pg pg-bumper pg-pad" data-noloc>View</span>
+			<span class="pg-label" data-loc="bindings_cancel_hint">Cancel</span>
+		</div>
+	</div>
 </div>
 
-<div class="over" data-class-on="bConflict">
-	<div class="big warn">{{ ConflictKey }} IS ALREADY {{ ConflictWith }}</div>
-	<div class="small">
-		<span class="reset focusable" data-event-click="ConfirmConflict">rebind anyway</span>
-		<span class="reset focusable" data-event-click="CancelRebind">cancel</span>
+<div class="over modal-scrim" data-class-on="bConflict">
+	<div class="modal modal-narrow">
+		<div class="modal-title c-text taken">
+			<span class="pg pg-key" data-noloc>{{ ConflictKey }}</span>
+			<span data-loc="bindings_taken">is already in use</span>
+		</div>
+		<div class="modal-body">
+			<div class="taken">
+				<span data-loc="bindings_taken_by">Bound to</span>
+				<span class="c-text" data-noloc>{{ ConflictWith }}</span>
+			</div>
+			<div data-loc="bindings_taken_body">Rebind anyway to use it for both.</div>
+		</div>
+		<div class="modal-actions">
+			<button class="btn focusable" data-event-click="CancelRebind" data-loc="bindings_cancel">Cancel</button>
+			<button class="btn btn-primary focusable" data-event-click="ConfirmConflict" data-loc="bindings_rebind_anyway">Rebind anyway</button>
+		</div>
 	</div>
 </div>
 

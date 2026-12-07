@@ -16,7 +16,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: stretch;
-	gap: 4dp;
+	gap: 6dp;
 }
 
 .menu-item
@@ -26,11 +26,12 @@
 	align-items: center;
 	gap: 16dp;
 	box-sizing: border-box;
-	padding: 12dp 20dp;
+	padding: 16dp 28dp;
+	/* The left edge is the focus bar, so the other three carry no border and the box never changes. */
+	border-width: 0dp 0dp 0dp 4dp;
 	/* Anchors .menu-marker, which fills the item. */
 	position: relative;
-	/* A menu is unambiguously vertical;
-	left and right are the screen's to use. */
+	/* A menu is unambiguously vertical; left and right are the screen's to use. */
 	nav: vertical;
 }
 

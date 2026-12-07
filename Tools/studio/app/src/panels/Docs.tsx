@@ -4,12 +4,15 @@ import { popup, REPO_URL, SITE_URL } from '../commands';
 import { host } from '../host';
 import { dirname, join } from '../paths';
 import { store } from '../session';
+import { GroupRow, useOpenGroups } from './groups';
 
 interface Page {
 	/** Relative to the docs directory, such as `tutorials/inventory.md`. */
 	path: string;
 	title: string;
 	section: string;
+	/** A `###` heading inside the section, such as a tutorial's genre, or empty. */
+	group: string;
 	text: string;
 }
 
@@ -36,15 +39,21 @@ function normalise(path: string): string {
 }
 
 /** Reads the index, which is tables of links under section headings, into an ordered page list. */
-function parseIndex(index: string): { path: string; title: string; section: string }[] {
-	const pages: { path: string; title: string; section: string }[] = [];
+function parseIndex(index: string): Omit<Page, 'text'>[] {
+	const pages: Omit<Page, 'text'>[] = [];
 	let section = '';
+	let group = '';
 	for (const line of index.split('\n')) {
 		const heading = /^##\s+(.*)$/.exec(line);
-		if (heading) section = heading[1].trim();
+		if (heading) {
+			section = heading[1].trim();
+			group = '';
+		}
+		const sub = /^###\s+(.*)$/.exec(line);
+		if (sub) group = sub[1].trim();
 		for (const match of line.matchAll(/\[([^\]]+)\]\(([^)#]+\.md)(#[^)]*)?\)/g)) {
 			const path = normalise(match[2]);
-			if (!path.startsWith('..') && !pages.some((page) => page.path === path)) pages.push({ path, title: match[1].replace(/[*`]/g, ''), section });
+			if (!path.startsWith('..') && !pages.some((page) => page.path === path)) pages.push({ path, title: match[1].replace(/[*`]/g, ''), section, group });
 		}
 	}
 	return pages;
@@ -73,6 +82,7 @@ export function DocsPanel() {
 	const [current, setCurrent] = useState('README.md');
 	const [anchor, setAnchor] = useState('');
 	const [query, setQuery] = useState('');
+	const [open, toggle, reveal] = useOpenGroups('folio.studio.docs.open');
 	const content = useRef<HTMLDivElement>(null);
 	const folioRoot = project?.folioRoot ?? null;
 
@@ -83,7 +93,7 @@ export function DocsPanel() {
 			const docs = join(folioRoot, 'docs');
 			const index = await readText(join(docs, 'README.md'));
 			if (!index || cancelled) return;
-			const listed = [{ path: 'README.md', title: 'Contents', section: '' }, ...parseIndex(index)];
+			const listed = [{ path: 'README.md', title: 'Contents', section: '', group: '' }, ...parseIndex(index)];
 			// The conventions page sits beside docs/ rather than in it, and is the capability reference.
 			const loaded: Page[] = [];
 			for (const entry of listed) {
@@ -91,7 +101,7 @@ export function DocsPanel() {
 				if (text !== null) loaded.push({ ...entry, text });
 			}
 			const conventions = await readText(join(folioRoot, 'UI_CONVENTIONS.md'));
-			if (conventions !== null) loaded.push({ path: '../UI_CONVENTIONS.md', title: 'UI conventions', section: 'Reference', text: conventions });
+			if (conventions !== null) loaded.push({ path: '../UI_CONVENTIONS.md', title: 'UI conventions', section: 'Reference', group: '', text: conventions });
 			if (!cancelled) setPages(loaded);
 		})();
 		return () => {
@@ -100,6 +110,11 @@ export function DocsPanel() {
 	}, [folioRoot]);
 
 	const page = pages.find((entry) => entry.path === current) ?? null;
+	// Opening a page opens its genre once; after that the genre closes like any other.
+	const pageGroup = page?.group ? page.section + '/' + page.group : '';
+	useEffect(() => {
+		if (pageGroup) reveal(pageGroup);
+	}, [pageGroup]);
 	const html = useMemo(() => (page ? markdown.render(page.text) : ''), [page]);
 
 	useEffect(() => {
@@ -132,6 +147,10 @@ export function DocsPanel() {
 	if (!project) return <div className="panel empty">No project open.</div>;
 
 	let lastSection: string | null = null;
+	let lastGroup: string | null = null;
+	const groupKey = (entry: Page) => entry.section + '/' + entry.group;
+	// While searching every match shows.
+	const groupOpen = (entry: Page) => !!needle || open.has(groupKey(entry));
 	return (
 		<div className="panel docs">
 			<nav className="docs-nav">
@@ -139,12 +158,17 @@ export function DocsPanel() {
 				<div className="docs-list">
 					{visible.map((entry) => {
 						const heading = entry.section !== lastSection && entry.section ? entry.section : null;
+						const startsGroup = !!entry.group && (heading !== null || entry.group !== lastGroup);
 						lastSection = entry.section;
+						lastGroup = entry.group;
+						const expanded = !entry.group || groupOpen(entry);
+						const count = visible.filter((other) => groupKey(other) === groupKey(entry)).length;
 						return (
 							<div key={entry.path}>
 								{heading && <h3>{heading}</h3>}
-								<div
-									className={'tree-row' + (entry.path === current ? ' selected' : '')}
+								{startsGroup && <GroupRow name={entry.group} count={count} open={expanded} toggle={() => toggle(groupKey(entry))} />}
+								{expanded && <div
+									className={'tree-row' + (entry.group ? ' in-group' : '') + (entry.path === current ? ' selected' : '')}
 									onClick={() => {
 										setCurrent(entry.path);
 										setAnchor('');
@@ -160,7 +184,7 @@ export function DocsPanel() {
 									}}
 								>
 									{entry.title}
-								</div>
+								</div>}
 							</div>
 						);
 					})}

@@ -16,8 +16,8 @@
 {
 	display: inline-block;
 	box-sizing: border-box;
-	padding: 10dp 24dp;
-	min-width: 160dp;
+	padding: 14dp 28dp;
+	min-width: 180dp;
 	text-align: center;
 
 	/* nav lives on the focusable element itself, never on its container. auto by default so focus
@@ -51,7 +51,7 @@
 }
 
 .btn-wide  { width: 100%; min-width: 0dp; }
-.btn-small { padding: 6dp 16dp; min-width: 120dp; }
+.btn-small { padding: 8dp 18dp; min-width: 120dp; }
 
 /* --- Layout ------------------------------------------------------------------------ */
 

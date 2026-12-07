@@ -1,6 +1,7 @@
 <rml>
 <head>
 	<meta name="folio-size" content="320x320"/>
+	<meta name="folio-interactive" content="false"/>
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 	<style>
 		/*
@@ -61,6 +62,13 @@
 		   animated, so the pulse is a second ring's opacity. */
 		.glow { animation: 0.35s sine-in-out infinite alternate stamina-throb; }
 		@keyframes stamina-throb { from { opacity: 0; } to { opacity: 1; } }
+
+		/* The theme's `animation: none` loses to the class rule above, so the wheel answers the setting
+		   itself: run dry holds the brighter red instead of throbbing. */
+		@media (theme: reduced-motion)
+		{
+			.glow { animation: none; }
+		}
 	</style>
 </head>
 

@@ -2465,3 +2465,22 @@ select {
 	color: var(--text-faint);
 	font-size: 11px;
 }
+
+/* A genre in the Library and Docs lists: a disclosure row over its items, which sit indented under its name. */
+.library .group-row,
+.docs-list .group-row {
+	padding-left: 6px;
+	color: var(--text);
+	font-weight: 600;
+}
+
+.group-row .count {
+	color: var(--text-faint);
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}
+
+.library .group-rows .tree-row,
+.docs-list .tree-row.in-group {
+	padding-left: 24px;
+}

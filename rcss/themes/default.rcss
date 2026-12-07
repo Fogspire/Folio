@@ -18,7 +18,7 @@
 /* --- Surfaces ---------------------------------------------------------------------- */
 
 .c-sunken   { background-color: #0e0e13; }
-.c-bg       { background-color: #2c2cd1; }
+.c-bg       { background-color: #14141a; }
 .c-surface  { background-color: #1f1f28; }
 .c-raised   { background-color: #2b2b36; }
 .c-overlay  { background-color: #363642; }
@@ -49,6 +49,7 @@
 
 .c-line       { border-color: #3a3a48; }
 .c-line-accent{ border-color: #f0c674; }
+.c-line-danger{ border-color: #e06c75; }
 
 /* --- Type scale ------------------------------------------------------------------- */
 
@@ -202,7 +203,7 @@ body
 }
 
 .focusable:hover          { background-color: #363642; }
-.focusable:focus-visible  { border-color: #f0c674; box-shadow: #f0c67459 0dp 0dp 12dp; }
+.focusable:focus-visible  { border-color: #f0c674; box-shadow: #f0c67466 0dp 0dp 16dp; }
 
 .is-disabled, :disabled   { color: #5c5c6b; opacity: 0.6; }
 .is-disabled:hover,
@@ -243,47 +244,77 @@ scrollbarhorizontal sliderbar:hover
 
 /* --- button ------------------------------------------------------------------------ */
 
+/*
+ * Lit from above: a gradient on the face and a lighter top edge read as a raised key without art
+ * or a shadow layer. The edge sits in the transparent focus border, so focus still replaces it.
+ */
 .btn
 {
 	background-color: #2b2b36;
+	decorator: vertical-gradient(#ffffff12 #ffffff00);
+	border-color: #ffffff14;
+	border-bottom-color: #00000040;
 	color: #e8e8f0;
 	font-size: 1rem;
+	font-weight: 600;
 	line-height: 1.2;
 	border-radius: 8dp;
 }
 
-.btn:focus-visible        { background-color: #363642; }
+.btn:hover                { background-color: #363642; color: #ffffff; }
+.btn:focus-visible        { background-color: #40404e; color: #ffffff; }
+.btn:active               { background-color: #22222b; decorator: none; }
 
 .btn-primary
 {
 	background-color: #f0c674;
+	decorator: vertical-gradient(#ffffff40 #ffffff00);
+	border-color: #ffffff40;
 	color: #14141a;
 	font-weight: bold;
 }
 
-.btn-primary:hover        { background-color: #ffd98a; }
-.btn-primary:focus-visible{ background-color: #ffd98a; border-color: #ffffff; }
+.btn-primary:hover        { background-color: #ffd98a; color: #14141a; }
+.btn-primary:focus-visible{ background-color: #ffd98a; color: #14141a; border-color: #ffffff; }
+.btn-primary:active       { background-color: #d9ad5c; }
 
 .btn-danger
 {
 	background-color: #e06c75;
+	decorator: vertical-gradient(#ffffff33 #ffffff00);
+	border-color: #ffffff33;
 	color: #14141a;
 	font-weight: bold;
 }
 
-.btn-danger:hover         { background-color: #ef8d95; }
-.btn-danger:focus-visible { background-color: #ef8d95; border-color: #ffffff; }
+.btn-danger:hover         { background-color: #ef8d95; color: #14141a; }
+.btn-danger:focus-visible { background-color: #ef8d95; color: #14141a; border-color: #ffffff; }
+.btn-danger:active        { background-color: #c85a63; }
 
 .btn-ghost
 {
 	background-color: transparent;
-	color: #8a8a99;
+	decorator: none;
+	border-color: #ffffff00;
+	color: #a8a8b8;
+	font-weight: normal;
 }
 
 .btn-ghost:hover          { background-color: #2b2b36; color: #e8e8f0; }
-.btn-ghost:focus-visible  { color: #e8e8f0; }
+.btn-ghost:focus-visible  { background-color: #2b2b36; color: #ffffff; }
+.btn-ghost:active         { background-color: #1f1f28; }
 
-.btn-small                { font-size: 0.8rem; }
+.btn-small                { font-size: 0.85rem; }
+
+/* A disabled filled button loses its fill, so it cannot be mistaken for the default action. */
+.btn.is-disabled, .btn:disabled
+{
+	background-color: #1f1f28;
+	decorator: none;
+	border-color: #ffffff0a;
+	color: #7a7a8a;
+	opacity: 1;
+}
 
 /* --- panel ----------------------------------------------------------------------- */
 
@@ -291,8 +322,10 @@ scrollbarhorizontal sliderbar:hover
 {
 	background-color: #1f1f28;
 	border-color: #3a3a48;
+	/* Lighter on top, so the panel reads as lit from above. */
+	border-top-color: #4a4a5c;
 	border-radius: 12dp;
-	box-shadow: #0000007f 0dp 6dp 18dp;
+	box-shadow: #0000008c 0dp 10dp 28dp;
 }
 
 /* A top-lit surface. One gradient reads as a bevel without any art. */
@@ -323,15 +356,15 @@ scrollbarhorizontal sliderbar:hover
 
 .panel-title
 {
-	font-size: 1.1rem;
+	font-size: 1.3rem;
 	font-weight: bold;
 	color: #e8e8f0;
 }
 
 .panel-subtitle
 {
-	font-size: 0.8rem;
-	color: #8a8a99;
+	font-size: 0.9rem;
+	color: #a8a8b8;
 }
 
 .panel-footer
@@ -344,19 +377,34 @@ scrollbarhorizontal sliderbar:hover
 .menu-item
 {
 	background-color: transparent;
-	color: #8a8a99;
-	border-radius: 8dp;
+	color: #a8a8b8;
+	border-radius: 0dp 8dp 8dp 0dp;
+	border-color: #ffffff00;
+	transition: color 0.15s cubic-out, border-color 0.15s cubic-out, transform 0.18s cubic-out;
 }
 
 .menu-item:hover
 {
+	background-color: transparent;
 	color: #e8e8f0;
+	border-color: #ffffff33;
 }
 
+/* Focus is the bar, the wash and a step to the right; no glow, which would ring the whole row. */
 .menu-item:focus-visible
 {
-	color: #e8e8f0;
-	background-color: #2b2b36;
+	color: #ffffff;
+	background-color: transparent;
+	border-color: #f0c674;
+	box-shadow: none;
+	transform: translateX(10dp);
+}
+
+.menu-item:active,
+.menu-item:focus-visible:active
+{
+	color: #f0c674;
+	transform: translateX(6dp);
 }
 
 /*
@@ -371,13 +419,14 @@ scrollbarhorizontal sliderbar:hover
 
 .menu-item-label
 {
-	font-size: 1.1rem;
+	font-size: 1.4rem;
+	font-weight: 600;
 }
 
 .menu-item-hint
 {
-	font-size: 0.8rem;
-	color: #8a8a99;
+	font-size: 0.9rem;
+	color: #a8a8b8;
 }
 
 /*
@@ -393,7 +442,7 @@ scrollbarhorizontal sliderbar:hover
  */
 .menu-marker
 {
-	decorator: horizontal-gradient(#f0c67433 #f0c67400);
+	decorator: horizontal-gradient(#f0c67440 #f0c67400);
 	opacity: 0;
 	transition: opacity 0.15s cubic-out;
 }
@@ -407,10 +456,10 @@ scrollbarhorizontal sliderbar:hover
 
 .menu-title
 {
-	font-size: 0.65rem;
+	font-size: 0.75rem;
 	text-transform: uppercase;
-	letter-spacing: 1dp;
-	color: #8a8a99;
+	letter-spacing: 2dp;
+	color: #a8a8b8;
 }
 
 /* --- list ------------------------------------------------------------------------ */
@@ -419,7 +468,12 @@ scrollbarhorizontal sliderbar:hover
 {
 	background-color: transparent;
 	color: #e8e8f0;
-	border-radius: 6dp;
+	border-radius: 8dp;
+}
+
+.list-row:hover
+{
+	background-color: #24242e;
 }
 
 .list-row:focus-visible
@@ -454,10 +508,10 @@ scrollbarhorizontal sliderbar:hover
 
 .list-header
 {
-	font-size: 0.65rem;
+	font-size: 0.75rem;
 	text-transform: uppercase;
 	letter-spacing: 1dp;
-	color: #8a8a99;
+	color: #a8a8b8;
 	border-bottom-color: #2b2b36;
 }
 
@@ -860,24 +914,26 @@ web:focus-visible         { box-shadow: #f0c67459 0dp 0dp 12dp; }
 .modal
 {
 	background-color: #1f1f28;
+	decorator: vertical-gradient(#ffffff0a #ffffff00);
 	border-color: #3a3a48;
+	border-top-color: #4a4a5c;
 	border-radius: 12dp;
-	box-shadow: #000000a5 0dp 14dp 40dp;
+	box-shadow: #000000b3 0dp 18dp 48dp;
 }
 
 /* --- Regions ----------------------------------------------------------------------- */
 
 .modal-title
 {
-	font-size: 1.2rem;
+	font-size: 1.5rem;
 	font-weight: bold;
 	color: #e8e8f0;
 }
 
 .modal-body
 {
-	color: #8a8a99;
-	font-size: 0.9rem;
+	color: #a8a8b8;
+	font-size: 1rem;
 	line-height: 1.5;
 }
 
@@ -891,13 +947,11 @@ web:focus-visible         { box-shadow: #f0c67459 0dp 0dp 12dp; }
 
 .modal-danger
 {
-	border-color: #e06c75;
+	border-color: #e06c7580;
+	border-top-color: #e06c75;
 }
 
-.modal-danger .modal-title
-{
-	color: #e06c75;
-}
+/* The title stays the text colour: the edge and the destructive button already carry the alarm. */
 
 .toast-body
 {
@@ -947,9 +1001,24 @@ web:focus-visible         { box-shadow: #f0c67459 0dp 0dp 12dp; }
 	.btn-danger               { background-color: #ff9aa2; color: #000000; }
 	.btn-ghost                { color: #d0d0d8; }
 
+	.btn.is-disabled,
+	.btn:disabled             { background-color: #101018; border-color: #7a7a8a; color: #b0b0bc; }
+
 	.divider                  { background-color: #7a7a8a; }
 
 	.panel                    { border-color: #7a7a8a; }
+	.modal                    { border-color: #c6c6d2; }
+	.modal-body               { color: #d0d0d8; }
+
+	.menu-item                { color: #d0d0d8; }
+	.menu-item:focus-visible  { border-color: #ffffff; }
+	.menu-item-hint           { color: #d0d0d8; }
+	.menu-title, .list-header { color: #d0d0d8; }
+
+	.tab                      { color: #c6c6d2; }
+	.segment-text             { color: #c6c6d2; }
+	.segment-hit:checked + .segment-text { color: #000000; }
+	.setting-hint             { color: #c6c6d2; }
 }
 
 /* --- prompt ---------------------------------------------------------------------- */

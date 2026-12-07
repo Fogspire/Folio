@@ -255,7 +255,7 @@ Vitals that show when they change or run low, and a crafting screen with a ring 
 
 The screens every game ships, wired to Enhanced Input and Folio's accessibility settings.
 
-![A main menu titled FOLIO with Continue, New Game, Options and Quit buttons over drifting motes](images/components.gif)
+![The main menu recipe: a large title and an angled column of library menu items over drifting motes](images/main_menu.png)
 
 - [Settings](tutorials/settings.md) and [controls](tutorials/keybinding.md)
 - [Save slots](tutorials/save_slots.md) and [shop](tutorials/shop.md)

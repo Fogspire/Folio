@@ -1,84 +1,179 @@
 <rml>
 <head>
+	<title>Nameplate</title>
+	<meta name="folio-interactive" content="false"/>
+	<meta name="folio-size" content="256x96"/>
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 	<style>
-		/* A nameplate for UFolioMarkerDocument: laid out at the component's Size and placed by the
-		   projection, so nothing in here knows or cares where in the world it ended up.
-
-		   The body is transparent and exactly the size the component asked for. A background on the
-		   body would draw a rectangle over the scene at every marker, which is almost never wanted -
-		   put it on the plate instead, so it wraps the content. */
+		/*
+		 * A nameplate for UFolioMarkerDocument: a name and a health bar over a head, pointing down at
+		 * it. Laid out at the component's Size (256 x 96dp) and placed by the projection, so nothing in
+		 * here knows where in the world it ended up.
+		 *
+		 * The "nameplate" model this expects:
+		 *
+		 *   Name     string
+		 *   Health   float   0 to 100
+		 *
+		 * The states come from Health alone, so they are decided here next to the colours: under 50 is
+		 * hurt, under 20 is critical (the bar pulses and the plate takes a red edge as well as the fill
+		 * turning red), and 0 is defeated.
+		 *
+		 * Built for distance: heavy type with an outline, a thick bar with quarter ticks, and no layer
+		 * effects, since a scene can carry thirty of these. See docs/markers.md.
+		 */
 		body {
-			background-color: transparent;
-			font-family: Inter;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 			justify-content: flex-end;
+			width: 100%;
 			height: 100%;
+			padding-bottom: 4dp;
+			box-sizing: border-box;
+			background-color: transparent;
+			pointer-events: none;
+			focus: none;
 		}
 
+		.np {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+
+		/* On the plate rather than the body, so the backing wraps the content instead of drawing a
+		   rectangle at the full marker size. */
 		.plate {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
-			padding: 6dp 12dp;
-			background-color: #14141ad9;
-			border: 1dp #ffffff26;
-			border-radius: 8dp;
+			width: 208dp;
+			padding: 6dp 12dp 10dp 12dp;
+			box-sizing: border-box;
+			border-radius: 10dp;
+			border: 1dp #ffffff1f;
+			border-top-color: #ffffff40;
+			decorator: vertical-gradient(#24242e #111117);
 		}
 
+		/* Wraps rather than clipping, so a long name or a large text scale grows the plate upward. */
 		.name {
-			font-size: 0.9rem;
-			color: #e8e8f0;
+			display: block;
+			width: 100%;
+			text-align: center;
+			font-size: 1.1rem;
+			line-height: 1.25;
+			font-weight: 700;
+			color: #f4f4f8;
+			font-effect: outline(1.5dp #000000c0);
 		}
 
-		/* Health as a plain bar. Two divs rather than a decorator: the fill's width is the one thing
-		   that changes every frame, and a width is the cheapest property to animate. */
 		.bar {
-			width: 120dp;
-			height: 5dp;
+			position: relative;
+			width: 184dp;
+			height: 14dp;
 			margin-top: 5dp;
-			background-color: #00000080;
-			border-radius: 3dp;
+			box-sizing: border-box;
+			border: 2dp #000000;
+			border-radius: 4dp;
+			background-color: #2a1416;
+			overflow: hidden;
 		}
 
-		.bar-fill {
-			height: 100%;
-			background-color: #7ad97a;
-			border-radius: 3dp;
-			transition: width 0.15s cubic-out, background-color 0.3s cubic-out;
-		}
-
-		/* Colour by state rather than by a threshold in code, so the rule is here where it can be seen
-		   next to the size and the radius it has to agree with. */
-		.bar-fill.hurt     { background-color: #f0c674; }
-		.bar-fill.critical { background-color: #e06c75; }
-
-		/* A pointer down at the thing being labelled. Rotating a square is smaller than a triangle
-		   sprite and scales with the plate. */
-		.tail {
-			width: 10dp;
+		/* Scaled rather than resized, so a hit never lays the plate out again. */
+		.fill {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 180dp;
 			height: 10dp;
-			margin-top: -5dp;
-			background-color: #14141ad9;
-			border-right: 1dp #ffffff26;
-			border-bottom: 1dp #ffffff26;
+			transform-origin: left;
+		}
+
+		.fill {
+			background-color: #5fd17a;
+			transition: background-color 0.3s cubic-out;
+		}
+
+		.hurt .fill     { background-color: #f2c14e; }
+		.critical .fill { background-color: #ff5f56; animation: 0.7s sine-in-out infinite alternate np-pulse; }
+
+		@keyframes np-pulse {
+			from { background-color: #ff5f56; }
+			to   { background-color: #ffb0a8; }
+		}
+
+		/* Quarter marks over the fill, so a glance reads "about half" without a number. */
+		.tick {
+			position: absolute;
+			top: 0dp;
+			width: 2dp;
+			height: 10dp;
+			margin-left: -1dp;
+			background-color: #00000080;
+		}
+
+		.critical .plate { border-color: #ff5f56; }
+
+		.defeated .name  { color: #b0b0bc; }
+		.defeated .bar   { background-color: #1a1a20; }
+
+		.down {
+			font-size: 0.8rem;
+			font-weight: 700;
+			letter-spacing: 1dp;
+			text-transform: uppercase;
+			color: #c8c8d4;
+			margin-top: 2dp;
+		}
+
+		/* A pointer down at the thing being labelled. */
+		.tail {
+			width: 14dp;
+			height: 14dp;
+			margin-top: -8dp;
+			background-color: #111117;
+			border-right: 1dp #ffffff1f;
+			border-bottom: 1dp #ffffff1f;
 			transform: rotate(45deg);
+		}
+		.critical .tail { border-color: #ff5f56; }
+
+		@media (theme: reduced-motion)
+		{
+			.fill { transition: none; }
+			.critical .fill { animation: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.plate { decorator: none; background-color: #000000; border-color: #ffffff; }
+			.tail  { background-color: #000000; border-color: #ffffff; }
+			.name, .defeated .name, .down { color: #ffffff; }
+			.bar   { border-color: #ffffff; background-color: #000000; }
+			.fill  { background-color: #6dff8c; }
+			.hurt .fill { background-color: #ffe066; }
 		}
 	</style>
 </head>
 
 <body data-model="nameplate">
-	<div class="plate">
-		<span class="name">{{ Name }}</span>
-		<div class="bar">
-			<div class="bar-fill"
-				data-style-width="Health + '%'"
-				data-class-hurt="Health &lt; 50"
-				data-class-critical="Health &lt; 20"></div>
+	<div class="np"
+		data-class-hurt="Health &lt; 50 &amp;&amp; Health &gt;= 20"
+		data-class-critical="Health &lt; 20 &amp;&amp; Health &gt; 0"
+		data-class-defeated="Health &lt;= 0">
+		<div class="plate">
+			<span class="name" data-noloc>{{ Name }}</span>
+			<div class="bar" data-if="Health &gt; 0" folio-hidden>
+				<div class="fill" data-style-transform="'scaleX(' + Health / 100 + ')'"></div>
+				<div class="tick" style="left: 25%;"></div>
+				<div class="tick" style="left: 50%;"></div>
+				<div class="tick" style="left: 75%;"></div>
+			</div>
+			<span class="down" data-if="Health &lt;= 0" data-loc="nameplate_defeated">Defeated</span>
 		</div>
+		<div class="tail"></div>
 	</div>
-	<div class="tail"></div>
 </body>
 </rml>

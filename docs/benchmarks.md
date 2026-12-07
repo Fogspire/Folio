@@ -37,6 +37,20 @@ Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a 
 
 A still marker costs about 9 µs a frame and a marker that changes each frame costs about 29 µs.
 
+### One Slate element per document
+
+With `folio.Paint.SingleElement 1`, Folio records each screen document, and all the markers together, and draws them on the render thread as one Slate element. It is experimental and off by default, because text edges and translucent gradients come out a few levels different: in 8 of the 40 recipes, more than 0.5% of pixels differ by more than 4 of 255. These are medians of 3 runs at 1920x1080, all captured in one session:
+
+| Case | Default (ms) | Single element (ms) | Render thread, default (ms) | Render thread, single element (ms) |
+|---|---|---|---|---|
+| Pause menu, idle | 0.033 | 0.023 | 0.026 | 0.004 |
+| Party frames, busy | 0.721 | 0.678 | 0.127 | 0.006 |
+| Party frames, busy, global invalidation | | 0.661 | | 0.005 |
+| 100 nameplates, still | 0.915 | 0.165 | 0.264 | 0.005 |
+| 100 nameplates, changing | 3.194 | 3.166 | 0.383 | 0.008 |
+
+The game thread column is what the tables above measure, and UMG's party frames were 0.461 ms in the same session. The changing nameplates on the single-element path are one run, because Insights could not read the other two traces; at 4K, where all three runs were read, they took 2.932 ms against 3.279 ms by default. See [`folio.Paint.SingleElement`](console.md) for what it does not handle.
+
 ### Load and memory
 
 Over the 40 recipes, with their mock data, at 1920x1080:

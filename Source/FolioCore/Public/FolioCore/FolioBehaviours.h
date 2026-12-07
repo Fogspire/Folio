@@ -248,13 +248,20 @@ private:
 	 * the tree rather than sideways, leaving the parent as the only thing both can see. With two
 	 * scrolling children under one parent the last one wins, so give them a parent each.
 	 */
-	static void Mark(Rml::Element* Element, const char* Edge, const bool bState)
+	enum class EEdge : int { Up, Down, Left, Right };
+
+	static void Mark(Rml::Element* Element, const EEdge Edge, const bool bState)
 	{
-		Element->SetClass(Rml::String("folio-scroll-") + Edge, bState);
+		// Built once: this runs for every clipping element after every update.
+		static const Rml::String Own[] = { "folio-scroll-up", "folio-scroll-down", "folio-scroll-left", "folio-scroll-right" };
+		static const Rml::String Inner[] = { "folio-inner-scroll-up", "folio-inner-scroll-down", "folio-inner-scroll-left",
+			"folio-inner-scroll-right" };
+
+		Element->SetClass(Own[int(Edge)], bState);
 
 		if (Rml::Element* Parent = Element->GetParentNode())
 		{
-			Parent->SetClass(Rml::String("folio-inner-scroll-") + Edge, bState);
+			Parent->SetClass(Inner[int(Edge)], bState);
 		}
 	}
 
@@ -269,8 +276,8 @@ private:
 
 			// A pixel of slack. A scroll height is a sum of laid out boxes and lands a fraction over
 			// its container often enough that an exact test flickers the affordance on and off.
-			Mark(Element, "up", Hidden > 1.0f && At > 1.0f);
-			Mark(Element, "down", Hidden > 1.0f && At < Hidden - 1.0f);
+			Mark(Element, EEdge::Up, Hidden > 1.0f && At > 1.0f);
+			Mark(Element, EEdge::Down, Hidden > 1.0f && At < Hidden - 1.0f);
 		}
 
 		if (Computed.overflow_x() != Rml::Style::Overflow::Visible)
@@ -278,8 +285,8 @@ private:
 			const float Hidden = Element->GetScrollWidth() - Element->GetClientWidth();
 			const float At = Element->GetScrollLeft();
 
-			Mark(Element, "left", Hidden > 1.0f && At > 1.0f);
-			Mark(Element, "right", Hidden > 1.0f && At < Hidden - 1.0f);
+			Mark(Element, EEdge::Left, Hidden > 1.0f && At > 1.0f);
+			Mark(Element, EEdge::Right, Hidden > 1.0f && At < Hidden - 1.0f);
 		}
 
 		for (int Index = 0; Index < Element->GetNumChildren(); ++Index)

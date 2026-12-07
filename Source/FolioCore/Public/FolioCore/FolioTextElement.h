@@ -227,6 +227,8 @@ namespace Folio::Text
 				return true;
 			}
 
+			bool MovesGlyphs() const override { return Rise != 0.0f; }
+
 		private:
 			const std::vector<float>& Times;
 			const std::vector<char32_t>& Codepoints;
@@ -280,6 +282,10 @@ namespace Folio::Text
 		Rml::Style::Direction Direction = Rml::Style::Direction::Auto;
 		Rml::Style::FontKerning Kerning = Rml::Style::FontKerning::Auto;
 		float LetterSpacing = 0.0f;
+		/// Bidirectional layout cuts a line into pieces with the text around them as shaping context.
+		Rml::String ContextBefore;
+		Rml::String ContextAfter;
+		bool bPixelAligned = false;
 		/// When each character of this line is due, in seconds from the start of the reveal.
 		std::vector<float> Times;
 		/// The character each of those times belongs to, for the scramble.
@@ -470,8 +476,11 @@ namespace Folio::Text
 					continue;
 				}
 
-				const Rml::TextShapingContext Shaping{
+				Rml::TextShapingContext Shaping{
 					Segment.Language, Segment.Direction, Segment.Kerning, Segment.LetterSpacing};
+				Shaping.pixel_aligned = Segment.bPixelAligned;
+				Shaping.context_before = Segment.ContextBefore;
+				Shaping.context_after = Segment.ContextAfter;
 
 				Detail::FScramble LineScramble = Scramble;
 				LineScramble.Seed = std::uint32_t(Segment.Position.x * 7919.0f) ^ std::uint32_t(Segment.Position.y * 104729.0f);
@@ -964,7 +973,10 @@ namespace Folio::Text
 				Segment.Colour = Computed.color().ToPremultiplied(Computed.opacity());
 				Segment.Opacity = Computed.opacity();
 				Segment.Language = Computed.language();
-				Segment.Direction = Computed.direction();
+				Segment.Direction = Line.direction != Rml::Style::Direction::Auto ? Line.direction : Computed.direction();
+				Segment.ContextBefore = Line.context_before;
+				Segment.ContextAfter = Line.context_after;
+				Segment.bPixelAligned = Text->IsPixelAligned();
 				Segment.Kerning = Computed.font_kerning();
 				Segment.LetterSpacing = Computed.letter_spacing();
 

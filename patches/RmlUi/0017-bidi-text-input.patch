@@ -1,0 +1,775 @@
+From: Folio
+
+Subject: [PATCH] Bidirectional text input, shaping context
+
+    A text input holding right-to-left text lays each line out in visual order: runs from AnalyseBidi,
+    caret positions from a new FontEngineInterface::GetCaretOffsets (defaulting to prefix widths),
+    selection drawn over the pieces of each run it covers, and alignment resolved against the value's
+    direction. The arrow keys move the way they point; backspace, delete and the word keys stay logical,
+    with the word keys swapped in a right-to-left field.
+
+    TextShapingContext gains the text either side of a string, and ElementText lines carry it, so a
+    piece cut from a longer string (a bidi piece, a word split between elements, a selected part of a
+    word) shapes as it does in place. Arabic keeps its joining forms across those cuts.
+
+    Removable with the bidi layout patch.
+---
+diff --git a/Include/RmlUi/Core/ElementText.h b/Include/RmlUi/Core/ElementText.h
+index 6177680..4cedf0f 100644
+--- a/Include/RmlUi/Core/ElementText.h
++++ b/Include/RmlUi/Core/ElementText.h
+@@ -42,7 +42,9 @@ public:
+ 	/// @param[in] line The contents of the line.
+ 	/// @param[in] direction The direction to shape the line in, or auto for the element's own. A line of bidirectional
+ 	/// text is added as one piece per embedding level, in logical order, each with its own position and direction.
+-	void AddLine(Vector2f line_position, String line, Style::Direction direction = Style::Direction::Auto);
++	/// @param[in] context_before, context_after Text either side of the line, shaped against but not drawn.
++	void AddLine(Vector2f line_position, String line, Style::Direction direction = Style::Direction::Auto, String context_before = {},
++		String context_after = {});
+ 
+ 	/// Prevents the element from dirtying its document's layout when its text is changed.
+ 	void SuppressAutoLayout();
+@@ -60,6 +62,8 @@ public:
+ 		Vector2f position;
+ 		int width;
+ 		Style::Direction direction;
++		String context_before;
++		String context_after;
+ 	};
+ 
+ 	using LineList = Vector<Line>;
+diff --git a/Include/RmlUi/Core/FontEngineInterface.h b/Include/RmlUi/Core/FontEngineInterface.h
+index c5e8b65..bac78a1 100644
+--- a/Include/RmlUi/Core/FontEngineInterface.h
++++ b/Include/RmlUi/Core/FontEngineInterface.h
+@@ -117,6 +117,16 @@ public:
+ 	virtual float GetStringWidthExact(FontFaceHandle handle, StringView string, const TextShapingContext& text_shaping_context,
+ 		Character prior_character = Character::Null);
+ 
++	/// Called by text inputs to place a caret inside a run of one direction.
++	/// @param[in] handle The font handle.
++	/// @param[in] string The run, shaped in the direction text_shaping_context names.
++	/// @param[in] text_shaping_context Additional parameters that provide context for text shaping.
++	/// @param[out] out_offsets One value per byte of the string and one past its end: the distance from the run's start edge
++	/// (its left side if left-to-right, its right side if right-to-left) to a caret placed before that byte. Defaults to
++	/// the widths of the string's prefixes.
++	virtual void GetCaretOffsets(FontFaceHandle handle, StringView string, const TextShapingContext& text_shaping_context,
++		Vector<float>& out_offsets);
++
+ 	/// Called by RmlUi when it wants to retrieve the meshes required to render a single line of text.
+ 	/// @param[in] render_manager The render manager responsible for rendering the string.
+ 	/// @param[in] face_handle The font handle.
+diff --git a/Include/RmlUi/Core/TextShapingContext.h b/Include/RmlUi/Core/TextShapingContext.h
+index 2d43351..0a1e5f8 100644
+--- a/Include/RmlUi/Core/TextShapingContext.h
++++ b/Include/RmlUi/Core/TextShapingContext.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include "StringUtilities.h"
+ #include "StyleTypes.h"
+ #include "Types.h"
+ 
+@@ -16,6 +17,10 @@ struct TextShapingContext {
+ 	// True when the geometry will be drawn without any transform, one pixel to one pixel, so the font engine may use
+ 	// glyphs rasterized to the pixel grid.
+ 	bool pixel_aligned = false;
++	// Text either side of the string, which a font engine may shape against so that a string cut from a longer one, such
++	// as a selected part of a word or a word split between two elements, keeps the forms it has inside it.
++	StringView context_before;
++	StringView context_after;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/ElementText.cpp b/Source/Core/ElementText.cpp
+index 098137a..a8dceda 100644
+--- a/Source/Core/ElementText.cpp
++++ b/Source/Core/ElementText.cpp
+@@ -335,12 +335,14 @@ void ElementText::ClearLines()
+ 	geometry_dirty = true;
+ }
+ 
+-void ElementText::AddLine(Vector2f line_position, String line, Style::Direction direction)
++void ElementText::AddLine(Vector2f line_position, String line, Style::Direction direction, String context_before, String context_after)
+ {
+ 	if (font_effects_dirty)
+ 		UpdateFontEffects();
+ 
+ 	lines.emplace_back(std::move(line), line_position, direction);
++	lines.back().context_before = std::move(context_before);
++	lines.back().context_after = std::move(context_after);
+ 
+ 	geometry_dirty = true;
+ }
+@@ -502,6 +504,8 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 		TextShapingContext context = text_shaping_context;
+ 		if (line.direction != Style::Direction::Auto)
+ 			context.text_direction = line.direction;
++		context.context_before = line.context_before;
++		context.context_after = line.context_after;
+ 		return context;
+ 	};
+ 
+diff --git a/Source/Core/Elements/WidgetTextInput.cpp b/Source/Core/Elements/WidgetTextInput.cpp
+index d8ee6e0..acf0d39 100644
+--- a/Source/Core/Elements/WidgetTextInput.cpp
++++ b/Source/Core/Elements/WidgetTextInput.cpp
+@@ -515,10 +515,10 @@ void WidgetTextInput::ProcessEvent(Event& event)
+ 		{
+ 			// clang-format off
+ 		case Input::KI_NUMPAD4: if (numlock) break; //-fallthrough
+-		case Input::KI_LEFT:    selection_changed = MoveCursorHorizontal(ctrl ? CursorMovement::PreviousWord : CursorMovement::Left, shift, out_of_bounds); break;
++		case Input::KI_LEFT:    selection_changed = MoveCursorHorizontal(ctrl ? (rtl_base ? CursorMovement::NextWord : CursorMovement::PreviousWord) : CursorMovement::LeftVisual, shift, out_of_bounds); break;
+ 
+ 		case Input::KI_NUMPAD6: if (numlock) break; //-fallthrough
+-		case Input::KI_RIGHT:   selection_changed = MoveCursorHorizontal(ctrl ? CursorMovement::NextWord : CursorMovement::Right, shift, out_of_bounds); break;
++		case Input::KI_RIGHT:   selection_changed = MoveCursorHorizontal(ctrl ? (rtl_base ? CursorMovement::PreviousWord : CursorMovement::NextWord) : CursorMovement::RightVisual, shift, out_of_bounds); break;
+ 
+ 		case Input::KI_NUMPAD8: if (numlock) break; //-fallthrough
+ 		case Input::KI_UP:      selection_changed = MoveCursorVertical(-1, shift, out_of_bounds); break;
+@@ -775,6 +775,51 @@ bool WidgetTextInput::MoveCursorHorizontal(CursorMovement movement, bool select,
+ 	// Whether to seek forward or back to align to utf8 boundaries later.
+ 	bool seek_forward = false;
+ 
++	// The arrow keys move through bidirectional text the way they point, which only the line's layout can say.
++	if (movement == CursorMovement::LeftVisual || movement == CursorMovement::RightVisual)
++	{
++		const bool right = (movement == CursorMovement::RightVisual);
++		if (!lines.empty() && !lines[cursor_line_index].runs.empty())
++		{
++			if (!select && selection_length > 0)
++			{
++				// Collapse to whichever end of the selection is on the side the key points to.
++				const int saved = absolute_cursor_index;
++				absolute_cursor_index = selection_begin_index;
++				int begin_line = 0, begin_character = 0;
++				GetRelativeCursorIndices(begin_line, begin_character);
++				absolute_cursor_index = selection_begin_index + selection_length;
++				int end_line = 0, end_character = 0;
++				GetRelativeCursorIndices(end_line, end_character);
++				absolute_cursor_index = saved;
++
++				const float begin_x = GetCaretX(lines[begin_line], begin_character) + GetAlignmentSpecificTextOffset(lines[begin_line]);
++				const float end_x = GetCaretX(lines[end_line], end_character) + GetAlignmentSpecificTextOffset(lines[end_line]);
++				const bool begin_wins = (begin_line != end_line ? (right == rtl_base) : (right ? begin_x > end_x : begin_x < end_x));
++				absolute_cursor_index = (begin_wins ? selection_begin_index : selection_begin_index + selection_length);
++			}
++			else if (!MoveCursorVisually(cursor_line_index, cursor_character_index, right))
++			{
++				// Off the end of the line: on to the next or previous one, in the order the paragraph reads.
++				absolute_cursor_index += (right != rtl_base ? 1 : -1);
++				seek_forward = (right != rtl_base);
++			}
++
++			const int unclamped = absolute_cursor_index;
++			absolute_cursor_index = Math::Clamp(absolute_cursor_index, 0, (int)GetValue().size());
++			out_of_bounds = (unclamped != absolute_cursor_index);
++
++			MoveCursorToCharacterBoundaries(seek_forward);
++			UpdateCursorPosition(true);
++
++			bool selection_changed = UpdateSelection(select);
++			ShowCursor(true);
++			return selection_changed;
++		}
++
++		movement = (right ? CursorMovement::Right : CursorMovement::Left);
++	}
++
+ 	switch (movement)
+ 	{
+ 	case CursorMovement::Begin: absolute_cursor_index = 0; break;
+@@ -841,6 +886,8 @@ bool WidgetTextInput::MoveCursorHorizontal(CursorMovement movement, bool select,
+ 	break;
+ 	case CursorMovement::EndLine: SetCursorFromRelativeIndices(cursor_line_index, lines[cursor_line_index].editable_length); break;
+ 	case CursorMovement::End: absolute_cursor_index = (int)GetValue().size(); break;
++	case CursorMovement::LeftVisual:
++	case CursorMovement::RightVisual: break;
+ 	}
+ 
+ 	const int unclamped_absolute_cursor_index = absolute_cursor_index;
+@@ -1050,7 +1097,24 @@ float WidgetTextInput::GetAlignmentSpecificTextOffset(const Line& line) const
+ 	const String& value = GetValue();
+ 	StringView editable_line_string(value, line.value_offset, line.editable_length);
+ 
+-	switch (parent->GetComputedValues().text_align())
++	Style::TextAlign text_align = parent->GetComputedValues().text_align();
++	if (text_align == Style::TextAlign::Start || text_align == Style::TextAlign::Justify)
++		text_align = (rtl_base ? Style::TextAlign::Right : Style::TextAlign::Left);
++	else if (text_align == Style::TextAlign::End)
++		text_align = (rtl_base ? Style::TextAlign::Left : Style::TextAlign::Right);
++
++	if (!line.runs.empty())
++	{
++		const float remaining = GetAvailableWidth() - line.width;
++		switch (text_align)
++		{
++		case Style::TextAlign::Right: return Math::Max(0.0f, remaining);
++		case Style::TextAlign::Center: return Math::Max(0.0f, 0.5f * remaining);
++		default: return 0;
++		}
++	}
++
++	switch (text_align)
+ 	{
+ 	case Style::TextAlign::Left: return 0;
+ 	case Style::TextAlign::Right:
+@@ -1066,6 +1130,7 @@ float WidgetTextInput::GetAlignmentSpecificTextOffset(const Line& line) const
+ 	}
+ 	case Style::TextAlign::Center: return Math::Max(0.0f, 0.5f * RemainingWidth(editable_line_string));
+ 	case Style::TextAlign::Justify: return 0;
++	default: break;
+ 	}
+ 	return 0;
+ }
+@@ -1083,6 +1148,39 @@ int WidgetTextInput::CalculateCharacterIndex(int line_index, float position)
+ 
+ 	position -= GetAlignmentSpecificTextOffset(line);
+ 
++	if (!line.runs.empty())
++	{
++		// The run under the position, or the nearest one at either end of the line.
++		const VisualRun* run = &line.runs.back();
++		for (const VisualRun& candidate : line.runs)
++		{
++			if (position < candidate.x + candidate.width)
++			{
++				run = &candidate;
++				break;
++			}
++		}
++
++		const float from_start = (run->rtl ? run->x + run->width - position : position - run->x);
++		const char* value = GetValue().data();
++		int best = run->begin;
++		float best_distance = FLT_MAX;
++		for (int i = run->begin; i <= run->end; i++)
++		{
++			if (i < run->end && ((unsigned char)value[i] & 0xC0) == 0x80)
++				continue;
++			const float distance = Math::Absolute(run->caret_offsets[i - run->begin] - from_start);
++			if (distance < best_distance)
++			{
++				best_distance = distance;
++				best = i;
++			}
++		}
++
++		ideal_cursor_position_to_the_right_of_cursor = (run->caret_offsets[best - run->begin] <= from_start) != run->rtl;
++		return best - line.value_offset;
++	}
++
+ 	for (auto it = StringIteratorU8(p_begin, p_begin, p_end); it;)
+ 	{
+ 		++it;
+@@ -1213,6 +1311,11 @@ Vector2f WidgetTextInput::FormatText(float height_constraint)
+ 	text_element->ClearLines();
+ 	selected_text_element->ClearLines();
+ 
++	// Right-to-left text anywhere in the value means every line is laid out in visual order.
++	const Style::Direction direction = parent->GetComputedValues().direction();
++	const UniquePtr<BidiParagraph> bidi = GetFontEngineInterface()->AnalyseBidi(GetValue(), direction);
++	rtl_base = (bidi ? bidi->GetBaseLevel() == 1 : direction == Style::Direction::Rtl);
++
+ 	// Determine the line-height of the text element.
+ 	const float line_height = GetLineHeight();
+ 
+@@ -1277,11 +1380,20 @@ Vector2f WidgetTextInput::FormatText(float height_constraint)
+ 			}
+ 		}
+ 
++		if (bidi)
++		{
++			FormatBidiLine(line, *bidi, line_position, top_to_baseline, line_height, selection_composition_mesh, max_selection_right_edge);
++			line_width = line.width;
++		}
++
+ 		// Now that we have the string of characters appearing on the new line, we split it into
+ 		// three parts; the unselected text appearing before any selected text on the line, the
+ 		// selected text on the line, and any unselected text after the selection.
+ 		StringView pre_selection, selection, post_selection;
+-		GetLineSelection(pre_selection, selection, post_selection, line_content, line_begin);
++		if (bidi)
++			pre_selection = selection = post_selection = StringView();
++		else
++			GetLineSelection(pre_selection, selection, post_selection, line_content, line_begin);
+ 
+ 		// The pre-selected text is placed, if there is any (if the selection starts on or before
+ 		// the beginning of this line, then this will be empty).
+@@ -1337,7 +1449,18 @@ Vector2f WidgetTextInput::FormatText(float height_constraint)
+ 		GetLineIMEComposition(ime_pre_composition, ime_composition, line_content, line_begin);
+ 
+ 		// If there is any IME composition string on the line, create a segment for its underline.
+-		if (!ime_composition.empty())
++		if (!ime_composition.empty() && bidi)
++		{
++			// Between the composition's two ends, wherever they fall on the line.
++			const int begin = Math::Clamp(ime_composition_begin_index - line_begin, 0, line.editable_length);
++			const int end = Math::Clamp(ime_composition_end_index - line_begin, 0, line.editable_length);
++			const float x0 = GetCaretX(line, begin), x1 = GetCaretX(line, end);
++			const Vector2f composition_position = {Math::Min(x0, x1) + GetAlignmentSpecificTextOffset(line),
++				line_position.y - top_to_baseline + line_height - COMPOSITION_UNDERLINE_WIDTH};
++			MeshUtilities::GenerateLine(selection_composition_mesh, composition_position, {Math::Absolute(x1 - x0), COMPOSITION_UNDERLINE_WIDTH},
++				parent->GetComputedValues().color().ToPremultiplied());
++		}
++		else if (!ime_composition.empty())
+ 		{
+ 			const bool composition_contains_endline = (ime_composition_end_index > line_begin + line.editable_length);
+ 			const int composition_width = ElementUtilities::GetStringWidth(text_element, ime_composition);
+@@ -1387,6 +1510,151 @@ Vector2f WidgetTextInput::FormatText(float height_constraint)
+ 	return content_area;
+ }
+ 
++TextShapingContext WidgetTextInput::GetRunShapingContext(const Line& line, int begin, int end, bool rtl) const
++{
++	const auto& computed = text_element->GetComputedValues();
++	TextShapingContext context{computed.language(), rtl ? Style::Direction::Rtl : Style::Direction::Ltr, computed.font_kerning(),
++		computed.letter_spacing()};
++
++	// A few characters either side, within the line, so a run or a selected part of one shapes as it does in place.
++	const char* value = GetValue().data();
++	const char* line_begin = value + line.value_offset;
++	const char* line_end = line_begin + line.editable_length;
++	const char* before = value + begin;
++	const char* after = value + end;
++	for (int count = 0; count < 5; count++)
++	{
++		if (before > line_begin)
++			before = StringUtilities::SeekBackwardUTF8(before - 1, line_begin);
++		if (after < line_end)
++			after = StringUtilities::SeekForwardUTF8(after + 1, line_end);
++	}
++	context.context_before = StringView(before, value + begin);
++	context.context_after = StringView(value + end, after);
++	return context;
++}
++
++void WidgetTextInput::FormatBidiLine(Line& line, const BidiParagraph& bidi, Vector2f line_position, float top_to_baseline, float line_height,
++	Mesh& selection_mesh, float& max_selection_right_edge)
++{
++	const FontFaceHandle font_handle = text_element->GetFontFaceHandle();
++	const String& value = GetValue();
++
++	Vector<BidiRun> runs;
++	bidi.GetVisualRuns(line.value_offset, line.value_offset + line.editable_length, runs);
++
++	float x = 0.f;
++	for (const BidiRun& run : runs)
++	{
++		VisualRun visual_run{run.begin, run.end, (run.level & 1) != 0, x, 0.f, {}};
++		GetFontEngineInterface()->GetCaretOffsets(font_handle, StringView(value.data() + run.begin, value.data() + run.end),
++			GetRunShapingContext(line, run.begin, run.end, visual_run.rtl), visual_run.caret_offsets);
++		visual_run.width = visual_run.caret_offsets.back();
++		x += visual_run.width;
++		line.runs.push_back(std::move(visual_run));
++	}
++	line.width = x;
++
++	const float alignment = GetAlignmentSpecificTextOffset(line);
++	const int selection_end = selection_begin_index + selection_length;
++
++	for (const VisualRun& run : line.runs)
++	{
++		// Each run in up to three pieces: before, inside and after the selection, in logical order.
++		const int cuts[4] = {run.begin, Math::Clamp(selection_begin_index, run.begin, run.end), Math::Clamp(selection_end, run.begin, run.end), run.end};
++		for (int piece = 0; piece < 3; piece++)
++		{
++			const int begin = cuts[piece], end = cuts[piece + 1];
++			if (begin >= end)
++				continue;
++
++			const float from = run.caret_offsets[begin - run.begin], to = run.caret_offsets[end - run.begin];
++			const float left = (run.rtl ? run.x + run.width - to : run.x + from);
++			const Vector2f position = line_position + Vector2f(alignment + left, 0.f);
++			const bool selected = (piece == 1 && selection_length > 0);
++
++			const TextShapingContext context = GetRunShapingContext(line, begin, end, run.rtl);
++			ElementText* element = (selected ? selected_text_element : text_element);
++			element->AddLine(position, String(value.data() + begin, value.data() + end), context.text_direction, String(context.context_before),
++				String(context.context_after));
++
++			if (selected)
++			{
++				MeshUtilities::GenerateQuad(selection_mesh, position - Vector2f(0, top_to_baseline), {to - from, line_height}, selection_colour);
++				max_selection_right_edge = Math::Max(max_selection_right_edge, position.x + to - from);
++			}
++		}
++	}
++
++	// A selection running on past the line's end shows a sliver there, at whichever side the line ends on.
++	const bool selection_contains_endline = (selection_length > 0 && selection_begin_index <= line.value_offset + line.editable_length &&
++		selection_end > line.value_offset + line.editable_length);
++	if (selection_contains_endline)
++	{
++		const float endline_width = 0.4f * parent->GetComputedValues().font_size();
++		const float end_x = alignment + (rtl_base ? -endline_width : line.width);
++		MeshUtilities::GenerateQuad(selection_mesh, Vector2f(line_position.x + end_x, line_position.y - top_to_baseline), {endline_width, line_height},
++			selection_colour);
++		max_selection_right_edge = Math::Max(max_selection_right_edge, line_position.x + end_x + endline_width);
++	}
++}
++
++float WidgetTextInput::GetCaretX(const Line& line, int character_index) const
++{
++	if (line.runs.empty())
++		return (float)ElementUtilities::GetStringWidth(text_element, StringView(GetValue(), line.value_offset, character_index));
++
++	const auto EdgeX = [](const VisualRun& run, int index) {
++		const float offset = run.caret_offsets[index - run.begin];
++		return run.rtl ? run.x + run.width - offset : run.x + offset;
++	};
++
++	// A caret sits against the character before it, as typing extends that character's run, and against the one after it at
++	// the start of the line.
++	const int index = line.value_offset + character_index;
++	if (character_index > 0)
++	{
++		for (const VisualRun& run : line.runs)
++			if (run.begin < index && index <= run.end)
++				return EdgeX(run, index);
++	}
++	for (const VisualRun& run : line.runs)
++		if (run.begin <= index && index < run.end)
++			return EdgeX(run, index);
++
++	return rtl_base ? line.width : 0.f;
++}
++
++bool WidgetTextInput::MoveCursorVisually(int cursor_line_index, int cursor_character_index, bool right)
++{
++	const Line& line = lines[cursor_line_index];
++	const char* value = GetValue().data();
++	const float current_x = GetCaretX(line, cursor_character_index);
++
++	// The nearest caret position on the line strictly to the side the key points.
++	int best = -1;
++	float best_x = 0.f;
++	for (int i = 0; i <= line.editable_length; i++)
++	{
++		if (i < line.editable_length && ((unsigned char)value[line.value_offset + i] & 0xC0) == 0x80)
++			continue;
++
++		const float x = GetCaretX(line, i);
++		const bool beyond = (right ? x > current_x + 0.5f : x < current_x - 0.5f);
++		if (beyond && (best < 0 || (right ? x < best_x : x > best_x)))
++		{
++			best = i;
++			best_x = x;
++		}
++	}
++
++	if (best < 0)
++		return false;
++
++	SetCursorFromRelativeIndices(cursor_line_index, best);
++	return true;
++}
++
+ void WidgetTextInput::GenerateCursor()
+ {
+ 	cursor_size.x = Math::Round(ElementUtilities::GetDensityIndependentPixelRatio(text_element));
+@@ -1419,12 +1687,11 @@ void WidgetTextInput::UpdateCursorPosition(bool update_ideal_cursor_position)
+ 	GetRelativeCursorIndices(cursor_line_index, cursor_character_index);
+ 
+ 	const auto& line = lines[cursor_line_index];
+-	const int string_width_pre_cursor =
+-		ElementUtilities::GetStringWidth(text_element, StringView(GetValue(), line.value_offset, cursor_character_index));
++	const float string_width_pre_cursor = GetCaretX(line, cursor_character_index);
+ 	const float alignment_offset = GetAlignmentSpecificTextOffset(line);
+ 
+ 	cursor_position = {
+-		(float)string_width_pre_cursor + alignment_offset,
++		Math::Round(string_width_pre_cursor + alignment_offset),
+ 		(float)cursor_line_index * GetLineHeight(),
+ 	};
+ 
+diff --git a/Source/Core/Elements/WidgetTextInput.h b/Source/Core/Elements/WidgetTextInput.h
+index 83b8551..fd6948e 100644
+--- a/Source/Core/Elements/WidgetTextInput.h
++++ b/Source/Core/Elements/WidgetTextInput.h
+@@ -1,6 +1,8 @@
+ #pragma once
+ 
+ #include "../../../Include/RmlUi/Core/EventListener.h"
++#include "../../../Include/RmlUi/Core/FontEngineInterface.h"
++#include "../../../Include/RmlUi/Core/Mesh.h"
+ #include "../../../Include/RmlUi/Core/Geometry.h"
+ #include "../../../Include/RmlUi/Core/Vertex.h"
+ #include <float.h>
+@@ -73,7 +75,20 @@ public:
+ 	void OnResize();
+ 
+ protected:
+-	enum class CursorMovement { Begin = -4, BeginLine = -3, PreviousWord = -2, Left = -1, Right = 1, NextWord = 2, EndLine = 3, End = 4 };
++	// Left and Right move back and forward through the text; LeftVisual and RightVisual move the way the arrow keys point,
++	// which differs from them in right-to-left text.
++	enum class CursorMovement {
++		LeftVisual = -5,
++		Begin = -4,
++		BeginLine = -3,
++		PreviousWord = -2,
++		Left = -1,
++		Right = 1,
++		NextWord = 2,
++		EndLine = 3,
++		End = 4,
++		RightVisual = 5
++	};
+ 
+ 	/// Processes the "keydown" and "textinput" event to write to the input field, and the "focus" and
+ 	/// "blur" to set the state of the cursor.
+@@ -122,6 +137,17 @@ protected:
+ 	void DispatchChangeEvent(bool linebreak = false);
+ 
+ private:
++	// A run of one direction on a line of bidirectional text.
++	struct VisualRun {
++		// Offsets into the text field's value.
++		int begin, end;
++		bool rtl;
++		// Left edge from the start of the line, before alignment, and width.
++		float x, width;
++		// From the run's start edge to a caret before each of its bytes, and one past its end.
++		Vector<float> caret_offsets;
++	};
++
+ 	struct Line {
+ 		// Offset into the text field's value.
+ 		int value_offset;
+@@ -129,6 +155,9 @@ private:
+ 		int size;
+ 		// The length of the editable characters on the line (excluding any trailing endline).
+ 		int editable_length;
++		// The line's runs from left to right, when the value holds right-to-left text; empty otherwise.
++		Vector<VisualRun> runs;
++		float width;
+ 	};
+ 
+ 	/// Returns the displayed value of the text field.
+@@ -216,6 +245,16 @@ private:
+ 	/// Returns the offset that aligns the contents of the line according to the 'text-align' property.
+ 	float GetAlignmentSpecificTextOffset(const Line& line) const;
+ 
++	// Lays out a line of bidirectional text in visual order, with the selection drawn over the runs it covers.
++	void FormatBidiLine(Line& line, const BidiParagraph& bidi, Vector2f line_position, float top_to_baseline, float line_height,
++		Mesh& selection_mesh, float& max_selection_right_edge);
++	// Text either side of a stretch of a line, for shaping the stretch as it is inside the line.
++	TextShapingContext GetRunShapingContext(const Line& line, int begin, int end, bool rtl) const;
++	// The caret's distance from the start of a line, before alignment, at an index relative to the line.
++	float GetCaretX(const Line& line, int character_index) const;
++	// Moves the cursor one character in the direction an arrow key points, on a line of bidirectional text.
++	bool MoveCursorVisually(int cursor_line_index, int cursor_character_index, bool right);
++
+ 	/// Returns the used line height.
+ 	float GetLineHeight() const;
+ 	/// Returns the width available for the text contents without overflowing, that is, the content area subtracted by any scrollbar.
+@@ -227,6 +266,9 @@ private:
+ 
+ 	ElementText* text_element;
+ 	ElementText* selected_text_element;
++
++	// The value's paragraph direction, resolved when it was last formatted.
++	bool rtl_base = false;
+ 	Vector2f internal_dimensions;
+ 
+ 	using LineList = Vector<Line>;
+diff --git a/Source/Core/FontEngineInterface.cpp b/Source/Core/FontEngineInterface.cpp
+index 59a1ccb..7d23477 100644
+--- a/Source/Core/FontEngineInterface.cpp
++++ b/Source/Core/FontEngineInterface.cpp
+@@ -64,6 +64,20 @@ float FontEngineInterface::GetStringWidthExact(FontFaceHandle handle, StringView
+ 	return (float)GetStringWidth(handle, string, text_shaping_context, prior_character);
+ }
+ 
++void FontEngineInterface::GetCaretOffsets(FontFaceHandle handle, StringView string, const TextShapingContext& text_shaping_context,
++	Vector<float>& out_offsets)
++{
++	out_offsets.assign(string.size() + 1, 0.f);
++	float offset = 0.f;
++	for (size_t i = 1; i <= string.size(); i++)
++	{
++		const bool boundary = (i == string.size() || ((unsigned char)string.begin()[i] & 0xC0) != 0x80);
++		if (boundary)
++			offset = (float)GetStringWidth(handle, StringView(string.begin(), string.begin() + i), text_shaping_context);
++		out_offsets[i] = offset;
++	}
++}
++
+ int FontEngineInterface::GenerateString(RenderManager& /*render_manager*/, FontFaceHandle /*face_handle*/, FontEffectsHandle /*font_effects_handle*/,
+ 	StringView /*string*/, Vector2f /*position*/, ColourbPremultiplied /*colour*/, float /*opacity*/,
+ 	const TextShapingContext& /*text_shaping_context*/, TexturedMeshList& /*mesh_list*/)
+diff --git a/Source/Core/Layout/InlineContainer.cpp b/Source/Core/Layout/InlineContainer.cpp
+index c39aaca..21111cf 100644
+--- a/Source/Core/Layout/InlineContainer.cpp
++++ b/Source/Core/Layout/InlineContainer.cpp
+@@ -201,7 +201,7 @@ void InlineContainer::SubmitLines()
+ 	for (const auto& line_box : line_boxes)
+ 	{
+ 		if (line_box->IsClosed())
+-			line_box->Submit(bidi.get(), rtl_base);
++			line_box->Submit(bidi.get(), rtl_base, text);
+ 	}
+ }
+ 
+diff --git a/Source/Core/Layout/InlineLevelBox.cpp b/Source/Core/Layout/InlineLevelBox.cpp
+index e19987d..28042b0 100644
+--- a/Source/Core/Layout/InlineLevelBox.cpp
++++ b/Source/Core/Layout/InlineLevelBox.cpp
+@@ -194,7 +194,7 @@ void InlineLevelBox_Text::Submit(const PlacedFragment& placed_fragment)
+ 	{
+ 		const String& text = fragments[fragment_index];
+ 		text_element->AddLine(line_offset, text.substr((size_t)placed_fragment.text_begin, size_t(placed_fragment.text_end - placed_fragment.text_begin)),
+-			placed_fragment.direction);
++			placed_fragment.direction, String(placed_fragment.context_before), String(placed_fragment.context_after));
+ 	}
+ 	else
+ 	{
+@@ -202,7 +202,8 @@ void InlineLevelBox_Text::Submit(const PlacedFragment& placed_fragment)
+ 	}
+ }
+ 
+-float InlineLevelBox_Text::GetFragmentWidth(LayoutFragmentHandle handle, int begin, int end, Style::Direction direction)
++float InlineLevelBox_Text::GetFragmentWidth(LayoutFragmentHandle handle, int begin, int end, Style::Direction direction, StringView context_before,
++	StringView context_after)
+ {
+ 	ElementText* text_element = GetTextElement();
+ 	const FontFaceHandle font_face_handle = text_element->GetFontFaceHandle();
+@@ -210,7 +211,9 @@ float InlineLevelBox_Text::GetFragmentWidth(LayoutFragmentHandle handle, int beg
+ 		return 0.f;
+ 
+ 	const auto& computed = text_element->GetComputedValues();
+-	const TextShapingContext text_shaping_context{computed.language(), direction, computed.font_kerning(), computed.letter_spacing()};
++	TextShapingContext text_shaping_context{computed.language(), direction, computed.font_kerning(), computed.letter_spacing()};
++	text_shaping_context.context_before = context_before;
++	text_shaping_context.context_after = context_after;
+ 	const StringView piece(fragments[handle].data() + begin, fragments[handle].data() + end);
+ 	return GetFontEngineInterface()->GetStringWidthExact(font_face_handle, piece, text_shaping_context);
+ }
+diff --git a/Source/Core/Layout/InlineLevelBox.h b/Source/Core/Layout/InlineLevelBox.h
+index c461c02..17c7d5d 100644
+--- a/Source/Core/Layout/InlineLevelBox.h
++++ b/Source/Core/Layout/InlineLevelBox.h
+@@ -111,7 +111,8 @@ public:
+ 	// Returns the text of a fragment created earlier.
+ 	const String& GetFragmentText(LayoutFragmentHandle handle) const { return fragments[handle]; }
+ 	// Measures the bytes [begin, end) of a fragment, shaped in the given direction.
+-	float GetFragmentWidth(LayoutFragmentHandle handle, int begin, int end, Style::Direction direction);
++	float GetFragmentWidth(LayoutFragmentHandle handle, int begin, int end, Style::Direction direction, StringView context_before,
++		StringView context_after);
+ 
+ private:
+ 	ElementText* GetTextElement();
+diff --git a/Source/Core/Layout/InlineTypes.h b/Source/Core/Layout/InlineTypes.h
+index 0376d37..dfd5baa 100644
+--- a/Source/Core/Layout/InlineTypes.h
++++ b/Source/Core/Layout/InlineTypes.h
+@@ -42,6 +42,9 @@ struct PlacedFragment {
+ 	int text_end = -1;
+ 	// The direction to shape a split text run in, or auto for its element's own.
+ 	Style::Direction direction = Style::Direction::Auto;
++	// The paragraph's text either side of a text run, to shape it against.
++	StringView context_before;
++	StringView context_after;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/Layout/LineBox.cpp b/Source/Core/Layout/LineBox.cpp
+index b2a59d4..1c62719 100644
+--- a/Source/Core/Layout/LineBox.cpp
++++ b/Source/Core/Layout/LineBox.cpp
+@@ -2,6 +2,7 @@
+ #include "../../../Include/RmlUi/Core/ComputedValues.h"
+ #include "../../../Include/RmlUi/Core/Element.h"
+ #include "../../../Include/RmlUi/Core/FontEngineInterface.h"
++#include "../../../Include/RmlUi/Core/StringUtilities.h"
+ #include "../../../Include/RmlUi/Core/StyleTypes.h"
+ #include "InlineBox.h"
+ #include "InlineLevelBox.h"
+@@ -436,13 +437,13 @@ void LineBox::AlignContent(Style::TextAlign text_align, float content_width)
+ 	}
+ }
+ 
+-void LineBox::Submit(const BidiParagraph* bidi, bool rtl_base)
++void LineBox::Submit(const BidiParagraph* bidi, bool rtl_base, StringView paragraph_text)
+ {
+ 	RMLUI_ASSERT(is_closed);
+ 
+ 	if (bidi)
+ 	{
+-		SubmitVisual(*bidi, rtl_base);
++		SubmitVisual(*bidi, rtl_base, paragraph_text);
+ 		return;
+ 	}
+ 
+@@ -475,7 +476,21 @@ void LineBox::SubmitLogical()
+ 	}
+ }
+ 
+-void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base)
++// A few characters of the line either side of a piece, for shaping across the piece's edges. Five is what HarfBuzz keeps.
++static StringView ShapingContext(StringView text, int line_begin, int line_end, int piece_begin, int piece_end, bool after)
++{
++	const char* begin = text.begin();
++	const char* p = begin + (after ? piece_end : piece_begin);
++	for (int count = 0; count < 5; count++)
++	{
++		if (after ? p >= begin + line_end : p <= begin + line_begin)
++			break;
++		p = (after ? StringUtilities::SeekForwardUTF8(p + 1, begin + line_end) : StringUtilities::SeekBackwardUTF8(p - 1, begin + line_begin));
++	}
++	return after ? StringView(begin + piece_end, p) : StringView(p, begin + piece_begin);
++}
++
++void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base, StringView paragraph_text)
+ {
+ 	// One piece placed on the line: a text run or a part of one at a single embedding level, a sized box, or an empty
+ 	// inline box.
+@@ -519,12 +534,15 @@ void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base)
+ 			if (begin >= end && !empty_here)
+ 				continue;
+ 
++			// Text is measured again as the piece it is placed as: in its run's direction, against its neighbours.
+ 			float width = 0.f;
+-			if (fragment.type == FragmentType::TextRun && (begin != fragment.text_begin || end != fragment.text_end))
++			if (fragment.type == FragmentType::TextRun)
+ 			{
+ 				const Style::Direction direction = ((run.level & 1) ? Style::Direction::Rtl : Style::Direction::Ltr);
+ 				width = static_cast<InlineLevelBox_Text*>(fragment.box)
+-							->GetFragmentWidth(fragment.fragment_handle, begin - fragment.text_begin, end - fragment.text_begin, direction);
++							->GetFragmentWidth(fragment.fragment_handle, begin - fragment.text_begin, end - fragment.text_begin, direction,
++								ShapingContext(paragraph_text, line_text_begin, line_text_end, begin, end, false),
++								ShapingContext(paragraph_text, line_text_begin, line_text_end, begin, end, true));
+ 			}
+ 			else if (fragment.type != FragmentType::InlineBox)
+ 			{
+@@ -704,6 +722,8 @@ void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base)
+ 			placed_fragment.text_begin = leaf.begin - fragment.text_begin;
+ 			placed_fragment.text_end = leaf.end - fragment.text_begin;
+ 			placed_fragment.direction = ((leaf.level & 1) ? Style::Direction::Rtl : Style::Direction::Ltr);
++			placed_fragment.context_before = ShapingContext(paragraph_text, line_text_begin, line_text_end, leaf.begin, leaf.end, false);
++			placed_fragment.context_after = ShapingContext(paragraph_text, line_text_begin, line_text_end, leaf.begin, leaf.end, true);
+ 		}
+ 		fragment.box->Submit(placed_fragment);
+ 	}
+diff --git a/Source/Core/Layout/LineBox.h b/Source/Core/Layout/LineBox.h
+index d0caf85..ca326e9 100644
+--- a/Source/Core/Layout/LineBox.h
++++ b/Source/Core/Layout/LineBox.h
+@@ -58,7 +58,7 @@ public:
+ 	// Positions, sizes and places all fragments, thereby their boxes. With a bidirectional paragraph, the line's
+ 	// fragments are reordered into visual order and text runs split where their embedding level changes.
+ 	// @note The line must have been closed and its text appended first.
+-	void Submit(const BidiParagraph* bidi, bool rtl_base);
++	void Submit(const BidiParagraph* bidi, bool rtl_base, StringView paragraph_text);
+ 
+ 	float GetBoxCursor() const { return box_cursor; }
+ 	Vector2f GetPosition() const { return line_position; }
+@@ -137,7 +137,7 @@ private:
+ 	// Places the fragments in logical order, the line's layout when nothing in the paragraph is right-to-left.
+ 	void SubmitLogical();
+ 	// Places the fragments in the visual order the bidirectional algorithm gives.
+-	void SubmitVisual(const BidiParagraph& bidi, bool rtl_base);
++	void SubmitVisual(const BidiParagraph& bidi, bool rtl_base, StringView paragraph_text);
+ 	// Resolves start and end alignment against the paragraph direction.
+ 	Style::TextAlign ResolveTextAlign(bool rtl_base) const;
+ 	// Sets the horizontal alignment offset for content of the given width.

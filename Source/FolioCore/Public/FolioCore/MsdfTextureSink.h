@@ -33,5 +33,15 @@ namespace Folio
 		virtual FMsdfHandle CreateEffectAlias(FMsdfHandle Page, const FMsdfEffectParams& Effect) = 0;
 
 		virtual void ReleaseAtlasHandle(FMsdfHandle Handle) = 0;
+
+		/// Allocates a blank single-channel page for hinted glyph bitmaps, drawn as coverage rather
+		/// than resolved as a field (EMsdfEffect::Coverage). Point sampled: its glyphs are drawn one
+		/// texel to one pixel. Returns InvalidMsdfHandle when the renderer has no such path, and text
+		/// then stays on distance fields at every size.
+		virtual FMsdfHandle CreateCoveragePage(FMsdfPoint /*Size*/) { return InvalidMsdfHandle; }
+
+		/// Uploads one glyph's coverage into a coverage page. Coverage is Region.Height rows of
+		/// Region.Width bytes, Stride bytes apart, linear coverage from 0 to 255.
+		virtual void UploadCoverageRegion(FMsdfHandle /*Page*/, FMsdfRect /*Region*/, const unsigned char* /*Coverage*/, int /*Stride*/) {}
 	};
 }

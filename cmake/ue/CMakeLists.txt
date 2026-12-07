@@ -141,7 +141,14 @@ FetchContent_Declare(msdfgen
 	GIT_TAG        "${FOLIO_MSDFGEN_TAG}"
 	PATCH_COMMAND  ${MSDFGEN_PATCH_COMMAND}
 )
-FetchContent_MakeAvailable(RmlUi msdfgen)
+# Built by folio_add_sheenbidi from its amalgam rather than by its own CMakeLists.
+FetchContent_Declare(sheenbidi
+	GIT_REPOSITORY "${FOLIO_SHEENBIDI_REPOSITORY}"
+	GIT_TAG        "${FOLIO_SHEENBIDI_TAG}"
+	SOURCE_SUBDIR  "folio-no-cmake"
+)
+FetchContent_MakeAvailable(RmlUi msdfgen sheenbidi)
+folio_add_sheenbidi("${sheenbidi_SOURCE_DIR}")
 
 #
 # Stage the result where the .Build.cs files expect it.
@@ -189,5 +196,17 @@ add_custom_target(folio_stage_msdfgen ALL
 		"$<TARGET_FILE:msdfgen-core>" "$<TARGET_FILE:msdfgen-ext>" "$<TARGET_FILE:skia>" "${FOLIO_MSDF_STAGE}/lib/${FOLIO_UE_PLATFORM}/"
 	DEPENDS msdfgen-core msdfgen-ext skia
 	COMMENT "Staging msdfgen into Source/ThirdParty/MsdfgenLibrary"
+	VERBATIM
+)
+
+set(FOLIO_SHEENBIDI_STAGE "${FOLIO_STAGE_ROOT}/SheenBidiLibrary")
+
+add_custom_target(folio_stage_sheenbidi ALL
+	COMMAND ${CMAKE_COMMAND} -E rm -rf "${FOLIO_SHEENBIDI_STAGE}/include"
+	COMMAND ${CMAKE_COMMAND} -E copy_directory "${sheenbidi_SOURCE_DIR}/Headers" "${FOLIO_SHEENBIDI_STAGE}/include"
+	COMMAND ${CMAKE_COMMAND} -E make_directory "${FOLIO_SHEENBIDI_STAGE}/lib/${FOLIO_UE_PLATFORM}"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:sheenbidi>" "${FOLIO_SHEENBIDI_STAGE}/lib/${FOLIO_UE_PLATFORM}/"
+	DEPENDS sheenbidi
+	COMMENT "Staging SheenBidi into Source/ThirdParty/SheenBidiLibrary"
 	VERBATIM
 )

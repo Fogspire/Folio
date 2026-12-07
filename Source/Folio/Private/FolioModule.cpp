@@ -32,6 +32,7 @@
 #include "ShaderCore.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 
 #include <RmlUi/Core/Element.h>
 
@@ -95,6 +96,11 @@ void FFolioModule::StartupModule()
 	{
 		UE_LOG(LogFolio, Error,
 			TEXT("FreeType would not start, so no font face can load and no text will render"));
+	}
+
+	if (const IConsoleVariable* HintBelow = IConsoleManager::Get().FindConsoleVariable(TEXT("folio.Font.HintBelow")))
+	{
+		FontEngine->SetHintingThreshold(HintBelow->GetFloat());
 	}
 
 	FontCacheDir = FPaths::ProjectSavedDir() / TEXT("Folio") / TEXT("Fields");

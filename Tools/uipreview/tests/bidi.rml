@@ -1,0 +1,94 @@
+<rml>
+<head>
+	<title>bidi</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			Bidirectional text. Every row is a paragraph whose runs a browser orders the same way;
+			tests/bidi.html is the same content for comparing against one. Hebrew and Arabic come
+			from the Noto faces in tests/fonts, reached by fallback from Inter.
+
+			Each paragraph sits on a tinted box so its alignment is visible, and the spans marked
+			.hl have a background, which must follow their text when a run reorders around them.
+		*/
+		@font-face { font-family: "Noto Sans Hebrew"; src: url(fonts/NotoSansHebrew-Regular.ttf); }
+		@font-face { font-family: "Noto Sans Arabic"; src: url(fonts/NotoSansArabic-Regular.ttf); }
+
+		body
+		{
+			font-family: Inter;
+			font-size: 18dp;
+			color: #e8e8f0;
+			background-color: #16161c;
+			padding: 24dp;
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
+			display: flex;
+			flex-direction: row;
+		}
+
+		.column { flex: 1 1 0; padding-right: 24dp; }
+		h2 { font-size: 12dp; font-weight: 600; color: #6a6a7a; margin: 12dp 0 4dp 0; }
+		p { display: block; background-color: #24242e; padding: 4dp 6dp; }
+		.narrow { width: 220dp; }
+		.hl { background-color: #5a3a1a; }
+		b { font-weight: bold; color: #f0c674; }
+		.arabic { font-size: 22dp; }
+		.start { text-align: start; }
+		.end { text-align: end; }
+		.clip { width: 300dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	</style>
+</head>
+<body>
+	<div class="column">
+		<h2>Hebrew, right to left, numbers and punctuation</h2>
+		<p id="he" dir="rtl">שלום עולם! יש לי 3 תפוחים ו-12.5% הנחה.</p>
+
+		<h2>Arabic, joined, with both kinds of digit</h2>
+		<p id="ar" class="arabic" dir="rtl">مرحبا بالعالم! لدي ٣ تفاحات و 12 برتقالة.</p>
+
+		<h2>Hebrew inside an English sentence</h2>
+		<p id="mixed">The title is שלום עולם (Hello World), 2024.</p>
+
+		<h2>English and brackets inside Hebrew</h2>
+		<p id="mirror" dir="rtl">הספר "Harry Potter" (כרך 2) עולה 45 שקל [בערך].</p>
+
+		<h2>dir="auto" takes the first strong character</h2>
+		<p id="auto-rtl" dir="auto">مرحبا, this starts in Arabic.</p>
+		<p id="auto-ltr" dir="auto">This starts in English, مرحبا.</p>
+
+		<h2>text-align: start and end follow the direction</h2>
+		<p class="start" dir="rtl">התחלה</p>
+		<p class="end" dir="rtl">סוף</p>
+		<p class="end">end</p>
+
+		<h2>An ellipsis at the end the paragraph reads towards</h2>
+		<p id="clip-rtl" class="clip" dir="rtl">שלום עולם, זו שורה ארוכה מדי שנחתכת בסוף שלה.</p>
+		<p id="clip-ltr" class="clip">A long line that ends in Hebrew שלום עולם רב.</p>
+
+		<h2>An Arabic word split between elements still joins</h2>
+		<p id="split" class="arabic" dir="rtl">كت<b>ا</b>ب مدرسة</p>
+	</div>
+
+	<div class="column">
+		<h2>An element crossing a run: bold is split in two</h2>
+		<p id="cross">abc <span class="hl">def אבג</span> דהו ghi</p>
+
+		<h2>Bold Hebrew inside an RTL run that continues past it</h2>
+		<p id="bold">English <b>שלום</b> עולם again.</p>
+
+		<h2>An isolate: the span's own direction does not leak</h2>
+		<p id="isolate" dir="rtl">המשתמש <span dir="ltr" class="hl">admin (2)</span> התחבר.</p>
+
+		<h2>Wrapping, RTL, narrow</h2>
+		<p id="wrap" class="narrow" dir="rtl">בשנת 1995 נוסדה החברה עם 25 עובדים, ובשנת 2020 היו בה כבר 1,250 עובדים ב-3 מדינות.</p>
+
+		<h2>Wrapping, mixed, LTR, narrow</h2>
+		<p id="wrap-ltr" class="narrow">Press שמור to keep version 2.1 of קובץ חדש before you quit the game.</p>
+
+		<h2>Arabic, wrapped with a span</h2>
+		<p id="wrap-ar" class="narrow arabic" dir="rtl">اللغة <b>العربية</b> جميلة جدا، ونحن نتعلمها منذ 3 سنوات.</p>
+	</div>
+</body>
+</rml>

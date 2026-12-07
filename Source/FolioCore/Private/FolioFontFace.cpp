@@ -313,6 +313,63 @@ namespace Folio
 		return Box;
 	}
 
+	const FRasterGlyph* FFolioFontFace::GetOrRasterGlyph(const unsigned int GlyphIndex, const int PixelSize,
+		FMsdfAtlas& CoverageAtlas)
+	{
+		const std::uint64_t Key = (std::uint64_t(std::uint32_t(PixelSize)) << 32) | GlyphIndex;
+		if (const auto Found = RasterGlyphs.find(Key); Found != RasterGlyphs.end())
+		{
+			return &Found->second;
+		}
+
+		FOLIO_TRACE_SCOPE("Folio/RasterGlyph");
+
+		if (Face == nullptr || PixelSize <= 0)
+		{
+			return nullptr;
+		}
+
+		if (RasterSize != PixelSize)
+		{
+			if (FT_Set_Pixel_Sizes(Face, 0, FT_UInt(PixelSize)) != 0)
+			{
+				return nullptr;
+			}
+			RasterSize = PixelSize;
+		}
+
+		// Forced through the autohinter so every face hints the same way whatever bytecode it
+		// carries, and in light mode, which moves outlines vertically only.
+		if (FT_Load_Glyph(Face, GlyphIndex, FT_LOAD_TARGET_LIGHT | FT_LOAD_FORCE_AUTOHINT) != 0
+			|| FT_Render_Glyph(Face->glyph, FT_RENDER_MODE_NORMAL) != 0)
+		{
+			return nullptr;
+		}
+
+		const FT_GlyphSlot Slot = Face->glyph;
+		const FT_Bitmap& Bitmap = Slot->bitmap;
+
+		FRasterGlyph Glyph;
+		Glyph.Left = Slot->bitmap_left;
+		Glyph.Top = Slot->bitmap_top;
+		Glyph.Width = int(Bitmap.width);
+		Glyph.Height = int(Bitmap.rows);
+		Glyph.bEmpty = Glyph.Width == 0 || Glyph.Height == 0 || Bitmap.pixel_mode != FT_PIXEL_MODE_GRAY;
+
+		if (!Glyph.bEmpty)
+		{
+			int Page = 0;
+			if (!CoverageAtlas.AddCoverage(Bitmap.buffer, Glyph.Width, Glyph.Height, Bitmap.pitch, Page, Glyph.AtlasX, Glyph.AtlasY))
+			{
+				return nullptr;
+			}
+			Glyph.Page = std::uint16_t(Page);
+		}
+
+		FOLIO_TRACE_COUNTER_ADD("Folio/GlyphsRasterized", 1);
+		return &RasterGlyphs.emplace(Key, Glyph).first->second;
+	}
+
 	float FFolioFontFace::GetKerningEm(unsigned int LeftGlyph, unsigned int RightGlyph) const
 	{
 		if (Face == nullptr || LeftGlyph == 0 || RightGlyph == 0 || !FT_HAS_KERNING(Face))

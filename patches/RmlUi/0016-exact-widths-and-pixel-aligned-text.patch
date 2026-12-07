@@ -1,0 +1,284 @@
+From: Folio
+
+Subject: [PATCH] Fractional text widths, dp font handles, pixel-aligned text
+
+    Lines break on widths in fractional pixels through a new GetStringWidthExact, which defaults to
+    GetStringWidth. A font engine that accumulates advances without rounding them then breaks a line at
+    the same word whatever the dp ratio.
+
+    Font handles are requested with the context's dp ratio through a GetFontFaceHandle overload, which
+    defaults to the original, so an optical size axis can follow the size in dp.
+
+    Text tells the font engine through TextShapingContext::pixel_aligned when its geometry will be drawn
+    one pixel to one pixel, so the engine may draw small text from hinted bitmaps. It is false under a
+    transform and under the new text-rendering: geometricPrecision, and text regenerates its geometry
+    when either changes.
+
+    Removable if RmlUi passes elements or contexts to the font engine.
+---
+diff --git a/Include/RmlUi/Core/ElementText.h b/Include/RmlUi/Core/ElementText.h
+index 62aef3b..6177680 100644
+--- a/Include/RmlUi/Core/ElementText.h
++++ b/Include/RmlUi/Core/ElementText.h
+@@ -47,6 +47,10 @@ public:
+ 	/// Prevents the element from dirtying its document's layout when its text is changed.
+ 	void SuppressAutoLayout();
+ 
++	/// Returns true when the text may be drawn from glyphs rasterized to the pixel grid: no transform reaches it, and its
++	/// 'text-rendering' does not ask for geometric precision.
++	bool IsPixelAligned();
++
+ 	// Used to store the position and length of each line we have geometry for.
+ 	struct Line {
+ 		Line(String text, Vector2f position, Style::Direction direction = Style::Direction::Auto) :
+@@ -103,6 +107,9 @@ private:
+ 
+ 	bool dirty_layout_on_change : 1;
+ 
++	// Whether the geometry was generated pixel-aligned, so a transform appearing or leaving regenerates it.
++	bool generated_pixel_aligned : 1;
++
+ 	// What the decoration type is that we have generated.
+ 	Style::TextDecoration generated_decoration;
+ 	// What the element's actual text-decoration property is; this may be different from the generated decoration
+diff --git a/Include/RmlUi/Core/FontEngineInterface.h b/Include/RmlUi/Core/FontEngineInterface.h
+index 8389c6e..c5e8b65 100644
+--- a/Include/RmlUi/Core/FontEngineInterface.h
++++ b/Include/RmlUi/Core/FontEngineInterface.h
+@@ -76,6 +76,12 @@ public:
+ 	/// @return A valid handle if a matching (or closely matching) font face was found, NULL otherwise.
+ 	virtual FontFaceHandle GetFontFaceHandle(const String& family, Style::FontStyle style, Style::FontWeight weight, int size);
+ 
++	/// Called by elements in place of the overload above, with the density-independent pixel ratio of their context, so a
++	/// face can be chosen by its size in dp, as an optical size axis expects, rather than by its size on the display.
++	/// Defaults to the overload above.
++	/// @param[in] dp_ratio The context's density-independent pixel ratio.
++	virtual FontFaceHandle GetFontFaceHandle(const String& family, Style::FontStyle style, Style::FontWeight weight, int size, float dp_ratio);
++
+ 	/// Called by RmlUi when a list of font effects is resolved for an element with a given font face.
+ 	/// @param[in] handle The font handle.
+ 	/// @param[in] font_effects The list of font effects to generate the configuration for.
+@@ -105,6 +111,12 @@ public:
+ 	virtual int GetStringWidth(FontFaceHandle handle, StringView string, const TextShapingContext& text_shaping_context,
+ 		Character prior_character = Character::Null);
+ 
++	/// Called by RmlUi when it breaks lines, for the width of a string before it is rounded to whole pixels. Measuring
++	/// lines in fractional pixels keeps their breaks where they are when the text is scaled. Defaults to GetStringWidth.
++	/// @return The width, in fractional pixels, this string will occupy if rendered with this handle.
++	virtual float GetStringWidthExact(FontFaceHandle handle, StringView string, const TextShapingContext& text_shaping_context,
++		Character prior_character = Character::Null);
++
+ 	/// Called by RmlUi when it wants to retrieve the meshes required to render a single line of text.
+ 	/// @param[in] render_manager The render manager responsible for rendering the string.
+ 	/// @param[in] face_handle The font handle.
+diff --git a/Include/RmlUi/Core/TextShapingContext.h b/Include/RmlUi/Core/TextShapingContext.h
+index 8a2dbbb..2d43351 100644
+--- a/Include/RmlUi/Core/TextShapingContext.h
++++ b/Include/RmlUi/Core/TextShapingContext.h
+@@ -13,6 +13,9 @@ struct TextShapingContext {
+ 	Style::Direction text_direction = Style::Direction::Auto;
+ 	Style::FontKerning font_kerning = Style::FontKerning::Auto;
+ 	float letter_spacing = 0.0f; // Measured in pixels.
++	// True when the geometry will be drawn without any transform, one pixel to one pixel, so the font engine may use
++	// glyphs rasterized to the pixel grid.
++	bool pixel_aligned = false;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/ElementStyle.cpp b/Source/Core/ElementStyle.cpp
+index 42aa7de..5e6ff8f 100644
+--- a/Source/Core/ElementStyle.cpp
++++ b/Source/Core/ElementStyle.cpp
+@@ -1074,7 +1074,7 @@ PropertyIdSet ElementStyle::ComputeValues(Style::ComputedValues& values, const S
+ 	{
+ 		RMLUI_ZoneScopedN("FontFaceHandle");
+ 		values.font_face_handle(
+-			GetFontEngineInterface()->GetFontFaceHandle(values.font_family(), values.font_style(), values.font_weight(), (int)values.font_size()));
++			GetFontEngineInterface()->GetFontFaceHandle(values.font_family(), values.font_style(), values.font_weight(), (int)values.font_size(), dp_ratio));
+ 	}
+ 
+ 	// Next, pass inheritable dirty properties onto our children
+diff --git a/Source/Core/ElementText.cpp b/Source/Core/ElementText.cpp
+index 947b994..098137a 100644
+--- a/Source/Core/ElementText.cpp
++++ b/Source/Core/ElementText.cpp
+@@ -9,6 +9,7 @@
+ #include "../../Include/RmlUi/Core/Profiling.h"
+ #include "../../Include/RmlUi/Core/Property.h"
+ #include "../../Include/RmlUi/Core/RenderManager.h"
++#include "../../Include/RmlUi/Core/StyleSheetSpecification.h"
+ #include "../../Include/RmlUi/Core/TextShapingContext.h"
+ #include "ComputeProperty.h"
+ #include "ElementDefinition.h"
+@@ -22,17 +23,6 @@ static bool BuildToken(String& token, const char*& token_begin, const char* stri
+ 	bool break_at_endline, Style::TextTransform text_transformation, bool decode_escape_characters);
+ static bool LastToken(const char* token_begin, const char* string_end, bool collapse_white_space, bool break_at_endline);
+ 
+-static int RoundDownToIntegerClamped(float value)
+-{
+-	constexpr int clamp = (1 << std::numeric_limits<float>::digits);
+-	constexpr float clamp_f = float{clamp};
+-	if (value >= clamp_f)
+-		return clamp;
+-	if (value <= -clamp_f)
+-		return -clamp;
+-	return static_cast<int>(value);
+-}
+-
+ struct TextOverflowResolved {
+ 	bool enabled = false;
+ 	float overflow_width = 0.f;
+@@ -99,7 +89,7 @@ void LogMissingFontFace(Element* element)
+ 
+ ElementText::ElementText(const String& tag) :
+ 	Element(tag), colour(255, 255, 255), opacity(1), font_handle_version(0), geometry_dirty(true), dirty_layout_on_change(true),
+-	generated_decoration(Style::TextDecoration::None), decoration_property(Style::TextDecoration::None), font_effects_dirty(true),
++	generated_pixel_aligned(false), generated_decoration(Style::TextDecoration::None), decoration_property(Style::TextDecoration::None), font_effects_dirty(true),
+ 	font_effects_handle(0)
+ {}
+ 
+@@ -143,6 +133,9 @@ void ElementText::OnRender()
+ 		geometry_dirty = true;
+ 	}
+ 
++	if (IsPixelAligned() != generated_pixel_aligned)
++		geometry_dirty = true;
++
+ 	// Regenerate the geometry if the colour or font configuration has altered.
+ 	if (geometry_dirty)
+ 		GenerateGeometry(render_manager, font_face_handle);
+@@ -263,20 +256,21 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
+ 		// Generate the next token and determine its pixel-length.
+ 		bool break_line = BuildToken(token, next_token_begin, string_end, line.empty() && trim_whitespace_prefix, collapse_white_space,
+ 			break_at_endline, text_transform_property, decode_escape_characters);
+-		int token_width = font_engine_interface->GetStringWidth(font_face_handle, token, text_shaping_context, previous_codepoint);
++		float token_width = font_engine_interface->GetStringWidthExact(font_face_handle, token, text_shaping_context, previous_codepoint);
+ 
+ 		// If we're breaking to fit a line box, check if the token can fit on the line before we add it.
+ 		if (break_at_line)
+ 		{
+ 			const bool is_last_token = LastToken(next_token_begin, string_end, collapse_white_space, break_at_endline);
+-			int max_token_width = RoundDownToIntegerClamped(maximum_line_width - (is_last_token ? line_width + right_spacing_width : line_width));
++			float max_token_width = maximum_line_width - (is_last_token ? line_width + right_spacing_width : line_width);
+ 
+-			if (token_width > max_token_width)
++			// A token that fits to within float rounding fits, or the break could depend on the scale the text is set at.
++			if (token_width > max_token_width + 0.01f)
+ 			{
+ 				if (word_break == WordBreak::BreakAll || (word_break == WordBreak::BreakWord && line.empty()))
+ 				{
+ 					// Try to break up the word
+-					max_token_width = RoundDownToIntegerClamped(maximum_line_width - line_width);
++					max_token_width = maximum_line_width - line_width;
+ 					const int token_max_size = int(next_token_begin - token_begin);
+ 					const char* partial_string_end = token_begin + token_max_size;
+ 
+@@ -301,9 +295,9 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
+ 						next_token_begin = token_begin;
+ 						BuildToken(token, next_token_begin, partial_string_end, line.empty() && trim_whitespace_prefix, collapse_white_space,
+ 							break_at_endline, text_transform_property, decode_escape_characters);
+-						token_width = font_engine_interface->GetStringWidth(font_face_handle, token, text_shaping_context, previous_codepoint);
++						token_width = font_engine_interface->GetStringWidthExact(font_face_handle, token, text_shaping_context, previous_codepoint);
+ 
+-						if (force_loop_break_at_end || token_width <= max_token_width)
++						if (force_loop_break_at_end || token_width <= max_token_width + 0.01f)
+ 							break;
+ 					}
+ 
+@@ -415,6 +409,12 @@ void ElementText::OnPropertyChange(const PropertyIdSet& changed_properties)
+ 		font_effects_dirty = true;
+ 	}
+ 
++	const PropertyId text_rendering = StyleSheetSpecification::GetPropertyId("text-rendering");
++	if (text_rendering != PropertyId::Invalid && changed_properties.Contains(text_rendering))
++	{
++		geometry_dirty = true;
++	}
++
+ 	if (changed_properties.Contains(PropertyId::TextDecoration))
+ 	{
+ 		decoration_property = computed.text_decoration();
+@@ -492,7 +492,8 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 	const TextOverflowResolved text_overflow = ResolveTextOverflow(GetParentNode(), font_face_handle);
+ 
+ 	const auto& computed = GetComputedValues();
+-	const TextShapingContext text_shaping_context{computed.language(), computed.direction(), computed.font_kerning(), computed.letter_spacing()};
++	TextShapingContext text_shaping_context{computed.language(), computed.direction(), computed.font_kerning(), computed.letter_spacing()};
++	text_shaping_context.pixel_aligned = generated_pixel_aligned = IsPixelAligned();
+ 
+ 	TexturedMeshList mesh_list;
+ 	mesh_list.reserve(geometry.size());
+@@ -557,6 +558,18 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 	geometry_dirty = false;
+ }
+ 
++bool ElementText::IsPixelAligned()
++{
++	const TransformState* transform_state = GetTransformState();
++	if (transform_state && transform_state->GetTransform())
++		return false;
++
++	constexpr int geometric_precision = 3;
++	const PropertyId text_rendering = StyleSheetSpecification::GetPropertyId("text-rendering");
++	const Property* property = (text_rendering != PropertyId::Invalid ? GetProperty(text_rendering) : nullptr);
++	return !(property && property->unit == Unit::KEYWORD && property->Get<int>() == geometric_precision);
++}
++
+ void ElementText::GenerateDecoration(Mesh& mesh, const FontFaceHandle font_face_handle)
+ {
+ 	RMLUI_ZoneScopedC(0xA52A2A);
+diff --git a/Source/Core/FontEngineInterface.cpp b/Source/Core/FontEngineInterface.cpp
+index bc8b31d..59a1ccb 100644
+--- a/Source/Core/FontEngineInterface.cpp
++++ b/Source/Core/FontEngineInterface.cpp
+@@ -30,6 +30,12 @@ FontFaceHandle FontEngineInterface::GetFontFaceHandle(const String& /*family*/,
+ 	return 0;
+ }
+ 
++FontFaceHandle FontEngineInterface::GetFontFaceHandle(const String& family, Style::FontStyle style, Style::FontWeight weight, int size,
++	float /*dp_ratio*/)
++{
++	return GetFontFaceHandle(family, style, weight, size);
++}
++
+ FontEffectsHandle FontEngineInterface::PrepareFontEffects(FontFaceHandle /*handle*/, const FontEffectList& /*font_effects*/)
+ {
+ 	return 0;
+@@ -52,6 +58,12 @@ int FontEngineInterface::GetStringWidth(FontFaceHandle /*handle*/, StringView /*
+ 	return 0;
+ }
+ 
++float FontEngineInterface::GetStringWidthExact(FontFaceHandle handle, StringView string, const TextShapingContext& text_shaping_context,
++	Character prior_character)
++{
++	return (float)GetStringWidth(handle, string, text_shaping_context, prior_character);
++}
++
+ int FontEngineInterface::GenerateString(RenderManager& /*render_manager*/, FontFaceHandle /*face_handle*/, FontEffectsHandle /*font_effects_handle*/,
+ 	StringView /*string*/, Vector2f /*position*/, ColourbPremultiplied /*colour*/, float /*opacity*/,
+ 	const TextShapingContext& /*text_shaping_context*/, TexturedMeshList& /*mesh_list*/)
+diff --git a/Source/Core/Layout/InlineLevelBox.cpp b/Source/Core/Layout/InlineLevelBox.cpp
+index f8820d7..e19987d 100644
+--- a/Source/Core/Layout/InlineLevelBox.cpp
++++ b/Source/Core/Layout/InlineLevelBox.cpp
+@@ -212,7 +212,7 @@ float InlineLevelBox_Text::GetFragmentWidth(LayoutFragmentHandle handle, int beg
+ 	const auto& computed = text_element->GetComputedValues();
+ 	const TextShapingContext text_shaping_context{computed.language(), direction, computed.font_kerning(), computed.letter_spacing()};
+ 	const StringView piece(fragments[handle].data() + begin, fragments[handle].data() + end);
+-	return (float)GetFontEngineInterface()->GetStringWidth(font_face_handle, piece, text_shaping_context);
++	return GetFontEngineInterface()->GetStringWidthExact(font_face_handle, piece, text_shaping_context);
+ }
+ 
+ String InlineLevelBox_Text::DebugDumpNameValue() const
+diff --git a/Source/Core/StyleSheetSpecification.cpp b/Source/Core/StyleSheetSpecification.cpp
+index 0691244..ba4c0e8 100644
+--- a/Source/Core/StyleSheetSpecification.cpp
++++ b/Source/Core/StyleSheetSpecification.cpp
+@@ -455,6 +455,7 @@ void StyleSheetSpecification::RegisterDefaultProperties()
+ 	RegisterProperty(PropertyId::RmlUi_Language, "--rmlui-language", "", true, true).AddParser("string");
+ 	RegisterProperty(PropertyId::RmlUi_Direction, "--rmlui-direction", "auto", true, true).AddParser("keyword", "auto, ltr, rtl");
+ 	RegisterShorthand(ShorthandId::Invalid, "direction", "--rmlui-direction", ShorthandType::FallThrough);
++	RegisterProperty("text-rendering", "auto", true, false).AddParser("keyword", "auto, optimizespeed, optimizelegibility, geometricprecision");
+ 
+ 	RMLUI_ASSERTMSG(instance->properties.shorthand_map->AssertAllInserted(ShorthandId::NumDefinedIds), "Missing specification for one or more Shorthand IDs.");
+ 	RMLUI_ASSERTMSG(instance->properties.property_map->AssertAllInserted(PropertyId::NumDefinedIds), "Missing specification for one or more Property IDs.");

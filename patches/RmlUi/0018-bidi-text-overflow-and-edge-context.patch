@@ -1,0 +1,387 @@
+From: Folio
+
+Subject: [PATCH] Text overflow in right-to-left text, context across elements
+
+    A line too long for its box lines up on its start edge, so a right-to-left line overflows on the left,
+    and text-overflow puts the ellipsis at the end the paragraph reads towards. Each piece of a
+    bidirectional line is trimmed from the end facing the edge, pieces wholly past it are not drawn,
+    and the clip edges are measured against the parent's content box rather than assuming the text
+    starts there.
+
+    A token at either end of a text element is measured, and drawn, against up to five characters of
+    the text beside the element, so a word split between two elements breaks and shapes as one word.
+
+    Removable with the bidi layout patch.
+---
+diff --git a/Include/RmlUi/Core/ElementText.h b/Include/RmlUi/Core/ElementText.h
+index 4cedf0f..2b6d7f3 100644
+--- a/Include/RmlUi/Core/ElementText.h
++++ b/Include/RmlUi/Core/ElementText.h
+@@ -43,8 +43,9 @@ public:
+ 	/// @param[in] direction The direction to shape the line in, or auto for the element's own. A line of bidirectional
+ 	/// text is added as one piece per embedding level, in logical order, each with its own position and direction.
+ 	/// @param[in] context_before, context_after Text either side of the line, shaped against but not drawn.
++	/// @param[in] rtl_paragraph True when the line belongs to a right-to-left paragraph, whose lines end, and overflow, on the left.
+ 	void AddLine(Vector2f line_position, String line, Style::Direction direction = Style::Direction::Auto, String context_before = {},
+-		String context_after = {});
++		String context_after = {}, bool rtl_paragraph = false);
+ 
+ 	/// Prevents the element from dirtying its document's layout when its text is changed.
+ 	void SuppressAutoLayout();
+@@ -64,6 +65,7 @@ public:
+ 		Style::Direction direction;
+ 		String context_before;
+ 		String context_after;
++		bool rtl_paragraph = false;
+ 	};
+ 
+ 	using LineList = Vector<Line>;
+diff --git a/Source/Core/ElementText.cpp b/Source/Core/ElementText.cpp
+index a8dceda..945f998 100644
+--- a/Source/Core/ElementText.cpp
++++ b/Source/Core/ElementText.cpp
+@@ -23,8 +23,71 @@ static bool BuildToken(String& token, const char*& token_begin, const char* stri
+ 	bool break_at_endline, Style::TextTransform text_transformation, bool decode_escape_characters);
+ static bool LastToken(const char* token_begin, const char* string_end, bool collapse_white_space, bool break_at_endline);
+ 
++// Up to five characters of the text beside an element in the same stretch of inline content, which a string at the
++// element's edge is shaped against so a word split between two elements measures and draws as one. Empty when
++// something that is not inline comes first.
++static String AdjacentText(Element* element, bool after)
++{
++	for (Element* node = element; node;)
++	{
++		// Found among the document's children by hand: a widget's own elements, such as a text input's text, are not
++		// among them and have no neighbours to read.
++		Element* parent = node->GetParentNode();
++		if (!parent)
++			return {};
++		int index = -1;
++		const int num_children = parent->GetNumChildren();
++		for (int i = 0; i < num_children && index < 0; i++)
++			if (parent->GetChild(i) == node)
++				index = i;
++		if (index < 0)
++			return {};
++
++		const int sibling_index = (after ? index + 1 : index - 1);
++		Element* sibling = (sibling_index >= 0 && sibling_index < num_children ? parent->GetChild(sibling_index) : nullptr);
++		if (!sibling)
++		{
++			node = node->GetParentNode();
++			if (!node || node->GetComputedValues().display() != Style::Display::Inline)
++				return {};
++			continue;
++		}
++
++		Element* leaf = sibling;
++		while (true)
++		{
++			if (auto text_element = rmlui_dynamic_cast<ElementText*>(leaf))
++			{
++				const String& text = text_element->GetText();
++				const char* begin = text.c_str();
++				const char* end = begin + text.size();
++				const char* p = (after ? begin : end);
++				for (int count = 0; count < 5; count++)
++				{
++					if (after ? p >= end : p <= begin)
++						break;
++					p = (after ? StringUtilities::SeekForwardUTF8(p + 1, end) : StringUtilities::SeekBackwardUTF8(p - 1, begin));
++				}
++				return after ? String(begin, p) : String(p, end);
++			}
++
++			if (leaf->GetComputedValues().display() != Style::Display::Inline)
++				return {};
++
++			Element* child = (after ? leaf->GetFirstChild() : leaf->GetLastChild());
++			if (!child)
++				break;
++			leaf = child;
++		}
++		node = leaf;
++	}
++	return {};
++}
++
++// The clip edges are in the parent's unscrolled content space, where zero is its content box's left edge.
+ struct TextOverflowResolved {
+ 	bool enabled = false;
++	float overflow_left = 0.f;
+ 	float overflow_width = 0.f;
+ 	String overflow_text;
+ };
+@@ -54,6 +117,11 @@ static TextOverflowResolved ResolveTextOverflow(Element* parent, FontFaceHandle
+ 
+ 	const float overflow_width = parent->GetScrollLeft() + box.GetSize().x + AccumulateRightSideEdgesUpTo(box, clip_area);
+ 
++	float left_edges = 0;
++	for (int i = (int)clip_area; i < int(BoxArea::Content); i++)
++		left_edges += box.GetEdge((BoxArea)i, BoxEdge::Left);
++	const float overflow_left = parent->GetScrollLeft() - left_edges;
++
+ 	constexpr char ellipsis_chars[] = "\xE2\x80\xA6"; // U+2026
+ 	constexpr char dots_chars[] = "...";
+ 
+@@ -63,6 +131,7 @@ static TextOverflowResolved ResolveTextOverflow(Element* parent, FontFaceHandle
+ 
+ 	return TextOverflowResolved{
+ 		true,
++		overflow_left,
+ 		overflow_width,
+ 		std::move(overflow_text),
+ 	};
+@@ -237,6 +306,18 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
+ 	TextTransform text_transform_property = computed.text_transform();
+ 	WordBreak word_break = computed.word_break();
+ 
++	// A token at either end of the element is measured against the text beside the element.
++	const String context_before = AdjacentText(this, false);
++	const String context_after = AdjacentText(this, true);
++	const auto TokenContext = [&](const char* begin, const char* end) {
++		TextShapingContext context = text_shaping_context;
++		if (begin == text.c_str())
++			context.context_before = context_before;
++		if (end == text.c_str() + text.size())
++			context.context_after = context_after;
++		return context;
++	};
++
+ 	FontEngineInterface* font_engine_interface = GetFontEngineInterface();
+ 
+ 	// Starting at the line_begin character, we generate sections of the text (we'll call them tokens) depending on the
+@@ -256,7 +337,8 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
+ 		// Generate the next token and determine its pixel-length.
+ 		bool break_line = BuildToken(token, next_token_begin, string_end, line.empty() && trim_whitespace_prefix, collapse_white_space,
+ 			break_at_endline, text_transform_property, decode_escape_characters);
+-		float token_width = font_engine_interface->GetStringWidthExact(font_face_handle, token, text_shaping_context, previous_codepoint);
++		float token_width =
++			font_engine_interface->GetStringWidthExact(font_face_handle, token, TokenContext(token_begin, next_token_begin), previous_codepoint);
+ 
+ 		// If we're breaking to fit a line box, check if the token can fit on the line before we add it.
+ 		if (break_at_line)
+@@ -295,7 +377,8 @@ bool ElementText::GenerateLine(String& line, int& line_length, float& line_width
+ 						next_token_begin = token_begin;
+ 						BuildToken(token, next_token_begin, partial_string_end, line.empty() && trim_whitespace_prefix, collapse_white_space,
+ 							break_at_endline, text_transform_property, decode_escape_characters);
+-						token_width = font_engine_interface->GetStringWidthExact(font_face_handle, token, text_shaping_context, previous_codepoint);
++						token_width = font_engine_interface->GetStringWidthExact(font_face_handle, token, TokenContext(token_begin, next_token_begin),
++							previous_codepoint);
+ 
+ 						if (force_loop_break_at_end || token_width <= max_token_width + 0.01f)
+ 							break;
+@@ -335,7 +418,8 @@ void ElementText::ClearLines()
+ 	geometry_dirty = true;
+ }
+ 
+-void ElementText::AddLine(Vector2f line_position, String line, Style::Direction direction, String context_before, String context_after)
++void ElementText::AddLine(Vector2f line_position, String line, Style::Direction direction, String context_before, String context_after,
++	bool rtl_paragraph)
+ {
+ 	if (font_effects_dirty)
+ 		UpdateFontEffects();
+@@ -343,6 +427,7 @@ void ElementText::AddLine(Vector2f line_position, String line, Style::Direction
+ 	lines.emplace_back(std::move(line), line_position, direction);
+ 	lines.back().context_before = std::move(context_before);
+ 	lines.back().context_after = std::move(context_after);
++	lines.back().rtl_paragraph = rtl_paragraph;
+ 
+ 	geometry_dirty = true;
+ }
+@@ -500,12 +585,22 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 	TexturedMeshList mesh_list;
+ 	mesh_list.reserve(geometry.size());
+ 
++	// Lines laid out without bidi carry no context of their own, so the element's ends take it from the text beside it.
++	const String element_before = AdjacentText(this, false);
++	const String element_after = AdjacentText(this, true);
+ 	const auto LineShapingContext = [&](const Line& line) {
+ 		TextShapingContext context = text_shaping_context;
+ 		if (line.direction != Style::Direction::Auto)
+ 			context.text_direction = line.direction;
+ 		context.context_before = line.context_before;
+ 		context.context_after = line.context_after;
++		if (line.direction == Style::Direction::Auto)
++		{
++			if (&line == &lines.front())
++				context.context_before = element_before;
++			if (&line == &lines.back())
++				context.context_after = element_after;
++		}
+ 		return context;
+ 	};
+ 
+@@ -515,7 +610,20 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 			opacity, LineShapingContext(line), mesh_list);
+ 	}
+ 
+-	const auto text_overflows_on_line = [&](const Line& line) { return line.position.x + line.width > text_overflow.overflow_width; };
++	// A line overflows at the end its paragraph reads towards: the right, or the left in right-to-left text. Lines are
++	// measured in the same space as the clip edges.
++	Element* parent = GetParentNode();
++	const float frame_x =
++		(parent ? GetAbsoluteOffset().x - parent->GetAbsoluteOffset(BoxArea::Content).x + parent->GetScrollLeft() : 0.f);
++	const auto text_overflows_at = [&](const Line& line, float x, float width) {
++		return line.rtl_paragraph ? frame_x + x < text_overflow.overflow_left : frame_x + x + width > text_overflow.overflow_width;
++	};
++	const auto text_overflows_on_line = [&](const Line& line) { return text_overflows_at(line, line.position.x, (float)line.width); };
++	const auto text_beyond_clip = [&](const Line& line) {
++		return line.rtl_paragraph ? frame_x + line.position.x + line.width <= text_overflow.overflow_left
++								  : frame_x + line.position.x >= text_overflow.overflow_width;
++	};
++
+ 	if (text_overflow.enabled && std::any_of(lines.begin(), lines.end(), text_overflows_on_line))
+ 	{
+ 		mesh_list.clear();
+@@ -525,25 +633,55 @@ void ElementText::GenerateGeometry(RenderManager& render_manager, const FontFace
+ 			if (line.text.empty())
+ 				continue;
+ 
++			// A piece of a bidirectional line wholly past the edge is not drawn; the piece crossing the edge gets the ellipsis.
++			if (text_overflows_on_line(line) && text_beyond_clip(line))
++			{
++				line.width = 0;
++				continue;
++			}
++
++			// Characters go from the end of the piece that faces the edge, which is its logical start when the piece runs
++			// against the paragraph, and the ellipsis goes on that end. The other end stays where it is.
++			const bool rtl_piece = (line.direction == Style::Direction::Rtl);
++			const bool from_logical_end = (line.direction == Style::Direction::Auto || rtl_piece == line.rtl_paragraph);
++			// The line keeps its laid-out position, since geometry is generated again whenever the font changes.
++			const float fixed_right = line.position.x + float(line.width);
++			Vector2f position = line.position;
++
+ 			String abbreviated_text;
+ 			StringView text_submit_view = line.text;
+-			StringIteratorU8 view(line.text, line.text.size());
+-			--view;
++			StringIteratorU8 view(line.text, from_logical_end ? line.text.size() : 0);
++			if (from_logical_end)
++				--view;
++			else
++				++view;
+ 
+-			// If we have text overflow, reduce the string one character at a time, append the ellipsis or custom
+-			// string, and try again until it fits. @performance Can be improved by e.g. logarithmic search. Consider
+-			// combining it with the word-breaking algorithm of 'GenerateLine'.
+-			for (; text_overflows_on_line(line) && view && view.get() != line.text.c_str(); --view)
++			// If we have text overflow, reduce the string one character at a time, add the ellipsis or custom string, and
++			// try again until it fits. @performance Can be improved by e.g. logarithmic search. Consider combining it with
++			// the word-breaking algorithm of 'GenerateLine'.
++			while (text_overflows_at(line, position.x, (float)line.width) && view && view.get() != line.text.c_str() && view.get() != line.text.c_str() + line.text.size())
+ 			{
+ 				abbreviated_text.reserve(line.text.size() + text_overflow.overflow_text.size());
+-				abbreviated_text.assign(line.text.c_str(), view.get());
+-				abbreviated_text.append(text_overflow.overflow_text);
++				if (from_logical_end)
++				{
++					abbreviated_text.assign(line.text.c_str(), view.get());
++					abbreviated_text.append(text_overflow.overflow_text);
++					--view;
++				}
++				else
++				{
++					abbreviated_text.assign(text_overflow.overflow_text);
++					abbreviated_text.append(view.get(), line.text.c_str() + line.text.size());
++					++view;
++				}
+ 				line.width = GetFontEngineInterface()->GetStringWidth(font_face_handle, abbreviated_text, LineShapingContext(line));
++				if (line.rtl_paragraph)
++					position.x = fixed_right - float(line.width);
+ 				text_submit_view = abbreviated_text;
+ 			}
+ 
+-			line.width = GetFontEngineInterface()->GenerateString(render_manager, font_face_handle, font_effects_handle, text_submit_view,
+-				line.position, colour, opacity, LineShapingContext(line), mesh_list);
++			line.width = GetFontEngineInterface()->GenerateString(render_manager, font_face_handle, font_effects_handle, text_submit_view, position,
++				colour, opacity, LineShapingContext(line), mesh_list);
+ 		}
+ 	}
+ 
+diff --git a/Source/Core/Layout/InlineLevelBox.cpp b/Source/Core/Layout/InlineLevelBox.cpp
+index 28042b0..0530a7e 100644
+--- a/Source/Core/Layout/InlineLevelBox.cpp
++++ b/Source/Core/Layout/InlineLevelBox.cpp
+@@ -194,7 +194,7 @@ void InlineLevelBox_Text::Submit(const PlacedFragment& placed_fragment)
+ 	{
+ 		const String& text = fragments[fragment_index];
+ 		text_element->AddLine(line_offset, text.substr((size_t)placed_fragment.text_begin, size_t(placed_fragment.text_end - placed_fragment.text_begin)),
+-			placed_fragment.direction, String(placed_fragment.context_before), String(placed_fragment.context_after));
++			placed_fragment.direction, String(placed_fragment.context_before), String(placed_fragment.context_after), placed_fragment.rtl_paragraph);
+ 	}
+ 	else
+ 	{
+diff --git a/Source/Core/Layout/InlineTypes.h b/Source/Core/Layout/InlineTypes.h
+index dfd5baa..b427b34 100644
+--- a/Source/Core/Layout/InlineTypes.h
++++ b/Source/Core/Layout/InlineTypes.h
+@@ -45,6 +45,8 @@ struct PlacedFragment {
+ 	// The paragraph's text either side of a text run, to shape it against.
+ 	StringView context_before;
+ 	StringView context_after;
++	// True in a right-to-left paragraph, whose lines end on the left.
++	bool rtl_paragraph = false;
+ };
+ 
+ } // namespace Rml
+diff --git a/Source/Core/Layout/LineBox.cpp b/Source/Core/Layout/LineBox.cpp
+index 1c62719..f0c401f 100644
+--- a/Source/Core/Layout/LineBox.cpp
++++ b/Source/Core/Layout/LineBox.cpp
+@@ -421,10 +421,14 @@ Style::TextAlign LineBox::ResolveTextAlign(bool rtl_base) const
+ 	}
+ }
+ 
+-void LineBox::AlignContent(Style::TextAlign text_align, float content_width)
++void LineBox::AlignContent(Style::TextAlign text_align, float content_width, bool rtl_base)
+ {
+ 	offset_horizontal_alignment = 0.f;
+ 
++	// A line too long for its box lines up on its start edge, so a right-to-left one overflows on the left.
++	if (content_width > line_width && rtl_base)
++		offset_horizontal_alignment = line_width - content_width;
++
+ 	// Horizontal alignment using available space on our line.
+ 	if (content_width < line_width)
+ 	{
+@@ -447,7 +451,7 @@ void LineBox::Submit(const BidiParagraph* bidi, bool rtl_base, StringView paragr
+ 		return;
+ 	}
+ 
+-	AlignContent(ResolveTextAlign(rtl_base), box_cursor);
++	AlignContent(ResolveTextAlign(rtl_base), box_cursor, rtl_base);
+ 	SubmitLogical();
+ }
+ 
+@@ -662,7 +666,7 @@ void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base, StringView
+ 	}
+ 
+ 	box_cursor = cursor;
+-	AlignContent(ResolveTextAlign(rtl_base), cursor);
++	AlignContent(ResolveTextAlign(rtl_base), cursor, rtl_base);
+ 
+ 	const Vector2f line_offset = line_position - submit_offset_parent_position + Vector2f(offset_horizontal_alignment, 0.f);
+ 
+@@ -724,6 +728,7 @@ void LineBox::SubmitVisual(const BidiParagraph& bidi, bool rtl_base, StringView
+ 			placed_fragment.direction = ((leaf.level & 1) ? Style::Direction::Rtl : Style::Direction::Ltr);
+ 			placed_fragment.context_before = ShapingContext(paragraph_text, line_text_begin, line_text_end, leaf.begin, leaf.end, false);
+ 			placed_fragment.context_after = ShapingContext(paragraph_text, line_text_begin, line_text_end, leaf.begin, leaf.end, true);
++			placed_fragment.rtl_paragraph = rtl_base;
+ 		}
+ 		fragment.box->Submit(placed_fragment);
+ 	}
+diff --git a/Source/Core/Layout/LineBox.h b/Source/Core/Layout/LineBox.h
+index ca326e9..13b877c 100644
+--- a/Source/Core/Layout/LineBox.h
++++ b/Source/Core/Layout/LineBox.h
+@@ -141,7 +141,7 @@ private:
+ 	// Resolves start and end alignment against the paragraph direction.
+ 	Style::TextAlign ResolveTextAlign(bool rtl_base) const;
+ 	// Sets the horizontal alignment offset for content of the given width.
+-	void AlignContent(Style::TextAlign text_align, float content_width);
++	void AlignContent(Style::TextAlign text_align, float content_width, bool rtl_base);
+ 
+ 	// Splits the line, returning a new line if there are any open fragments.
+ 	UniquePtr<LineBox> SplitLine(bool split_all_open_boxes);

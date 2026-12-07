@@ -134,6 +134,18 @@ Markup travels inside the strings, so a translation can be a good string and sti
 
 Run it on everything that comes back before importing it.
 
+### Right-to-left languages
+
+Hebrew, Arabic, Persian and Urdu lay out right to left in any element whose direction says so. `dir="auto"` on a translated element reads the direction from the translation, so one document serves both directions:
+
+```html
+<p data-loc="welcome" dir="auto">Welcome back</p>
+```
+
+Set `dir="rtl"` on `body` when the whole screen should mirror its text alignment for a right-to-left culture. Layout direction does not mirror: a row of buttons stays in the order the markup gives it.
+
+A `<text>` reveals in reading order, so right-to-left dialogue types from the right. Its markup and terms work unchanged in a translated string.
+
 ## 5. Check it
 
 ```
@@ -182,3 +194,5 @@ Leave them untranslated and the menus are localised while the voice reading them
 - **A string does not appear in `folio.Loc.Report` at all.** It has no key, or it is `data-noloc`, or its text comes from a binding.
 - **Text changes in the editor but not in a packaged build.** The `.locres` was not regenerated, or the culture is not in `CulturesToStage`.
 - **The same string appears twice in a word count.** Your game's target is also gathering `Source/Generated`. Exclude it there.
+- **A Hebrew or Arabic translation lines up on the left, or its numbers and punctuation land at the wrong end.** The element has no direction. Put `dir="auto"` on elements whose text is translated, which reads the direction from the string, or set `direction: rtl` from a culture class. See [right-to-left and mixed text](text_and_fonts.md#right-to-left-and-mixed-text).
+- **Hebrew or Arabic shows as boxes.** No face has those letters. Ship one for each script you translate into, in `UI/fonts/`.

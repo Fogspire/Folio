@@ -53,6 +53,12 @@ namespace Folio
 		return 0;
 	}
 
+	Rml::FontFaceHandle FFolioFontEngine::GetFontFaceHandle(const Rml::String&, Rml::Style::FontStyle,
+		Rml::Style::FontWeight, int, float)
+	{
+		return 0;
+	}
+
 	Rml::FontEffectsHandle FFolioFontEngine::PrepareFontEffects(Rml::FontFaceHandle, const Rml::FontEffectList&)
 	{
 		return 0;
@@ -73,6 +79,32 @@ namespace Folio
 		Rml::Character)
 	{
 		return 0;
+	}
+
+	float FFolioFontEngine::GetStringWidthExact(Rml::FontFaceHandle, Rml::StringView, const Rml::TextShapingContext&,
+		Rml::Character)
+	{
+		return 0.0f;
+	}
+
+	void FFolioFontEngine::GetCaretOffsets(Rml::FontFaceHandle, Rml::StringView String, const Rml::TextShapingContext&,
+		Rml::Vector<float>& OutOffsets)
+	{
+		OutOffsets.assign(String.size() + 1, 0.0f);
+	}
+
+	Rml::UniquePtr<Rml::BidiParagraph> FFolioFontEngine::AnalyseBidi(Rml::StringView, Rml::Style::Direction)
+	{
+		return nullptr;
+	}
+
+	void FFolioFontEngine::SetHintingThreshold(float)
+	{
+	}
+
+	float FFolioFontEngine::GetHintingThreshold() const
+	{
+		return 0.0f;
 	}
 
 	int FFolioFontEngine::GenerateString(Rml::RenderManager&, Rml::FontFaceHandle, Rml::FontEffectsHandle,

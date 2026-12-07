@@ -40,6 +40,7 @@ Fetched by CMake at configure time, each pinned to an exact commit in `cmake/Pin
 | [lodepng](https://github.com/lvandeve/lodepng) | pinned commit |
 | [msdfgen](https://github.com/Chlumsky/msdfgen) | 1.12 |
 | [nanosvg](https://github.com/memononen/nanosvg) | pinned commit, vector baking only |
+| [SheenBidi](https://github.com/Tehreer/SheenBidi) | 2.9.0 (Unicode 16), bidi and script itemisation |
 
 Not vcpkg, though upstream RmlUi suggests it: it needs bootstrapping and roughly a gigabyte of tooling before a first build, its RmlUi port tracks its baseline rather than the exact release, and its triplets fix the CRT and toolset, while RmlUi has to use the same toolset as Unreal. FetchContent builds from source with whatever toolset is set.
 
@@ -357,11 +358,42 @@ The general rule: **anything holding an `IMsdfTextureSink` has to die before the
 
 ## Advances changed when the text engine did
 
-Folio's advances come from FreeType's unhinted `linearHoriAdvance`, scaled linearly from design units. Hinted advances do not scale linearly, and a non-linear advance cannot serve one size-independent atlas, so this is deliberate.
+Folio's advances come from FreeType's unhinted `linearHoriAdvance`, scaled linearly from design units. Hinted advances do not scale linearly, and a non-linear advance cannot serve one size-independent atlas, so this is deliberate. The hinted bitmaps for small text use the same advances: light autohinting moves outlines vertically only, so a hinted glyph still fits its unhinted advance, and a size crossing `folio.Font.HintBelow` never reflows.
 
-So every screen re-flows slightly against a hinted rasteriser, and a line break is not stable across dp ratios: an advance is a whole number of pixels at each size, so doubling the ratio halves the relative rounding error and words move between lines.
+Advances accumulate in fractional pixels. `GetStringWidth` rounds the total once, and line breaking calls `GetStringWidthExact` (patch 0016) and compares floats, so a line measured at twice the ratio is exactly twice as wide. Each glyph's origin snaps to the nearest pixel when it is drawn, which keeps the error under half a pixel without letting it add up along a line. Rounding each advance, as Folio did first, made breaks move between ratios.
+
+Two more things had to follow for breaks to hold at ratio 1 and 2. `opsz` is driven from the size in dp (the `GetFontFaceHandle` overload with the dp ratio, also patch 0016): driven from pixels, 16dp text at ratio 2 picked the 32px design, whose advances differ. And `font-size` is an integer in pixels at the font engine, so a ratio like 1.5 still rounds sizes and can still move a break. `verify.sh` checks `typography.rml` and `bidi.rml` break identically at 1 and 2.
 
 `uipreview --metrics-report` and `scripts/verify.sh --baseline` make that visible. Compare like for like: same size, same dp ratio. A break that moves after an engine change is usually correct and still has to be looked at.
+
+## Bidirectional text: SheenBidi, and a paragraph placed only once it is complete
+
+The algorithm is SheenBidi, a portable C implementation of UAX #9 (and of UAX #24 script runs), fetched by `cmake/Pins.cmake` and built from its single-file amalgam. In Unreal it is a static library staged by `build_ue_libs.sh` into `Source/ThirdParty/SheenBidiLibrary`. ICU was the alternative: the engine has it, but the preview tool and the wasm Studio would have to build it, which is tens of megabytes of data tables for one algorithm. SheenBidi passes the Unicode conformance suites and has no platform code.
+
+It runs in two places, both in `FolioBidi.cpp`:
+
+- **The font engine** analyses any string it is given against the shaping context's direction, so a string drawn on its own (a token being measured, a `<text>` segment, a debugger label) still orders its runs. A string with nothing right to left and a left-to-right base skips the analysis.
+- **RmlUi's line layout** asks the font engine for a whole paragraph through `FontEngineInterface::AnalyseBidi` (patch 0015). A paragraph's levels depend on text past any one line (neutrals take the direction of what follows, `dir="auto"` can depend on the last word), so `InlineContainer` holds its closed lines and places their fragments only in `Close`. Each line asks for its visual runs, which applies rules L1 and L2. Text runs split where the level changes; each piece becomes its own `ElementText` line with a direction, in logical order, so `<text>`'s reveal and the accessibility walk still read the text in order. An inline box is placed once per contiguous visual piece, with its left and right spacing on the pieces at its visual ends.
+
+Each piece is shaped in its run's direction with the paragraph's text either side as context (`TextShapingContext::context_before` and `context_after`, patch 0017), which is what keeps an Arabic word joined across an element boundary or a selection edge. Line breaking measures a text element's first and last token against up to five characters of the text beside the element (patch 0018), found by walking inline siblings in document order, so a word split between elements is measured as it is drawn.
+
+`text-overflow` follows the paragraph direction (patch 0018). An overflowing line is start-aligned, as CSS asks, so a right-to-left one overflows on the left. Each piece of the line that crosses the clip edge is trimmed from the end facing it, which for a piece running against the paragraph is its logical start, and pieces wholly past the edge are dropped. The clip edges are measured from the parent's content box rather than from the text element. HarfBuzz mirrors brackets in right-to-left runs; the simple shaper does it with SheenBidi's mirroring table.
+
+`tests/bidi.html` is the same content as `tests/bidi.rml` for comparing against a browser. Edge's render matched in run order, alignment and span splitting, except that Folio does not synthesise bold for a face with no bold.
+
+## Hinted text: a second atlas, drawn by the field shader
+
+Small text comes from FreeType's light autohinter (`FT_LOAD_TARGET_LIGHT | FT_LOAD_FORCE_AUTOHINT`, rendered grayscale), packed into single-channel coverage pages that every face shares, through `IMsdfTextureSink::CreateCoveragePage`. A coverage page is a binding like an effect alias, with `EMsdfEffect::Coverage`, so it goes through the same shader as a field on every path, Slate's material included, and the material needed no change.
+
+`FFolioFontEngine::ShouldHint` decides per string. It hints when the size is at or under the threshold, `TextShapingContext::pixel_aligned` is set, the only effect is a hard shadow, and no painter moves glyphs. `pixel_aligned` comes from `ElementText::IsPixelAligned` (patch 0016): false under a transform or `text-rendering: geometricPrecision`, and text regenerates when it changes. A projected world document sets `geometricPrecision` on its root.
+
+Coverage pages are point sampled and the quads are placed on whole pixels. Unreal's render interface also rounds the translation of a coverage draw, since a fractional element offset would otherwise blur it.
+
+**Gamma.** FreeType's coverage is linear. A target that stores encoded colour (the preview, a world document after the tonemapper) blends it in encoded space, which thickens dark text on a light ground and thins light text on a dark one. The shader corrects towards linear-light blending by the text colour's luminance, with `1 - (1 - c)^(1/g)` for dark text and `c^(1/g)` for light. `g` is 1.45. At 2.2, dark body text read visibly lighter than the same face from distance fields, which are not corrected, and FreeType's stem darkening made light text heavy when it was tried as the counterweight. A target that blends linearly gets `CoverageLinear`, which skips the correction: a layer, an in-scene world document, and Slate's own path, which converts vertex colour to linear. Run with the correction, hinted text on a screen document came out visibly heavier than the distance-field text beside it; without it the two match, both a little heavier than the preview's, which is the colour pipeline difference described under comparing the two renderers.
+
+**Cost.** A hinted glyph is rasterised once per pixel size, at 1 byte per texel against a field's 4. The first coverage page costs 1 MB at the default page size of 1024, next to 4 MB for the first field page. `small_text.rml` at ratio 1 rasterises 122 glyphs at 12, 13 and 14 pixels into that one page and leaves 56 glyphs on fields. Drawing is one quad per glyph and one draw per page, as with fields, so hinted and field text in one element are two draws. A string's layout is cached per handle, so the bidi and script analysis runs once per distinct string, not once per frame. The draw itself was compared by draw count and not timed. `folio.Font.Report` prints `coverage-pages`, `coverage` and `hinted`.
+
+The threshold is 18px because 12 to 14dp body text reaches 18px at a 1440p display's usual ratio, and at 4K the same text is well above it, where fields resolve stems as evenly as hinting.
 
 ## Baking is a build step, not a runtime one
 

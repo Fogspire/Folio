@@ -17,10 +17,11 @@ namespace Folio
 		constexpr int GutterTexels = 1;
 	}
 
-	FMsdfAtlas::FMsdfAtlas(IMsdfTextureSink& InSink, const FMsdfAtlasParams& InParams, int InPageSize)
+	FMsdfAtlas::FMsdfAtlas(IMsdfTextureSink& InSink, const FMsdfAtlasParams& InParams, int InPageSize, bool bInCoverage)
 		: Sink(InSink)
 		, Params(InParams)
 		, PageSize(InPageSize)
+		, bCoverage(bInCoverage)
 	{
 	}
 
@@ -48,7 +49,9 @@ namespace Folio
 	{
 		FOLIO_TRACE_SCOPE("Folio/CreateAtlasPage");
 
-		const FMsdfHandle Handle = Sink.CreateAtlasPage(FMsdfPoint{ PageSize, PageSize }, Params);
+		const FMsdfHandle Handle = bCoverage
+			? Sink.CreateCoveragePage(FMsdfPoint{ PageSize, PageSize })
+			: Sink.CreateAtlasPage(FMsdfPoint{ PageSize, PageSize }, Params);
 		if (Handle == InvalidMsdfHandle)
 		{
 			return false;
@@ -59,8 +62,16 @@ namespace Folio
 		Page.Skyline.push_back(FSkylineNode{ 0, 0, PageSize });
 		Pages.push_back(std::move(Page));
 
-		FOLIO_TRACE_COUNTER_SET("Folio/AtlasPages", std::int64_t(Pages.size()));
-		FOLIO_TRACE_MEMORY_SET("Folio/AtlasMemory", std::int64_t(GetByteSize()));
+		if (bCoverage)
+		{
+			FOLIO_TRACE_COUNTER_SET("Folio/CoveragePages", std::int64_t(Pages.size()));
+			FOLIO_TRACE_MEMORY_SET("Folio/CoverageMemory", std::int64_t(GetByteSize()));
+		}
+		else
+		{
+			FOLIO_TRACE_COUNTER_SET("Folio/AtlasPages", std::int64_t(Pages.size()));
+			FOLIO_TRACE_MEMORY_SET("Folio/AtlasMemory", std::int64_t(GetByteSize()));
+		}
 		return true;
 	}
 
@@ -169,36 +180,12 @@ namespace Folio
 			return true;
 		}
 
-		const int NeededWidth = Bitmap.Width + GutterTexels;
-		const int NeededHeight = Bitmap.Height + GutterTexels;
-		if (NeededWidth > PageSize || NeededHeight > PageSize)
+		int X = 0, Y = 0, PageIndex = 0;
+		if (!Place(Bitmap.Width, Bitmap.Height, PageIndex, X, Y))
 		{
 			return false;
 		}
-
-		int X = 0, Y = 0, NodeIndex = 0;
-		int PageIndex = -1;
-
-		for (std::size_t Index = 0; Index < Pages.size(); ++Index)
-		{
-			if (FindPlacement(Pages[Index], NeededWidth, NeededHeight, X, Y, NodeIndex))
-			{
-				PageIndex = int(Index);
-				break;
-			}
-		}
-
-		if (PageIndex < 0)
-		{
-			if (!AddPage() || !FindPlacement(Pages.back(), NeededWidth, NeededHeight, X, Y, NodeIndex))
-			{
-				return false;
-			}
-			PageIndex = int(Pages.size()) - 1;
-		}
-
 		FPage& Page = Pages[std::size_t(PageIndex)];
-		Occupy(Page, NodeIndex, X, Y, NeededWidth, NeededHeight);
 
 		{
 			FOLIO_TRACE_SCOPE("Folio/UploadGlyph");
@@ -229,9 +216,59 @@ namespace Folio
 		return true;
 	}
 
+	bool FMsdfAtlas::Place(const int Width, const int Height, int& OutPage, int& OutX, int& OutY)
+	{
+		const int NeededWidth = Width + GutterTexels;
+		const int NeededHeight = Height + GutterTexels;
+		if (NeededWidth > PageSize || NeededHeight > PageSize)
+		{
+			return false;
+		}
+
+		int NodeIndex = 0;
+		int PageIndex = -1;
+
+		for (std::size_t Index = 0; Index < Pages.size(); ++Index)
+		{
+			if (FindPlacement(Pages[Index], NeededWidth, NeededHeight, OutX, OutY, NodeIndex))
+			{
+				PageIndex = int(Index);
+				break;
+			}
+		}
+
+		if (PageIndex < 0)
+		{
+			if (!AddPage() || !FindPlacement(Pages.back(), NeededWidth, NeededHeight, OutX, OutY, NodeIndex))
+			{
+				return false;
+			}
+			PageIndex = int(Pages.size()) - 1;
+		}
+
+		Occupy(Pages[std::size_t(PageIndex)], NodeIndex, OutX, OutY, NeededWidth, NeededHeight);
+		OutPage = PageIndex;
+		return true;
+	}
+
+	bool FMsdfAtlas::AddCoverage(const unsigned char* Pixels, const int Width, const int Height, const int Pitch,
+		int& OutPage, int& OutX, int& OutY)
+	{
+		FOLIO_TRACE_SCOPE("Folio/PackCoverage");
+
+		if (!bCoverage || Width <= 0 || Height <= 0 || !Place(Width, Height, OutPage, OutX, OutY))
+		{
+			return false;
+		}
+
+		Sink.UploadCoverageRegion(Pages[std::size_t(OutPage)].Handle, FMsdfRect{ OutX, OutY, Width, Height }, Pixels, Pitch);
+		++PackedGlyphs;
+		return true;
+	}
+
 	std::size_t FMsdfAtlas::GetByteSize() const
 	{
-		return Pages.size() * std::size_t(PageSize) * std::size_t(PageSize) * 4;
+		return Pages.size() * std::size_t(PageSize) * std::size_t(PageSize) * (bCoverage ? 1 : 4);
 	}
 
 	Rml::Texture FMsdfAtlasSet::GetPageTexture(Rml::RenderManager& RenderManager, int Page)

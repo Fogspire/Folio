@@ -593,6 +593,52 @@ void PreviewRenderInterface::UploadAtlasRegion(Folio::FMsdfHandle page, Folio::F
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+Folio::FMsdfHandle PreviewRenderInterface::CreateCoveragePage(Folio::FMsdfPoint size)
+{
+	if (size.X <= 0 || size.Y <= 0)
+		return Folio::InvalidMsdfHandle;
+
+	GLuint texture = 0;
+	glGenTextures(1, &texture);
+	glBindTexture(GL_TEXTURE_2D, texture);
+
+	// One channel of linear coverage. Nearest, because a hinted glyph is drawn texel for pixel and
+	// a fractional translation would otherwise blur it rather than move it.
+	const std::vector<unsigned char> zeros(size_t(size.X) * size_t(size.Y), 0);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, size.X, size.Y, 0, GL_RED, GL_UNSIGNED_BYTE, zeros.data());
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glBindTexture(GL_TEXTURE_2D, 0);
+
+	const Rml::TextureHandle handle = next_msdf_handle++;
+	MsdfBinding& binding = msdf_bindings[handle];
+	binding.texture = texture;
+	binding.unit_range = Rml::Vector2f(1.0f / float(size.X), 1.0f / float(size.Y));
+	binding.effect.Effect = Folio::EMsdfEffect::Coverage;
+
+	return Folio::FMsdfHandle(handle);
+}
+
+void PreviewRenderInterface::UploadCoverageRegion(Folio::FMsdfHandle page, Folio::FMsdfRect region,
+	const unsigned char* coverage, int stride)
+{
+	const auto binding = msdf_bindings.find(Rml::TextureHandle(page));
+	if (binding == msdf_bindings.end() || coverage == nullptr)
+		return;
+
+	glBindTexture(GL_TEXTURE_2D, binding->second.texture);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, stride);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, region.X, region.Y, region.Width, region.Height, GL_RED, GL_UNSIGNED_BYTE, coverage);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 Folio::FMsdfHandle PreviewRenderInterface::CreateEffectAlias(Folio::FMsdfHandle page,
 	const Folio::FMsdfEffectParams& effect)
 {

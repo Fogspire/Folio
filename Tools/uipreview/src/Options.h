@@ -144,6 +144,8 @@ struct Options {
 	/** Shape with HarfBuzz. Off measures one glyph per codepoint with legacy kerning, which is
 	    what a build without HarfBuzz does and what a metrics diff is taken against. */
 	bool complex_shaping = true;
+	/** Hint text at or below this many pixels, 0 for never; negative keeps the engine's default. */
+	float hint_below = -1.0f;
 
 	/** True when the run renders a fixed number of frames and exits. */
 	bool IsOneShot() const { return !screenshot.empty() || !keys.empty() || dump_tree || !metrics_report.empty()

@@ -48,7 +48,7 @@ float4 FolioMsdfShade(Texture2D Atlas, SamplerState AtlasSampler, float2 UV, flo
 	{
 		Coverage = saturate((TrueDistance - (Threshold - Offset)) * Spread + 0.5f);
 	}
-	else
+	else if (Mode < 2.5f)
 	{
 		// The lower bound is clamped to zero because the field saturates there. Left negative, a
 		// pixel far outside the glyph still reads somewhere up the ramp, and every glyph quad
@@ -60,6 +60,25 @@ float4 FolioMsdfShade(Texture2D Atlas, SamplerState AtlasSampler, float2 UV, flo
 		// all would divide by zero. A ramp narrower than this is already a hard edge on screen.
 		const float Upper = max(Threshold - Offset + Softness, Lower + 0.0001f);
 		Coverage = smoothstep(Lower, Upper, TrueDistance);
+	}
+	else
+	{
+		// A hinted glyph bitmap rather than a field: the page holds coverage, nothing to resolve.
+		Coverage = Sample.r;
+
+		// Coverage is linear, and a target storing encoded colour blends in encoded space, which
+		// thickens dark text on light and thins light text on dark. Blending in linear light works
+		// out to 1 - (1 - c)^(1/g) for dark text and c^(1/g) for light; the text colour's luminance
+		// chooses between them. g is 1.45 rather than the display's 2.2: the full correction thins
+		// dark text until it reads lighter than the same face drawn from fields at the next size up.
+		// Mode 4 is for a target that already blends linearly.
+		if (Mode < 3.5f)
+		{
+			float Luminance = saturate(dot(Colour.rgb, float3(0.2126f, 0.7152f, 0.0722f)) / max(Colour.a, 0.0001f));
+			float Dark = 1.0f - pow(1.0f - Coverage, 1.0f / 1.45f);
+			float Light = pow(Coverage, 1.0f / 1.45f);
+			Coverage = lerp(Dark, Light, Luminance);
+		}
 	}
 
 	// Colour arrives premultiplied and leaves premultiplied, which is what RmlUi's blend state

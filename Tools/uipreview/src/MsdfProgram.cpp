@@ -96,7 +96,7 @@ void main() {
 		Coverage = clamp((MedianDistance - _threshold) * Spread + 0.5, 0.0, 1.0);
 	} else if (_mode < 1.5) {
 		Coverage = clamp((TrueDistance - (_threshold - _offset)) * Spread + 0.5, 0.0, 1.0);
-	} else {
+	} else if (_mode < 2.5) {
 		// The lower bound is clamped to zero because the field saturates there. Left negative, a
 		// pixel far outside the glyph still reads somewhere up the ramp, and every glyph quad
 		// picks up a uniform wash out to its corners - a second, blocky glow sitting behind the
@@ -107,6 +107,22 @@ void main() {
 		// all would divide by zero. A ramp narrower than this is already a hard edge on screen.
 		float Upper = max(_threshold - _offset + _softness, Lower + 0.0001);
 		Coverage = smoothstep(Lower, Upper, TrueDistance);
+	} else {
+		// A hinted glyph bitmap rather than a field: the page holds coverage, nothing to resolve.
+		Coverage = Sample.r;
+
+		// Coverage is linear, and a target storing encoded colour blends in encoded space, which
+		// thickens dark text on light and thins light text on dark. Blending in linear light works
+		// out to 1 - (1 - c)^(1/g) for dark text and c^(1/g) for light; the text colour's luminance
+		// chooses between them. g is 1.45 rather than the display's 2.2: the full correction thins
+		// dark text until it reads lighter than the same face drawn from fields at the next size up.
+		// Mode 4 is for a target that already blends linearly.
+		if (_mode < 3.5) {
+			float Luminance = clamp(dot(fragColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(fragColor.a, 0.0001), 0.0, 1.0);
+			float Dark = 1.0 - pow(1.0 - Coverage, 1.0 / 1.45);
+			float Light = pow(Coverage, 1.0 / 1.45);
+			Coverage = mix(Dark, Light, Luminance);
+		}
 	}
 
 	vec4 Result = fragColor * Coverage;

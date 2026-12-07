@@ -29,6 +29,23 @@ namespace Folio
 		float Maximum = 0.0f;
 	};
 
+	/// A glyph rasterized by FreeType at one pixel size with hinting, in a coverage atlas.
+	///
+	/// Positions are whole pixels: Left is from the pen to the bitmap's left edge, Top from the
+	/// baseline up to its top edge, as FreeType reports them.
+	struct FRasterGlyph
+	{
+		int Left = 0;
+		int Top = 0;
+		int Width = 0;
+		int Height = 0;
+		int AtlasX = 0;
+		int AtlasY = 0;
+		std::uint16_t Page = 0;
+		/// True for a glyph with no ink at this size, such as a space.
+		bool bEmpty = false;
+	};
+
 	/// The bytes of a font file, shared by every instance cut from it.
 	///
 	/// FreeType keeps reading the buffer for the life of a face, and a variable file produces one
@@ -80,6 +97,15 @@ namespace Folio
 		/// Generates the field on first request. Null only if the glyph cannot be rendered at all.
 		const FGlyphBox* GetOrAppendGlyph(unsigned int GlyphIndex);
 
+		/// The glyph hinted and rasterized at one pixel size, generated on first request into the
+		/// coverage atlas. Null only if FreeType cannot render it or the atlas is full.
+		///
+		/// Hinting is FreeType's light autohinter: it snaps heights and horizontal stems to the
+		/// pixel grid and leaves widths alone, so a glyph still fits the unhinted advance that
+		/// layout measured it with.
+		const FRasterGlyph* GetOrRasterGlyph(unsigned int GlyphIndex, int PixelSize, FMsdfAtlas& CoverageAtlas);
+		int GetRasterGlyphCount() const { return int(RasterGlyphs.size()); }
+
 		/// Kerning between two glyphs in em, from the legacy `kern` table. Modern faces kern
 		/// through GPOS, which FreeType does not expose and which needs a shaper.
 		float GetKerningEm(unsigned int LeftGlyph, unsigned int RightGlyph) const;
@@ -126,6 +152,10 @@ namespace Folio
 		FMsdfAtlasSet& Atlas;
 
 		std::unordered_map<unsigned int, FGlyphBox> Glyphs;
+		/// Keyed by pixel size in the high half and glyph index in the low.
+		std::unordered_map<std::uint64_t, FRasterGlyph> RasterGlyphs;
+		/// The pixel size FreeType was last set to, so a run of one size sets it once.
+		int RasterSize = 0;
 
 		IMsdfCacheStore* CacheStore = nullptr;
 		std::string CacheKey;

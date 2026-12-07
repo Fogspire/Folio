@@ -46,6 +46,10 @@ namespace Folio
 		/// Layout is untouched: the pen still moves by the real glyph's advance. A substitute the
 		/// face has no glyph for draws nothing.
 		virtual char32_t SubstituteGlyph(unsigned int /*CharIndex*/) const { return 0; }
+
+		/// True when PaintGlyph may return a nonzero offset. Glyphs that move by fractions of a
+		/// pixel cannot be pixel-grid bitmaps, so the string is drawn from distance fields instead.
+		virtual bool MovesGlyphs() const { return false; }
 	};
 
 	/// Replaces RmlUi's FreeType font engine with one that renders from multi-channel distance
@@ -89,6 +93,11 @@ namespace Folio
 		Rml::FontFaceHandle GetFontFaceHandle(const Rml::String& Family, Rml::Style::FontStyle Style,
 			Rml::Style::FontWeight Weight, int Size) override;
 
+		/// Drives opsz from the size in dp, which is what an optical size means, so text set at
+		/// 16dp keeps one design and one set of advances at every dp ratio.
+		Rml::FontFaceHandle GetFontFaceHandle(const Rml::String& Family, Rml::Style::FontStyle Style,
+			Rml::Style::FontWeight Weight, int Size, float DpRatio) override;
+
 		Rml::FontEffectsHandle PrepareFontEffects(Rml::FontFaceHandle Handle,
 			const Rml::FontEffectList& FontEffects) override;
 
@@ -100,6 +109,22 @@ namespace Folio
 
 		int GetStringWidth(Rml::FontFaceHandle Handle, Rml::StringView String,
 			const Rml::TextShapingContext& TextShapingContext, Rml::Character PriorCharacter) override;
+
+		/// The same width before it is rounded. Advances accumulate in fractional pixels, so a line
+		/// measured at twice the dp ratio is exactly twice as wide and breaks in the same places.
+		float GetStringWidthExact(Rml::FontFaceHandle Handle, Rml::StringView String,
+			const Rml::TextShapingContext& TextShapingContext, Rml::Character PriorCharacter) override;
+
+		/// Where a caret sits before each byte of a single-direction run, measured from the run's
+		/// start edge: the left for left to right, the right for right to left. Taken from the
+		/// shaped glyphs, so a joined Arabic letter measures as it is drawn, and a ligature's
+		/// advance is shared between the characters it stands for.
+		void GetCaretOffsets(Rml::FontFaceHandle Handle, Rml::StringView String,
+			const Rml::TextShapingContext& TextShapingContext, Rml::Vector<float>& OutOffsets) override;
+
+		/// The Unicode Bidirectional Algorithm over a paragraph, for RmlUi's line layout and text
+		/// input. Null when nothing in it can move.
+		Rml::UniquePtr<Rml::BidiParagraph> AnalyseBidi(Rml::StringView Text, Rml::Style::Direction Direction) override;
 
 		int GenerateString(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 			Rml::FontEffectsHandle FontEffectsHandle, Rml::StringView String, Rml::Vector2f Position,
@@ -138,6 +163,13 @@ namespace Folio
 		/// Whether this build has a shaper at all.
 		static bool IsComplexShapingAvailable();
 
+		/// Text set at this many physical pixels or fewer is drawn from FreeType's hinted bitmaps
+		/// rather than distance fields, where the renderer can draw them one pixel to one pixel.
+		/// Zero turns the hinted path off. Layout is unaffected either way: both paths use the
+		/// same unhinted advances, so changing this never moves a line break.
+		void SetHintingThreshold(float MaxPixels);
+		float GetHintingThreshold() const;
+
 		/// One line naming the engine, its faces and what they have cost so far. Behind
 		/// uipreview --font-report and the folio.Font.Report console command, so that "is the
 		/// distance-field engine actually running" has an answer that is not a debugger.
@@ -147,7 +179,8 @@ namespace Folio
 		struct FFaceEntry;
 		struct FHandle;
 		struct FEffectLayer;
-		struct FSegment;
+		struct FLaidGlyph;
+		struct FLayout;
 
 		FFaceEntry* FindFace(const Rml::String& Family, Rml::Style::FontStyle Style, Rml::Style::FontWeight Weight);
 		FHandle* ResolveHandle(Rml::FontFaceHandle Handle);
@@ -157,25 +190,31 @@ namespace Folio
 		///	no registered face can either. Answers are remembered on the handle.
 		FFolioFontFace* FindGlyphFallback(FHandle& Resolved, char32_t Codepoint);
 
-		/// Splits a string into the longest stretches one face can draw, in order.
+		/// Shapes a whole string into glyphs in visual order, each with the face it comes from.
 		///
-		/// Shaping is per face, so this has to happen before it rather than after: a run shaped
-		/// against a face that has no glyph for half of it cannot be repaired by substitution.
-		/// The result is owned by the handle and replaced by the next call.
-		const std::vector<FSegment>& SegmentByFace(FHandle& Resolved, Rml::StringView String);
+		/// Characters are given to faces first, since shaping is per face: a run shaped against a
+		/// face with no glyph for half of it cannot be repaired by substitution. Then the bidi
+		/// algorithm orders the string's runs, and within each run every stretch of one face and
+		/// one script is shaped with the characters around it as context. Cached per handle.
+		const FLayout& LayoutString(FHandle& Resolved, Rml::StringView String,
+			const Rml::TextShapingContext& TextShapingContext);
+
+		/// Whether a string is drawn from hinted bitmaps rather than fields.
+		bool ShouldHint(const FHandle& Resolved, Rml::FontEffectsHandle EffectsHandle,
+			const Rml::TextShapingContext& TextShapingContext, const IGlyphPainter* Painter) const;
 
 		/// One pass over a string. Effects are the same glyphs read at a different threshold, so
 		/// they run through here too, with Effect naming which alias to sample.
 		int AppendPass(Rml::RenderManager& RenderManager, FHandle& Resolved, Rml::StringView String,
 			Rml::Vector2f Position, Rml::ColourbPremultiplied Colour,
 			const Rml::TextShapingContext& TextShapingContext, const FMsdfEffectParams* Effect,
-			const IGlyphPainter* Painter, Rml::TexturedMeshList& MeshList);
+			const IGlyphPainter* Painter, bool bHinted, Rml::TexturedMeshList& MeshList);
 
 		int GenerateInternal(Rml::RenderManager& RenderManager, Rml::FontFaceHandle FaceHandle,
 			Rml::FontEffectsHandle FontEffectsHandle, Rml::StringView String, Rml::Vector2f Position,
 			Rml::ColourbPremultiplied Colour, float Opacity, const Rml::TextShapingContext& TextShapingContext,
 			const IGlyphPainter* Painter, Rml::TexturedMeshList& MeshList);
-		FVariationCoords BuildCoords(const FFaceEntry& Entry, Rml::Style::FontWeight Weight, int Size) const;
+		FVariationCoords BuildCoords(const FFaceEntry& Entry, Rml::Style::FontWeight Weight, float OpticalSize) const;
 		bool RegisterFace(FFontData Data, int FaceIndex, const Rml::String& Family,
 			Rml::Style::FontStyle Style, Rml::Style::FontWeight Weight, bool bFallbackFace,
 			const FVariationCoords& PinnedAxes);

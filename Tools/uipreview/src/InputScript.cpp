@@ -7,6 +7,8 @@
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/Elements/ElementFormControlInput.h>
+#include <RmlUi/Core/Elements/ElementFormControlTextArea.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -44,6 +46,8 @@ const KeyName kKeyNames[] = {
 	{"rb", Rml::Input::KI_NEXT},
 	{"home", Rml::Input::KI_HOME},
 	{"end", Rml::Input::KI_END},
+	{"backspace", Rml::Input::KI_BACK},
+	{"delete", Rml::Input::KI_DELETE},
 };
 
 std::string Lower(std::string text)
@@ -65,6 +69,25 @@ std::string Sanitize(const std::string& token)
 	for (const char c : Lower(token))
 		out += std::isalnum((unsigned char)c) ? c : '_';
 	return out;
+}
+
+/** A text field's value and selection, in bytes, appended to its description so a script can assert what it typed. */
+std::string DescribeTextField(Rml::Element* element)
+{
+	int begin = 0, end = 0;
+	if (auto input = rmlui_dynamic_cast<Rml::ElementFormControlInput*>(element))
+		input->GetSelection(&begin, &end, nullptr);
+	else if (auto area = rmlui_dynamic_cast<Rml::ElementFormControlTextArea*>(element))
+		area->GetSelection(&begin, &end, nullptr);
+	else
+		return {};
+
+	const std::string type = element->GetAttribute<Rml::String>("type", "");
+	if (type == "checkbox" || type == "radio" || type == "range" || type == "submit" || type == "button")
+		return {};
+
+	return " value=\"" + element->GetAttribute<Rml::String>("value", "") + "\" selection=" + std::to_string(begin) + "-" +
+		std::to_string(end);
 }
 
 } // namespace
@@ -285,11 +308,20 @@ std::vector<FocusReport> RunInputScript(App& app, const std::vector<InputStep>& 
 			break;
 
 		case InputStep::Kind::Click:
-			if (Rml::Element* target = document->QuerySelector(step.argument))
+		{
+			// click:<selector>@<f> clicks a fraction f of the way across the element rather than at its centre.
+			std::string selector = step.argument;
+			float across = 0.5f;
+			if (const size_t at = selector.rfind('@'); at != std::string::npos)
+			{
+				across = (float)std::atof(selector.c_str() + at + 1);
+				selector.resize(at);
+			}
+			if (Rml::Element* target = document->QuerySelector(selector))
 			{
 				const Rml::Vector2f offset = target->GetAbsoluteOffset(Rml::BoxArea::Border);
 				const Rml::Vector2f size = target->GetBox().GetSize(Rml::BoxArea::Border);
-				const Rml::Vector2i centre((int)(offset.x + size.x * 0.5f), (int)(offset.y + size.y * 0.5f));
+				const Rml::Vector2i centre((int)(offset.x + size.x * across), (int)(offset.y + size.y * 0.5f));
 				context->ProcessMouseMove(centre.x, centre.y, 0);
 				context->ProcessMouseButtonDown(0, 0);
 				context->Update();
@@ -299,6 +331,7 @@ std::vector<FocusReport> RunInputScript(App& app, const std::vector<InputStep>& 
 			{
 				diagnostics.Report(Severity::Warning, "W-NAV-NOTARGET", "no element matches '" + step.argument + "'");
 			}
+		}
 			break;
 
 		case InputStep::Kind::Fire:
@@ -320,7 +353,7 @@ std::vector<FocusReport> RunInputScript(App& app, const std::vector<InputStep>& 
 		report.step = index;
 		report.token = step.token;
 		report.focus = ComputeElementPath(after);
-		report.description = DescribeElement(after);
+		report.description = DescribeElement(after) + DescribeTextField(after);
 		report.screenshot = capture(index, step.token);
 		report.machines = app.MachineStates();
 		report.next_update = context->GetNextUpdateDelay();

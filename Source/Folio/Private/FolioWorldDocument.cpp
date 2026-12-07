@@ -281,6 +281,13 @@ void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick 
 	// post-processing is linear HDR, so the same byte colour has to be decoded first.
 	Next->SetDecodeSrgb(DrawMode == EFolioWorldDrawMode::InScene);
 
+	// A recorded document is projected into the scene, where a bitmap hinted to the pixel grid would
+	// blur, so its text stays on distance fields at every size.
+	if (Rml::ElementDocument* Root = Host->GetDocument(); Root && !Root->GetLocalProperty("text-rendering"))
+	{
+		Root->SetProperty("text-rendering", "geometricPrecision");
+	}
+
 	// The same Render call the screen path makes, with the recording installed instead of Slate. RmlUi
 	// does not know the difference, which is the point.
 	Renderer->BeginRecording(*Next, GetDocumentSize());

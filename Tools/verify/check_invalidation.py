@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -50,8 +51,9 @@ CASES = (
          min_updates=1, max_updates=12, expect_delay="never"),
     Case("animated", "folio.Show", "/folio/examples/crt_terminal.rml", 20,
          min_updates=200, max_updates=10 ** 9, expect_delay="0.000s"),
-    # A focused field with nothing animating, so only the caret's blink asks for updates.
-    Case("caret", "folio.NavTest", "/folio/examples/nav_test.rml", 20,
+    # Staged into the project from Tools/uipreview/tests, since no shipped example has a focused field
+    # with nothing else moving.
+    Case("caret", "folio.NavTest", "UI/FolioIdle/idle_caret.rml", 20,
          min_updates=10, max_updates=400, expect_delay="timer"),
     # A machine waiting out `after 0.6s` asks for an update when it is due and for nothing in between.
     Case("state machine", "folio.Show", "/folio/examples/state_machine.rml", 20,
@@ -145,6 +147,10 @@ def main() -> int:
         print(f"check_invalidation: no project at {uproject}", file=sys.stderr)
         return 2
 
+    staged = uproject.parent / "UI/FolioIdle"
+    staged.mkdir(parents=True, exist_ok=True)
+    shutil.copy(pathlib.Path(__file__).resolve().parents[1] / "uipreview/tests/idle_caret.rml", staged)
+
     failures = 0
     for case in CASES:
         if args.filter and args.filter not in case.name:
@@ -154,6 +160,8 @@ def main() -> int:
         passed, detail = run_case(editor, uproject, case, logs)
         print(("ok   " if passed else "FAIL ") + detail)
         failures += 0 if passed else 1
+
+    shutil.rmtree(staged, ignore_errors=True)
 
     print("")
     if failures:

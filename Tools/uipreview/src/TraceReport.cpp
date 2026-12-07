@@ -2,6 +2,8 @@
 
 #include "FolioCore/FolioTrace.h"
 
+#include <RmlUi/Core/Profiling.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -63,6 +65,19 @@ CounterTotal& Resolve(Folio::Trace::FCounterSpec& spec)
 	return GCounters[spec.HostId - 1];
 }
 
+// RmlUi's own zones, totalled with the core's. The site memoises its slot the way a scope spec does.
+void BeginRmlUiZone(Rml::Profiling::ZoneSite& site)
+{
+	Folio::Trace::FScopeSpec spec{site.name, site.host_id};
+	BeginScope(spec);
+	site.host_id = spec.HostId;
+}
+
+void EndRmlUiZone()
+{
+	EndScope();
+}
+
 void SetCounter(Folio::Trace::FCounterSpec& spec, std::int64_t value) { Resolve(spec).value = value; }
 void AddCounter(Folio::Trace::FCounterSpec& spec, std::int64_t delta) { Resolve(spec).value += delta; }
 
@@ -76,6 +91,9 @@ void TraceReport::Install()
 	hooks.SetCounter = &SetCounter;
 	hooks.AddCounter = &AddCounter;
 	Folio::Trace::SetHooks(hooks);
+
+	Rml::Profiling::begin_zone = &BeginRmlUiZone;
+	Rml::Profiling::end_zone = &EndRmlUiZone;
 }
 
 std::string TraceReport::Format()

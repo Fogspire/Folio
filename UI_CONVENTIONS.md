@@ -18,7 +18,7 @@ This is the complete set. **A property not on this list does not exist.**
 
 **Flexbox**: fully supported, and the primary layout tool `flex` `flex-basis` `flex-direction` `flex-flow` `flex-grow` `flex-shrink` `flex-wrap` · `align-content` `align-items` `align-self` · `justify-content` · `gap` `row-gap` `column-gap`
 
-**Grid** `grid-template-columns` `grid-template-rows` `grid-template-areas` `grid-auto-columns` `grid-auto-rows` `grid-auto-flow` · `grid-column` `grid-row` `grid-area` · `justify-items` `justify-self`, and the flexbox `gap` and `align-items`/`align-self`. See [docs/layout.md](docs/layout.md) for the subset
+**Grid** `grid-template-columns` `grid-template-rows` `grid-template-areas` `grid-template` `grid` `grid-auto-columns` `grid-auto-rows` `grid-auto-flow` · `grid-column-start` `grid-column-end` `grid-row-start` `grid-row-end` `grid-column` `grid-row` `grid-area` · `justify-items` `justify-self`, and the flexbox `gap` and `align-items`/`align-self`. See [docs/layout.md](docs/layout.md) for the subset
 
 **Values** `calc()` anywhere a length or percentage goes · `--custom-properties` and `var(--name, fallback)`, inherited and resolved per element
 
@@ -62,7 +62,7 @@ RmlUi has no user-agent stylesheet, so every element starts from these. Folio's 
 
 | Instead of | Use |
 |---|---|
-| `grid-template`, the `grid-*-start`/`-end` longhands, `inline-grid` | `grid-template-columns` and `-rows`, `grid-column` and `grid-row` |
+| `inline-grid` | `display: grid` |
 | `background-image`, `background-size`, `background-position`, `background-repeat` | `decorator: image(...)` |
 | `border-style` | `border` gives width and colour and is always solid; `decorator: dashed-border(...)` or `dotted-border(...)` for the other two |
 | `text-shadow` | `font-effect: shadow(...)` |

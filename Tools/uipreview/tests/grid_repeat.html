@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>grid repeat reference</title>
+<!-- grid_repeat.rml as a browser page, for comparing placement and track sizes against a browser's: open it, or
+     msedge --headless --screenshot --window-size=460,760 grid_repeat.html -->
+<style>
+	@font-face { font-family: "Inter"; src: url(../../../fonts/Inter-Variable.ttf); }
+	html, body { margin: 0; }
+	body { line-height: 1.2; }
+	body { font-family: Inter; font-size: 12px; color: #101018; background-color: #16161c; padding: 16px; }
+	.grid { display: grid; width: 400px; gap: 8px; margin-bottom: 16px; background-color: #22222c; }
+	.grid > div { background-color: #4fa3ff; min-height: 24px; padding: 4px; box-sizing: border-box; }
+	.grid > .b { background-color: #ff7a1a; }
+	.grid > .c { background-color: #3fd17a; }
+	.grid > .d { background-color: #e040fb; }
+
+	.longhands { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 24px; }
+	.lh-a { grid-row-start: 1; grid-row-end: 3; grid-column-start: 1; grid-column-end: 2; }
+	.lh-b { grid-column: 2 / 3; grid-column-end: 5; }
+	.lh-c { grid-column-start: 3; grid-column-end: span 2; grid-row-start: 2; }
+
+	.template { grid-template: "head head" 24px "side main" 40px / 100px 1fr; }
+	.head { grid-area: head; }
+	.side { grid-area: side; }
+	.main { grid-area: main; }
+
+	.flow-rows { grid: auto-flow / 1fr 1fr 1fr; }
+	.flow-columns { grid: 24px 24px / auto-flow dense 60px; }
+
+	.fill { grid-template-columns: repeat(auto-fill, 80px); }
+	.fit { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+	.fill-flex { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+
+	.fit-content { grid-template-columns: fit-content(120px) fit-content(120px) 1fr; }
+	.fit-span { grid-template-columns: fit-content(60px) auto 1fr; }
+	.across { grid-column: 1 / 3; }
+
+	.before { grid-template-columns: 100px 100px; grid-auto-columns: 40px; }
+	.early { grid-column: -4 / -3; grid-row: 1; }
+	
+</style>
+</head>
+<body>
+	<div class="grid longhands">
+		<div class="lh-a">a</div><div class="lh-b b">b</div><div class="lh-c c">c</div>
+	</div>
+	<div class="grid template">
+		<div class="main b">main</div><div class="side c">side</div><div class="head">head</div>
+	</div>
+	<div class="grid flow-rows">
+		<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div>
+	</div>
+	<div class="grid flow-columns">
+		<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div>
+	</div>
+	<div class="grid fill">
+		<div>1</div><div>2</div><div>3</div>
+	</div>
+	<div class="grid fit">
+		<div class="b">1</div><div class="b">2</div>
+	</div>
+	<div class="grid fill-flex">
+		<div class="c">1</div><div class="c">2</div>
+	</div>
+	<div class="grid fit-content">
+		<div>short</div><div class="b">a label long enough to wrap</div><div class="c">rest</div>
+	</div>
+	<div class="grid fit-span">
+		<div>x</div><div>y</div><div class="c">z</div><div class="b across">a long label across the first two</div>
+	</div>
+	<div class="grid before">
+		<div class="d early">-4</div><div>1</div><div>2</div>
+	</div>
+</body>
+</html>

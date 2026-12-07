@@ -633,7 +633,7 @@
 				"string"
 			]
 		},
-		"grid-column": {
+		"grid-column-end": {
 			"default": "auto",
 			"inherited": false,
 			"keywords": [],
@@ -641,7 +641,23 @@
 				"string"
 			]
 		},
-		"grid-row": {
+		"grid-column-start": {
+			"default": "auto",
+			"inherited": false,
+			"keywords": [],
+			"parsers": [
+				"string"
+			]
+		},
+		"grid-row-end": {
+			"default": "auto",
+			"inherited": false,
+			"keywords": [],
+			"parsers": [
+				"string"
+			]
+		},
+		"grid-row-start": {
 			"default": "auto",
 			"inherited": false,
 			"keywords": [],
@@ -1461,9 +1477,32 @@
 			"row-gap",
 			"column-gap"
 		],
+		"grid": [
+			"grid-template-rows",
+			"grid-template-columns",
+			"grid-template-areas",
+			"grid-auto-rows",
+			"grid-auto-columns",
+			"grid-auto-flow"
+		],
 		"grid-area": [
-			"grid-row",
-			"grid-column"
+			"grid-row-start",
+			"grid-column-start",
+			"grid-row-end",
+			"grid-column-end"
+		],
+		"grid-column": [
+			"grid-column-start",
+			"grid-column-end"
+		],
+		"grid-row": [
+			"grid-row-start",
+			"grid-row-end"
+		],
+		"grid-template": [
+			"grid-template-rows",
+			"grid-template-columns",
+			"grid-template-areas"
 		],
 		"inset": [
 			"top",

@@ -10,6 +10,7 @@
 * `animation-stagger` delays each sibling's animation by its index, and `exit-animation` plays before an element is hidden or removed. **Hide Document** on the widget plays a screen's exits before it goes
 * Studio's Timeline edits keyframes, delays, durations and easings, and writes them back to the stylesheet
 * Grid: `grid-template-areas`, `grid-area`, named lines and `grid-auto-flow: dense`. `1fr` tracks grow to fit their content; `minmax(0, 1fr)` gives equal tracks. See [layout](docs/layout.md)
+* Grid: the `grid-template` and `grid` shorthands, the `grid-row-start` and other `-start` and `-end` longhands, `repeat(auto-fill, ...)`, `repeat(auto-fit, ...)` and `fit-content()`. An item placed before the first line adds tracks there. See [layout](docs/layout.md)
 * Paths take gradients: `path-fill` and the new `path-stroke` accept `linear-`, `radial-` and `conic-gradient`. A translucent stroke is drawn once, so it no longer darkens where it crosses itself. See [paths](docs/path.md)
 * Rotated, skewed and scaled boxes antialias their edges across one screen pixel
 * In the engine, an outer `box-shadow` no longer paints over its own element, a rounded clip under a `transform` follows the curve, and inset shadows draw correctly in both renderers

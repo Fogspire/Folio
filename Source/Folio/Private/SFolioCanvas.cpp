@@ -30,9 +30,20 @@ struct FFolioRetainedText
 	TArray<FFolioRenderInterface::FDeferredField> Runs;
 };
 
+struct FFolioPaintCache
+{
+	FFolioRenderInterface::FPaintRecord Record;
+};
+
 namespace
 {
 	TArray<SFolioCanvas*> LiveCanvases;
+
+	TAutoConsoleVariable<bool> CVarPaintReplay(
+		TEXT("folio.Paint.Replay"), true,
+		TEXT("Hand an unchanged document's last paint to Slate again instead of drawing it. Off draws every "
+			"document every frame Slate paints it, which is what to compare against if one shows a stale frame."),
+		ECVF_Default);
 
 	TAutoConsoleVariable<int32> CVarNativeText(
 		TEXT("folio.Supersample.NativeText"), 1,
@@ -880,11 +891,34 @@ int32 SFolioCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	NativeTextRuns = 0;
 	bSurfaceValid = false;
 
-	Renderer->BeginFrame(OutDrawElements, Paint, LayerId, ContextSize);
-	Renderer->TakeAnimatedFilterDrawn();
-	Context->Render();
-	bFilterAnimating = Renderer->TakeAnimatedFilterDrawn();
-	Renderer->EndFrame();
+	if (!PaintCache.IsValid())
+	{
+		PaintCache = MakeShared<FFolioPaintCache>();
+	}
+
+	// Slate paints every frame unless global invalidation is on, while the document only changes when it
+	// updates. In between, the last paint is the picture, so it goes to Slate again as it was.
+	const uint64 Revision = Host.GetRenderRevision();
+	const bool bReplay = bGameThread && CVarPaintReplay.GetValueOnGameThread() && Folio::InvalidationEnabled()
+		&& !bFilterAnimating && Renderer->CanReplay(PaintCache->Record, Revision, Paint, ContextSize, 1.0f);
+
+	int32 Highest;
+	if (bReplay)
+	{
+		Highest = Renderer->ReplayPaint(PaintCache->Record, OutDrawElements, LayerId);
+	}
+	else
+	{
+		Renderer->BeginFrame(OutDrawElements, Paint, LayerId, ContextSize);
+		const bool bSettling = PaintCache->Record.LastPaintRevision == Revision;
+		Renderer->RecordPaint(bGameThread && bSettling ? &PaintCache->Record : nullptr, Revision);
+		Renderer->TakeAnimatedFilterDrawn();
+		Context->Render();
+		bFilterAnimating = Renderer->TakeAnimatedFilterDrawn();
+		Renderer->EndFrame();
+		Highest = Renderer->GetMaxLayerId();
+	}
+	PaintCache->Record.LastPaintRevision = Revision;
 
 	if (bGameThread)
 	{
@@ -892,7 +926,7 @@ int32 SFolioCanvas::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 			bParentEnabled);
 	}
 
-	return FMath::Max(LayerId, Renderer->GetMaxLayerId());
+	return FMath::Max(LayerId, Highest);
 }
 
 //

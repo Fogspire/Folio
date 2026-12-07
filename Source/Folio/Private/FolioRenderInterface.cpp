@@ -239,6 +239,13 @@ void FFolioRenderInterface::EndFrame()
 	{
 		ElementList->PopClip();
 		bClipPushed = false;
+		RecordClip(false, FSlateRect());
+	}
+
+	if (PaintRecording)
+	{
+		PaintRecording->bValid = PaintRecording->bValid && Layers.IsEmpty();
+		PaintRecording = nullptr;
 	}
 
 	// A document that fails mid-pass can leave a layer open, which would otherwise send the
@@ -690,19 +697,129 @@ void FFolioRenderInterface::DrawGeometry(const FCompiledGeometry& Compiled, cons
 	// RmlUi 6.x supplies vertex colours and generated texture data premultiplied and expects
 	// the blend mode to match. Straight-alpha blending here is what produces the dark fringing
 	// around text and translucent edges that reads as a filtering problem.
-	FSlateDrawElement::MakeCustomVerts(
-		*ElementList,
-		LayerId,
-		Resource,
-		ScratchVertices,
-		Compiled.Indices,
-		nullptr, 0, 0,
-		// A texture the game registered is straight alpha, so it takes Slate's straight blend and
-		// the vertex colour above was handed over straight to match.
-		bTextureStraightAlpha ? ESlateDrawEffect::None : ESlateDrawEffect::PreMultipliedAlpha,
-		BatchFlags);
+	// A texture the game registered is straight alpha, so it takes Slate's straight blend and
+	// the vertex colour above was handed over straight to match.
+	const ESlateDrawEffect Effect = bTextureStraightAlpha ? ESlateDrawEffect::None : ESlateDrawEffect::PreMultipliedAlpha;
+	FSlateDrawElement::MakeCustomVerts(*ElementList, LayerId, Resource, ScratchVertices, Compiled.Indices, nullptr, 0, 0,
+		Effect, BatchFlags);
+
+	if (PaintRecording)
+	{
+		RecordVerts(Resource, Effect, BatchFlags, ScratchVertices, Compiled.Indices);
+	}
 
 	MaxLayerId = FMath::Max(MaxLayerId, LayerId);
+}
+
+//
+// Paint records
+//
+
+void FFolioRenderInterface::RecordPaint(FPaintRecord* Record, const uint64 Revision)
+{
+	PaintRecording = Record;
+	RecordingBaseLayer = LayerId;
+	if (!Record)
+	{
+		return;
+	}
+
+	Record->Reset();
+	Record->Revision = Revision;
+	Record->TextureEpoch = TextureEpoch;
+	Record->Transform = Geometry.GetAccumulatedRenderTransform();
+	Record->ContextSize = ContextSize;
+	Record->Alpha = FrameAlpha;
+	// Invalid until the frame ends with nothing in it that spoils it.
+	Record->bValid = ElementList != nullptr && DrawList == nullptr && Layers.IsEmpty();
+}
+
+void FFolioRenderInterface::SpoilRecording()
+{
+	if (PaintRecording)
+	{
+		PaintRecording->bValid = false;
+	}
+}
+
+void FFolioRenderInterface::RecordVerts(const FSlateResourceHandle& Resource, const ESlateDrawEffect Effect,
+	const ESlateBatchDrawFlag Flags, const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices)
+{
+	if (!PaintRecording->bValid)
+	{
+		return;
+	}
+
+	const int32 LayerOffset = LayerId - RecordingBaseLayer;
+	const FSlateShaderResourceProxy* Proxy = Resource.GetResourceProxy();
+
+	FPaintRecord::FOp* Op = PaintRecording->Ops.IsEmpty() ? nullptr : &PaintRecording->Ops.Last();
+	const bool bJoins = Op && Op->Kind == FPaintRecord::FOp::EKind::Verts && Op->Proxy == Proxy
+		&& Op->LayerOffset == LayerOffset && Op->Effect == Effect && Op->Flags == Flags
+		&& Op->Vertices.Num() + Vertices.Num() <= int32(TNumericLimits<SlateIndex>::Max());
+	if (!bJoins)
+	{
+		Op = &PaintRecording->Ops.AddDefaulted_GetRef();
+		Op->Kind = FPaintRecord::FOp::EKind::Verts;
+		Op->Resource = Resource;
+		Op->Proxy = Proxy;
+		Op->LayerOffset = LayerOffset;
+		Op->Effect = Effect;
+		Op->Flags = Flags;
+	}
+
+	const SlateIndex Base = SlateIndex(Op->Vertices.Num());
+	Op->Vertices.Append(Vertices);
+	Op->Indices.Reserve(Op->Indices.Num() + Indices.Num());
+	for (const SlateIndex Index : Indices)
+	{
+		Op->Indices.Add(SlateIndex(Base + Index));
+	}
+	PaintRecording->MaxLayerOffset = FMath::Max(PaintRecording->MaxLayerOffset, LayerOffset);
+}
+
+void FFolioRenderInterface::RecordClip(const bool bPush, const FSlateRect& Clip)
+{
+	if (!PaintRecording || !PaintRecording->bValid)
+	{
+		return;
+	}
+
+	FPaintRecord::FOp& Op = PaintRecording->Ops.AddDefaulted_GetRef();
+	Op.Kind = bPush ? FPaintRecord::FOp::EKind::PushClip : FPaintRecord::FOp::EKind::PopClip;
+	Op.Clip = Clip;
+}
+
+bool FFolioRenderInterface::CanReplay(const FPaintRecord& Record, const uint64 Revision, const FGeometry& InGeometry,
+	const FIntPoint InContextSize, const float InAlpha) const
+{
+	return Record.bValid && Record.Revision == Revision && Record.TextureEpoch == TextureEpoch
+		&& Record.ContextSize == InContextSize && Record.Alpha == FMath::Clamp(InAlpha, 0.0f, 1.0f)
+		&& Record.Transform == InGeometry.GetAccumulatedRenderTransform();
+}
+
+int32 FFolioRenderInterface::ReplayPaint(const FPaintRecord& Record, FSlateWindowElementList& OutElementList,
+	const int32 InLayerId) const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_ReplayPaint);
+
+	for (const FPaintRecord::FOp& Op : Record.Ops)
+	{
+		switch (Op.Kind)
+		{
+		case FPaintRecord::FOp::EKind::Verts:
+			FSlateDrawElement::MakeCustomVerts(OutElementList, InLayerId + Op.LayerOffset, Op.Resource, Op.Vertices,
+				Op.Indices, nullptr, 0, 0, Op.Effect, Op.Flags);
+			break;
+		case FPaintRecord::FOp::EKind::PushClip:
+			OutElementList.PushClip(FSlateClippingZone(Op.Clip));
+			break;
+		case FPaintRecord::FOp::EKind::PopClip:
+			OutElementList.PopClip();
+			break;
+		}
+	}
+	return InLayerId + Record.MaxLayerOffset;
 }
 
 //
@@ -1107,6 +1224,7 @@ void FFolioRenderInterface::ReleaseBrushesOnGameThread()
 	if (IsInGameThread() && !BrushesForGameThread.IsEmpty())
 	{
 		BrushesForGameThread.Reset();
+		++TextureEpoch;
 	}
 }
 
@@ -1352,6 +1470,8 @@ UTexture* FFolioRenderInterface::ResolveFillTexture(const std::string& Path)
 
 void FFolioRenderInterface::ReleaseTexture(const Rml::TextureHandle Handle)
 {
+	++TextureEpoch;
+
 	// A dynamic brush releases its own Slate resource once the last reference to it goes.
 	KeepBrushForGameThread(Handle);
 	Textures.Remove(Handle);
@@ -1417,6 +1537,7 @@ void FFolioRenderInterface::ApplyClipping()
 	{
 		ElementList->PopClip();
 		bClipPushed = false;
+		RecordClip(false, FSlateRect());
 	}
 
 	const FSlateRenderTransform& ToWindow = Geometry.GetAccumulatedRenderTransform();
@@ -1453,6 +1574,7 @@ void FFolioRenderInterface::ApplyClipping()
 
 	ElementList->PushClip(FSlateClippingZone(Clip.GetValue()));
 	bClipPushed = true;
+	RecordClip(true, Clip.GetValue());
 }
 
 void FFolioRenderInterface::SetTransform(const Rml::Matrix4f* Transform)
@@ -1892,6 +2014,7 @@ void FFolioRenderInterface::BlurBackdrop(const float Sigma, const bool bOutside)
 		const FVector2f TopLeft = TransformPoint(Transform, BandOrigin);
 		const FVector2f BottomRight = TransformPoint(Transform, BandOrigin + BandSize);
 
+		SpoilRecording();
 		FSlateDrawElement::MakePostProcessBlur(*ElementList, LayerId,
 			FPaintGeometry(FVector2D(TopLeft), FVector2D(BottomRight - TopLeft), 1.0f),
 			FVector4f(float(Kernel), BandStrength, float(Target.X), float(Target.Y)), Downsample);
@@ -1922,6 +2045,7 @@ void FFolioRenderInterface::BlurBackdrop(const float Sigma, const bool bOutside)
 		{
 			ElementList->PopClip();
 			bClipPushed = false;
+			RecordClip(false, FSlateRect());
 		}
 
 		const float Right = Origin.X + Size.X;
@@ -1945,6 +2069,9 @@ void FFolioRenderInterface::CompositeLayerToSlate(const float BlurSigma,
 	const TArrayView<const Folio::FColourFilter> Colour, UTextureRenderTarget2D* Mask,
 	const TConstArrayView<Folio::FLayerPass> Passes)
 {
+	// The target is the pool's again a frame from now, so a record of this frame cannot be handed over later.
+	SpoilRecording();
+
 	FIntPoint At = LayerOrigin;
 	UTextureRenderTarget2D* Target = Layers.DetachCurrent(BlurSigma, Colour, Mask, &At, Passes);
 	if (!Target || !ElementList || !FSlateApplication::IsInitialized())
@@ -2408,6 +2535,7 @@ void FFolioRenderInterface::RetireBake(const Rml::TextureHandle Handle)
 
 	KeepBrushForGameThread(Handle);
 	Textures.Remove(Handle);
+	++TextureEpoch;
 }
 
 FFolioRenderInterface::FSpareBake* FFolioRenderInterface::TakeSpareBake(const FIntPoint Size)
@@ -2580,6 +2708,8 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 
 void FFolioRenderInterface::ReleaseShader(const Rml::CompiledShaderHandle Shader)
 {
+	++TextureEpoch;
+
 	if (const TUniquePtr<FShader>* Found = Shaders.Find(Shader); Found && Found->IsValid())
 	{
 		// A gradient's bakes are shared and counted; a shader effect's are its own.
@@ -2943,6 +3073,8 @@ Folio::FMsdfHandle FFolioRenderInterface::CreateEffectAlias(const Folio::FMsdfHa
 
 void FFolioRenderInterface::ReleaseAtlasHandle(const Folio::FMsdfHandle Handle)
 {
+	++TextureEpoch;
+
 	// Aliases hold the page by shared pointer, so dropping one leaves the texture alive as long
 	// as anything else still names it.
 	MsdfBindings.Remove(Rml::TextureHandle(Handle));

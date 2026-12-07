@@ -501,6 +501,9 @@ private:
 	 */
 	mutable TSharedPtr<struct FFolioRetainedText> RetainedText;
 
+	/** The last direct paint's Slate output, handed over again while the document has not updated. */
+	mutable TSharedPtr<struct FFolioPaintCache> PaintCache;
+
 	/** A transparent RGBA8 target of this size, for the two above. */
 	static class UTextureRenderTarget2D* MakeTarget(FIntPoint Size);
 

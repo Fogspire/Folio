@@ -782,6 +782,7 @@ bool FFolioDocumentHost::Update(const float DeltaSeconds, const float DpRatio, c
 	// during the context update, or on another thread meanwhile, carries over to the next frame.
 	const uint32 Seen = DirtySerial.load();
 
+	RenderRevision.fetch_add(1, std::memory_order_acq_rel);
 	Context->Update();
 	Machines.Tick();
 	Behaviours.UpdateScrollState();

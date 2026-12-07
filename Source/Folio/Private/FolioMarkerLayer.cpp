@@ -1,6 +1,7 @@
 #include "FolioMarkerLayer.h"
 
 #include "FolioDocumentHost.h"
+#include "FolioInvalidation.h"
 #include "FolioMarkerDocument.h"
 #include "FolioModule.h"
 #include "FolioRenderInterface.h"
@@ -9,8 +10,14 @@
 
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 
 #include <RmlUi/Core/Context.h>
+
+struct FFolioMarkerPaint
+{
+	FFolioRenderInterface::FPaintRecord Record;
+};
 
 TSharedPtr<SFolioMarkerLayer> FFolioMarkerLayer::Layer;
 TWeakObjectPtr<UWorld> FFolioMarkerLayer::AttachedTo;
@@ -69,6 +76,9 @@ int32 SFolioMarkerLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 
 	int32 Highest = LayerId;
 
+	static const IConsoleVariable* Replay = IConsoleManager::Get().FindConsoleVariable(TEXT("folio.Paint.Replay"));
+	const bool bReplay = Folio::InvalidationEnabled() && (!Replay || Replay->GetBool());
+
 	for (const UFolioMarkerDocument::FPlacement* Placement : Visible)
 	{
 		// The document is laid out at its authored size and placed by a transform, rather than laid
@@ -82,13 +92,32 @@ int32 SFolioMarkerLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 			FMath::Max(1, FMath::RoundToInt(Placement->Size.X)),
 			FMath::Max(1, FMath::RoundToInt(Placement->Size.Y)));
 
-		Renderer->BeginFrame(OutDrawElements, Marker, Highest, ContextSize, Placement->Opacity);
-		Placement->Host->GetContext()->Render();
-		Renderer->EndFrame();
+		if (!Placement->Paint.IsValid())
+		{
+			Placement->Paint = MakeShared<FFolioMarkerPaint>();
+		}
+
+		// A marker that has not updated, standing where it stood, is the picture it was last frame.
+		const uint64 Revision = Placement->Host->GetRenderRevision();
+		int32 MarkerHighest;
+		if (bReplay && Renderer->CanReplay(Placement->Paint->Record, Revision, Marker, ContextSize, Placement->Opacity))
+		{
+			MarkerHighest = Renderer->ReplayPaint(Placement->Paint->Record, OutDrawElements, Highest);
+		}
+		else
+		{
+			Renderer->BeginFrame(OutDrawElements, Marker, Highest, ContextSize, Placement->Opacity);
+			const bool bSettling = Placement->Paint->Record.LastPaintRevision == Revision;
+			Renderer->RecordPaint(bSettling ? &Placement->Paint->Record : nullptr, Revision);
+			Placement->Host->GetContext()->Render();
+			Renderer->EndFrame();
+			MarkerHighest = Renderer->GetMaxLayerId();
+		}
+		Placement->Paint->Record.LastPaintRevision = Revision;
 
 		// One above the last, so the next marker cannot interleave with this one. Sharing a layer
 		// would let two overlapping plates draw through each other in geometry order.
-		Highest = FMath::Max(Highest, Renderer->GetMaxLayerId()) + 1;
+		Highest = FMath::Max(Highest, MarkerHighest) + 1;
 	}
 
 	return Highest;

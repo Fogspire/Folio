@@ -284,6 +284,9 @@ public:
 		float Opacity = 1.0f;
 		int32 SortOrder = 0;
 		int32 PlayerIndex = 0;
+
+		/** The marker's last paint, handed to Slate again while the document and its placement are unchanged. */
+		mutable TSharedPtr<struct FFolioMarkerPaint> Paint;
 	};
 
 	/** Null when the marker did not draw this frame. */

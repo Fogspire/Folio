@@ -48,6 +48,63 @@ public:
 		FIntPoint InContextSize, float InAlpha = 1.0f);
 
 	/**
+	 * What one document's paint handed to Slate, kept so an unchanged document can hand it over again
+	 * without RmlUi walking and drawing it. Owned by whoever paints the document.
+	 */
+	struct FPaintRecord
+	{
+		struct FOp
+		{
+			enum class EKind : uint8 { Verts, PushClip, PopClip } Kind = EKind::Verts;
+			FSlateResourceHandle Resource;
+			const FSlateShaderResourceProxy* Proxy = nullptr;
+			int32 LayerOffset = 0;
+			ESlateDrawEffect Effect = ESlateDrawEffect::None;
+			ESlateBatchDrawFlag Flags = ESlateBatchDrawFlag::None;
+			TArray<FSlateVertex> Vertices;
+			TArray<SlateIndex> Indices;
+			FSlateRect Clip;
+		};
+
+		TArray<FOp> Ops;
+		int32 MaxLayerOffset = 0;
+
+		/** What the paint depended on. A replay is only the same picture when all of it matches. */
+		uint64 Revision = 0;
+		uint64 TextureEpoch = 0;
+		/**
+		 * The revision the previous paint saw. A document still at it has gone a frame without updating and
+		 * is worth recording; one that updates every frame would only pay for copies it never hands over.
+		 */
+		uint64 LastPaintRevision = ~uint64(0);
+		FSlateRenderTransform Transform;
+		FIntPoint ContextSize = FIntPoint::ZeroValue;
+		float Alpha = 1.0f;
+		bool bValid = false;
+
+		void Reset()
+		{
+			Ops.Reset();
+			MaxLayerOffset = 0;
+			bValid = false;
+		}
+	};
+
+	/**
+	 * Records the Slate output of the frame BeginFrame opens into Record, alongside drawing it. The record
+	 * comes out invalid if the frame drew anything that cannot be handed over again: a layer composite or a
+	 * blur, whose targets are only good for this frame.
+	 */
+	void RecordPaint(FPaintRecord* Record, uint64 Revision);
+
+	/** Whether Record still shows what painting a document at this revision, geometry and alpha would. */
+	bool CanReplay(const FPaintRecord& Record, uint64 Revision, const FGeometry& InGeometry, FIntPoint InContextSize,
+		float InAlpha) const;
+
+	/** Hands a valid record to Slate again at LayerId. Returns the highest layer it used. */
+	int32 ReplayPaint(const FPaintRecord& Record, FSlateWindowElementList& OutElementList, int32 InLayerId) const;
+
+	/**
 	 * Records the following render calls into a draw list instead of drawing them.
 	 *
 	 * What a world-space document needs: the same geometry, in the same neutral form the layer path
@@ -643,6 +700,19 @@ private:
 
 	/** Reused every draw call so a frame of UI does not allocate per element. */
 	TArray<FSlateVertex> ScratchVertices;
+
+	/** The record the current frame is copied into, if any, and the Slate layer it started on. */
+	FPaintRecord* PaintRecording = nullptr;
+	int32 RecordingBaseLayer = 0;
+
+	/** Bumped whenever a texture is released, which a recorded draw may name. */
+	uint64 TextureEpoch = 0;
+
+	/** Adds a draw to the record, joining the previous one when Slate would batch them together anyway. */
+	void RecordVerts(const FSlateResourceHandle& Resource, ESlateDrawEffect Effect, ESlateBatchDrawFlag Flags,
+		const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices);
+	void RecordClip(bool bPush, const FSlateRect& Clip);
+	void SpoilRecording();
 
 	/**
 	 * A 1x1 white texture, for the geometry RmlUi draws with no texture of its own, which is

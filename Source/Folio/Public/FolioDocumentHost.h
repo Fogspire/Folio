@@ -159,6 +159,12 @@ public:
 	 */
 	bool IsLaidOut() const { return bLaidOut; }
 
+	/**
+	 * Counts the updates that ran. A paint recorded at one revision is the picture until the next, which is
+	 * what lets an unchanged document hand its last paint to Slate again instead of drawing it.
+	 */
+	uint64 GetRenderRevision() const { return RenderRevision.load(std::memory_order_acquire); }
+
 	/** Polled sources are read here even when the update is skipped, so one still reports a change. */
 	void TickDataModels();
 
@@ -224,6 +230,8 @@ private:
 
 	Rml::Context* Context = nullptr;
 	Rml::ElementDocument* Document = nullptr;
+
+	std::atomic<uint64> RenderRevision{ 0 };
 	FString DocumentPath;
 	TWeakObjectPtr<const UObject> Referencer;
 	FIntPoint Size = FIntPoint(1920, 1080);

@@ -1,0 +1,61 @@
+<rml>
+<head>
+	<title>small text</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			Body text at the sizes hinting is for. Render it at several ratios, and again with
+			--hint-below 0, and compare zoomed crops: hinted stems keep one width from letter to
+			letter and line to line, and nothing reflows between the two renders, because both
+			paths lay out with the same advances.
+
+			The right column is text the hinted path must leave on distance fields: an outline, a
+			transform, and geometricPrecision. A hard shadow stays hinted.
+		*/
+		@font-face { font-family: "Noto Sans Hebrew"; src: url(fonts/NotoSansHebrew-Regular.ttf); }
+		body
+		{
+			font-family: Inter;
+			color: #e8e8f0;
+			background-color: #16161c;
+			padding: 16dp;
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
+			display: flex;
+			flex-direction: row;
+		}
+
+		.column { flex: 1 1 0; padding-right: 16dp; }
+		.light { background-color: #f4f1ea; color: #1c1c22; padding: 8dp; margin-top: 8dp; }
+		p { display: block; margin-bottom: 6dp; }
+		.s12 { font-size: 12dp; }
+		.s13 { font-size: 13dp; }
+		.s14 { font-size: 14dp; }
+		.shadow { font-effect: shadow(1dp 1dp #000000); }
+		.outline { font-effect: outline(1dp #000000); }
+		.scaled { transform: scale(1.0); }
+		.precise { text-rendering: geometricPrecision; }
+	</style>
+</head>
+<body>
+	<div class="column">
+		<p id="p12" class="s12">12dp. The quick brown fox jumps over the lazy dog, illumination 1234567890.</p>
+		<p id="p13" class="s13">13dp. The quick brown fox jumps over the lazy dog, illumination 1234567890.</p>
+		<p id="p14" class="s14">14dp. The quick brown fox jumps over the lazy dog, illumination 1234567890.</p>
+		<p class="s13">Minimum illumination: hill, mill, lilt, fill. Hamburgefonstiv.</p>
+		<div class="light">
+			<p class="s12">12dp dark on light. The quick brown fox jumps over the lazy dog.</p>
+			<p class="s13">13dp dark on light. Minimum illumination: hill, mill, lilt, fill.</p>
+			<p class="s14">14dp dark on light. Hamburgefonstiv 1234567890.</p>
+		</div>
+	</div>
+	<div class="column">
+		<p class="s13 shadow">13dp with a hard shadow, still hinted.</p>
+		<p class="s13 outline">13dp with an outline, on fields.</p>
+		<p class="s13 scaled">13dp under a transform, on fields.</p>
+		<p class="s13 precise">13dp, text-rendering: geometricPrecision, on fields.</p>
+		<p class="s13" dir="rtl">שלום עולם, 13dp עברית קטנה.</p>
+	</div>
+</body>
+</rml>

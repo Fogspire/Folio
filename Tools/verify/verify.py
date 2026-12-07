@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,21 @@ SHOTS = (
     ("path_dash.rml", "640x540", "2"),
     ("path_styles.rml", "2040x1440", "2"),
     ("scale_styles.rml", "2040x1120", "2"),
+    ("bidi.rml", "1400x760", "1"),
+    ("small_text.rml", "1000x300", "1"),
+    ("small_text.rml", "1000x300", "2"),
+)
+
+# Typed into tests/bidi_input.rml's right-to-left field, with the value and caret (in characters)
+# expected after each key. The arrows move the way they point; backspace and delete stay logical.
+BIDI_INPUT_STEPS = (
+    ("home", "\u05e9\u05dc\u05d5\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "0-0"),
+    ("delete", "\u05dc\u05d5\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "0-0"),
+    ("left", "\u05dc\u05d5\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "1-1"),
+    ("left", "\u05dc\u05d5\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "2-2"),
+    ("backspace", "\u05dc\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "1-1"),
+    ("end", "\u05dc\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "17-17"),
+    ("shift+right", "\u05dc\u05dd 123 world \u05e2\u05d5\u05dc\u05dd", "16-17"),
 )
 
 DEVICE_CASES = (("keyboard", "south"), ("mouse", "south"), ("gamepad", "south"), ("gamepad", "east"))
@@ -75,7 +91,7 @@ class Harness:
     def run(self, arguments: list[str]) -> subprocess.CompletedProcess:
         # uipreview reports on stderr by design, so its output is captured rather than treated as a
         # failure signal. The exit code is what says whether it worked.
-        return subprocess.run([str(self.preview), *arguments], capture_output=True, text=True)
+        return subprocess.run([str(self.preview), *arguments], capture_output=True, encoding="utf-8", errors="replace")
 
 
 def read_json(path: pathlib.Path):
@@ -97,6 +113,8 @@ def all_lines(report_data) -> list[str]:
 
 
 def main() -> int:
+    # Hebrew and Arabic reach the console in failure messages, which a Windows code page cannot print.
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", help="the Folio repository root")
@@ -309,6 +327,74 @@ def main() -> int:
                 harness.fail(f"{label} - {'; '.join(wrong)}")
             else:
                 harness.ok(label)
+
+    # --- Bidirectional text -----------------------------------------------------------------
+
+    # Run order is a fact about positions, so it is checked from the metrics rather than the image.
+    print("Bidirectional text")
+    bidi_report = out / "bidi@1.metrics.json"
+    if not bidi_report.is_file():
+        harness.fail("missing bidi@1.metrics.json")
+    else:
+        entries = {}
+        for entry in read_json(bidi_report)["text"]:
+            entries.setdefault(entry["path"], []).append(entry)
+
+        def pieces(path: str) -> list:
+            return [line for entry in entries.get(path, []) for line in entry["lines"]]
+
+        he = pieces("#he")
+        if len(he) < 3 or not all(he[i]["x"] > he[i + 1]["x"] for i in (0,)):
+            harness.fail(f"#he: a right-to-left paragraph should start at the right, got {[(l['text'], l['x']) for l in he]}")
+        else:
+            right = max(line["x"] + line["width"] for line in he)
+            rect = entries["#he"][0]["rect"]
+            if abs((rect[0] + rect[2]) - right) > 8:
+                harness.fail(f"#he: text-align start should reach the right edge {rect[0] + rect[2]}, ends at {right}")
+            else:
+                harness.ok("a right-to-left paragraph runs from the right, numbers left of the words before them")
+
+        mixed = pieces("#mixed")
+        if [line["text"] for line in mixed][:3] != ["The title is ", "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd", " (Hello World), 2024."]:
+            harness.fail(f"#mixed: Hebrew inside English should be one piece in place, got {[l['text'] for l in mixed]}")
+        else:
+            harness.ok("Hebrew inside English keeps its place")
+
+        span = pieces("#cross > span:nth-of-type(1)")
+        outside = [line for line in pieces("#cross") if line["text"] == " \u05d3\u05d4\u05d5"]
+        hebrew_in_span = [line for line in span if line["text"] == "\u05d0\u05d1\u05d2"]
+        if not outside or not hebrew_in_span or not hebrew_in_span[0]["x"] > outside[0]["x"]:
+            harness.fail("#cross: the span's Hebrew should be drawn right of the Hebrew that follows the span")
+        else:
+            harness.ok("a run crossing an element reorders across it")
+
+    input_doc = tests_dir / "bidi_input.rml"
+    if not input_doc.is_file():
+        harness.fail("missing bidi_input.rml")
+    else:
+        keys = ",".join(step for step, _, _ in BIDI_INPUT_STEPS)
+        result = harness.run([str(input_doc), "--size", "700x480", "--dp-ratio", "1", "--no-assets-wanted", "--keys", keys])
+        reported = re.findall(r'value="(.*?)" selection=(\d+-\d+)', result.stdout)
+        expected = [(value, selection) for _, value, selection in BIDI_INPUT_STEPS]
+        if reported != expected:
+            harness.fail(f"right-to-left text input: expected {expected}, got {reported}")
+        else:
+            harness.ok("right-to-left text input: arrows, backspace, delete and selection")
+
+    # Advances accumulate unrounded and opsz follows the size in dp, so a paragraph breaks into the same
+    # lines at both ratios.
+    for stem in ("typography", "bidi"):
+        one, two = out / f"{stem}@1.metrics.json", out / f"{stem}@2.metrics.json"
+        if not one.is_file() or not two.is_file():
+            harness.fail(f"missing {stem} metrics at both ratios")
+            continue
+        lines_one = [[line["text"] for line in entry["lines"]] for entry in read_json(one)["text"]]
+        lines_two = [[line["text"] for line in entry["lines"]] for entry in read_json(two)["text"]]
+        moved = sum(1 for a, b in zip(lines_one, lines_two) if a != b)
+        if moved:
+            harness.fail(f"{stem}: {moved} elements break into different lines at dp ratio 1 and 2")
+        else:
+            harness.ok(f"{stem} breaks the same at dp ratio 1 and 2")
 
     # --- Path hit testing -------------------------------------------------------------------
 

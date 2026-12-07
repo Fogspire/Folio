@@ -2896,7 +2896,8 @@ FFolioRenderInterface::FMsdfBinding* FFolioRenderInterface::ResolveMsdfBinding(c
 	const FVector2f PageSize(static_cast<float>(Texture->GetSizeX()), static_cast<float>(Texture->GetSizeY()));
 
 	FVector4f Field, Effect;
-	PackMsdfParameters(Binding, Field, Effect);
+	// Slate converts vertex colour to linear and blends in linear light, so hinted coverage needs no correction here.
+	PackMsdfParameters(Binding, Field, Effect, /*bLinearTarget*/ true);
 
 	Instance->SetTextureParameterValue(TEXT("Atlas"), Binding.Page->Texture.Get());
 	Instance->SetScalarParameterValue(TEXT("UnitRangeX"), Field.X);

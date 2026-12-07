@@ -15,7 +15,10 @@
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "SceneView.h"
 
 TArray<UFolioMarkerDocument*> UFolioMarkerDocument::LiveMarkers;
 
@@ -156,6 +159,62 @@ void UFolioMarkerDocument::TickComponent(const float DeltaTime, const ELevelTick
 namespace
 {
 	/**
+	 * UGameplayStatics::ProjectWorldToScreen, with the view's projection worked out once a frame for every
+	 * marker rather than once each. Recomputed whenever the frame, the player, the camera's view or the
+	 * viewport's size differ, so a camera that moves between two markers' ticks is still followed.
+	 */
+	bool ProjectWorldToScreen(APlayerController* Controller, const FVector& WorldPosition, FVector2D& OutScreen)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FolioMarkerDocument::ProjectWorldToScreen);
+
+		OutScreen = FVector2D::ZeroVector;
+		ULocalPlayer* const Player = Controller ? Controller->GetLocalPlayer() : nullptr;
+		if (!Player || !Player->ViewportClient || !Player->ViewportClient->Viewport || !Controller->PlayerCameraManager)
+		{
+			return UGameplayStatics::ProjectWorldToScreen(Controller, WorldPosition, OutScreen);
+		}
+
+		struct FCached
+		{
+			uint64 Frame = ~uint64(0);
+			TWeakObjectPtr<ULocalPlayer> Player;
+			FMinimalViewInfo View;
+			FIntPoint ViewportSize = FIntPoint::ZeroValue;
+			bool bValid = false;
+			FMatrix ViewProjection;
+			FIntRect ViewRect;
+		};
+		static FCached Cached;
+
+		const FMinimalViewInfo& View = Controller->PlayerCameraManager->GetCameraCacheView();
+		const FIntPoint ViewportSize = Player->ViewportClient->Viewport->GetSizeXY();
+		if (Cached.Frame != GFrameCounter || Cached.Player.Get() != Player || Cached.ViewportSize != ViewportSize
+			|| !Cached.View.Equals(View))
+		{
+			Cached.Frame = GFrameCounter;
+			Cached.Player = Player;
+			Cached.View = View;
+			Cached.ViewportSize = ViewportSize;
+
+			FSceneViewProjectionData Projection;
+			Cached.bValid = Player->GetProjectionData(Player->ViewportClient->Viewport, Projection);
+			if (Cached.bValid)
+			{
+				Cached.ViewProjection = Projection.ComputeViewProjectionMatrix();
+				Cached.ViewRect = Projection.GetConstrainedViewRect();
+			}
+		}
+
+		if (!Cached.bValid)
+		{
+			return false;
+		}
+
+		const bool bInFront = FSceneView::ProjectWorldToScreen(WorldPosition, Cached.ViewRect, Cached.ViewProjection, OutScreen);
+		return bInFront && Controller->PostProcessWorldToScreen(WorldPosition, OutScreen, /*bPlayerViewportRelative*/ false);
+	}
+
+	/**
 	 * How far through a distance band a marker is: 1 before it starts, 0 at the end.
 	 *
 	 * An end of zero, or one that is not past the start, means there is no band and nothing happens.
@@ -238,7 +297,7 @@ bool UFolioMarkerDocument::Project(float& OutOpacity)
 	ApplyTransition(DistanceTransition, DistanceAlpha, TransitionScale, OutOpacity, TransitionScaleFactor);
 
 	FVector2D Screen = FVector2D::ZeroVector;
-	const bool bInFront = UGameplayStatics::ProjectWorldToScreen(Controller, Location, Screen);
+	const bool bInFront = ProjectWorldToScreen(Controller, Location, Screen);
 
 	// Viewport pixels in, dp out. Everything below is in dp because that is what the document is laid
 	// out in, and mixing the two is the mistake this exists to stop a game making.

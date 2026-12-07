@@ -5,6 +5,7 @@
 	<style>
 		body { width: 100%; height: 100%; color: #e0e0e0; }
 		path { display: block; position: absolute; left: 0dp; top: 0dp; width: 200dp; height: 100dp; path-width: 4dp; }
+		.not-a-gradient { path-fill: image(nothing.png); }
 	</style>
 </head>
 <body>
@@ -13,5 +14,6 @@
 	<path d="10 10 L 20 20"/>
 	<path d="M 10 50 A 5 5 0 2 1 40 50"/>
 	<path viewbox="0 0 10" d="M 0 0 L 10 10"/>
+	<path class="not-a-gradient" d="M 0 0 h 10 v 10 z"/>
 </body>
 </rml>

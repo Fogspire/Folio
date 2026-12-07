@@ -2,6 +2,7 @@
 
 #include "FolioGradient.h"
 
+#include "FolioCore/FolioEdgeSkirt.h"
 #include "FolioCore/FolioShaderEffects.h"
 #include "FolioColourShader.h"
 #include "FolioMaskShader.h"
@@ -95,6 +96,9 @@ public:
 		 * offsets rather than coordinates, so this is true there too and means nothing.
 		 */
 		bool bTiles = false;
+
+		/** A background's or border's antialiasing skirt, placed per draw under a transform that distorts it. */
+		std::vector<Folio::EdgeSkirt::FVertex> Skirt;
 	};
 
 	/** One glyph run, kept in the document's own space until there is a screen to put it on. */
@@ -417,12 +421,12 @@ private:
 
 	void DrawGeometry(const FCompiledGeometry& Compiled, Rml::Vector2f Translation,
 		const FSlateResourceHandle& Resource, const FVector2f UvScale, bool bStraightAlpha = false,
-		bool bTiles = false, bool bTextureStraightAlpha = false);
+		bool bTiles = false, bool bTextureStraightAlpha = false, FVector2f UvOrigin = FVector2f::ZeroVector);
 
 	/** The texture for a gradient at this size, generated on first use and cached. */
 	/** The baked gradient for a box size. Returns the record rather than the Slate handle alone, because
 	 *  the recording path needs the UTexture and the Slate path needs the handle. */
-	const FTexture* GetGradientTexture(Rml::CompiledShaderHandle Shader, FVector2f BoxSize);
+	const FTexture* GetGradientTexture(Rml::CompiledShaderHandle Shader, FVector2f BoxOrigin, FVector2f BoxSize);
 
 	Rml::TextureHandle GetTransparentTexture();
 
@@ -433,7 +437,7 @@ private:
 		Folio::FShaderEffect Effect;
 		/** The element box, in pixels, as RmlUi reported it when the shader was compiled. */
 		FIntPoint Dimensions = FIntPoint(1, 1);
-		/** One baked texture per box size the gradient is asked for. */
+		/** One baked texture per box size the gradient is asked for. A shader paints one geometry, so its box origin never changes. */
 		TMap<FIntPoint, Rml::TextureHandle> Baked;
 		/** For a gradient, the BakedGradients entries behind Baked, one use each. */
 		TArray<uint64> SharedBakes;
@@ -454,7 +458,7 @@ private:
 	TMap<uint64, FBakedGradient> BakedGradients;
 	/** Bakes no shader holds any more, oldest first. */
 	TArray<uint64> UnusedGradients;
-	static uint64 GradientKey(const Folio::FGradient& Gradient, FVector2f BoxSize, FIntPoint TextureSize);
+	static uint64 GradientKey(const Folio::FGradient& Gradient, FVector2f BoxOrigin, FVector2f BoxSize, FIntPoint TextureSize);
 	void ReleaseBakedGradient(uint64 Key);
 
 	/**
@@ -683,6 +687,24 @@ private:
 
 	/** Reused by ProjectGeometry, so a frame does not allocate per transformed element. */
 	FCompiledGeometry ProjectedScratch;
+
+	/** RmlUi's current transform as given, and whether it does more than translate. */
+	Rml::Matrix4f SkirtMatrix;
+	bool bDistorting = false;
+
+	/** Copies Source with its skirt placed for the current transform, so it stays a screen pixel wide. */
+	void WidenSkirt(const FCompiledGeometry& Source, Rml::Vector2f Translation, FCompiledGeometry& Out) const;
+
+	/** Reused by WidenSkirt. */
+	FCompiledGeometry WidenedScratch;
+
+	/**
+	 * A layer opened on Slate's path for a clip mask under a transform, which a clipping quad cannot follow.
+	 * Draws go into it with the mask as a stencil until the mask is turned off, then it composites to Slate.
+	 */
+	bool bClipLayerOpen = false;
+	void OpenClipLayer();
+	void CloseClipLayer();
 
 	uint64 NextHandle = 1;
 };

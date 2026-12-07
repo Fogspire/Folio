@@ -1,0 +1,109 @@
+From: Folio <folio@localhost>
+Subject: [PATCH] Mark a background's antialiasing skirt so a renderer can widen it
+
+Patch 0001's skirt is one pixel wide in the element's own space, so a transform that scales or shears it
+(a skew, a rotation under scale, perspective) leaves a ramp much narrower or wider than a screen pixel, and a
+shallow edge steps. The generator cannot know the transform; the renderer can.
+
+Each skirt vertex now carries the angles of the outward normals of the two edges meeting at it in its texture
+coordinates, the first offset by MeshUtilities::BackgroundSkirtMarker, and GetBackgroundAntialiasWidth reads
+back the width it was offset by. Positions are unchanged, so a renderer that ignores the marker draws exactly
+what it did before. Backgrounds and borders are untextured, so nothing reads those coordinates otherwise.
+
+A uniform closed border also gets a skirt of no width on its inner boundary, marked with the marker negated, so
+the edge against the background can be antialiased under a transform. Untransformed it draws nothing.
+
+Removable with 0001.
+
+--- a/Include/RmlUi/Core/MeshUtilities.h
++++ b/Include/RmlUi/Core/MeshUtilities.h
+@@ -58,6 +58,13 @@
+ 	/// multisampling, which a renderer compositing straight into a swapchain cannot do.
+ 	/// @param[in] width One rendered pixel expressed in geometry units, or zero to disable.
+ 	static void SetBackgroundAntialiasWidth(float width);
++	static float GetBackgroundAntialiasWidth();
++
++	/// A skirt vertex's texture coordinates carry the angles of the normals of the two edges meeting at it, pointing the
++	/// way the skirt extends, the first offset by this, so a renderer can keep the skirt one pixel wide under a
++	/// transform. Its colour is fully transparent. Offset by +marker it lies the antialias width out along the normals'
++	/// bisector; offset by -marker it lies on the boundary, a skirt of no width until a renderer widens it.
++	static constexpr float BackgroundSkirtMarker = 1024.f;
+ 
+ private:
+ 	MeshUtilities() = delete;
+--- a/Source/Core/GeometryBackgroundBorder.h
++++ b/Source/Core/GeometryBackgroundBorder.h
+@@ -73,7 +73,8 @@
+ 
+ 	/// Softens a closed boundary so it does not depend on renderer multisampling. The ring is given
+ 	/// as indices into the vertex list, in order around the shape.
+-	void AntialiasRing(const Vector<int>& ring);
++	/// An inward skirt is generated with no width, so it draws nothing until a renderer widens it under a transform.
++	void AntialiasRing(const Vector<int>& ring, bool inward = false);
+ 
+ 	// -- Border --
+ 	// All draw operations place the first and last vertices in the following manner.
+--- a/Source/Core/GeometryBackgroundBorder.cpp
++++ b/Source/Core/GeometryBackgroundBorder.cpp
+@@ -14,6 +14,11 @@
+ void MeshUtilities::SetBackgroundAntialiasWidth(float width)
+ {
+ 	g_background_antialias_width = Math::Max(width, 0.f);
++}
++
++float MeshUtilities::GetBackgroundAntialiasWidth()
++{
++	return g_background_antialias_width;
+ }
+ 
+ GeometryBackgroundBorder::GeometryBackgroundBorder(Vector<Vertex>& vertices, Vector<int>& indices) : vertices(vertices), indices(indices) {}
+@@ -184,6 +189,12 @@
+ 				ring[i] = offset_vertices + 2 * i + 1;
+ 
+ 			AntialiasRing(ring);
++
++			// The inner boundary meets the background. Untransformed it stays a hard edge; the skirt opens under a transform.
++			for (int i = 0; i < count; i++)
++				ring[i] = offset_vertices + 2 * i;
++
++			AntialiasRing(ring, true);
+ 		}
+ 	}
+ }
+@@ -253,7 +264,7 @@
+ 	}
+ }
+ 
+-void GeometryBackgroundBorder::AntialiasRing(const Vector<int>& ring)
++void GeometryBackgroundBorder::AntialiasRing(const Vector<int>& ring, bool inward)
+ {
+ 	// Corners are a fan of hard-edged triangles, so without this they alias unless the whole
+ 	// surface is multisampled. A renderer drawing UI straight into a composited swapchain has no
+@@ -294,11 +305,25 @@
+ 		const Vector2f previous = outer[(i + count - 1) % count];
+ 		const Vector2f next = outer[(i + 1) % count];
+ 
+-		Vector2f outward = edge_normal(previous, outer[i]) + edge_normal(outer[i], next);
++		const float direction = inward ? -1.f : 1.f;
++		Vector2f normal_in = edge_normal(previous, outer[i]) * direction;
++		Vector2f normal_out = edge_normal(outer[i], next) * direction;
++		Vector2f outward = normal_in + normal_out;
+ 		const float length = Math::SquareRoot(outward.x * outward.x + outward.y * outward.y);
+ 
+-		vertices[offset_skirt + i].position = length > 0.0001f ? outer[i] + (outward / length) * width : outer[i];
++		vertices[offset_skirt + i].position = length > 0.0001f && !inward ? outer[i] + (outward / length) * width : outer[i];
+ 		vertices[offset_skirt + i].colour = transparent;
++
++		if (length > 0.0001f)
++		{
++			// A degenerate edge has no normal, so the other one stands for both.
++			if (normal_in == Vector2f(0.f))
++				normal_in = normal_out;
++			if (normal_out == Vector2f(0.f))
++				normal_out = normal_in;
++			const float marker = inward ? -MeshUtilities::BackgroundSkirtMarker : MeshUtilities::BackgroundSkirtMarker;
++			vertices[offset_skirt + i].tex_coord = Vector2f(marker + Math::ATan2(normal_in.y, normal_in.x), Math::ATan2(normal_out.y, normal_out.x));
++		}
+ 	}
+ 
+ 	const int offset_indices = (int)indices.size();

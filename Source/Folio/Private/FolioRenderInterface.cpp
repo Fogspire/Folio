@@ -247,20 +247,26 @@ Rml::CompiledGeometryHandle FFolioRenderInterface::CompileGeometry(const Rml::Sp
 	Compiled->Vertices.Reserve(Vertices.size());
 	for (const Rml::Vertex& Vertex : Vertices)
 	{
+		// A skirt's coordinates are its edge normals, not UVs; it samples the white texture like the rest of its box.
+		const bool bSkirt = Folio::EdgeSkirt::IsMarked(Vertex);
+		const Rml::Vector2f TexCoord = bSkirt ? Rml::Vector2f(0.0f, 0.0f) : Vertex.tex_coord;
+
 		FSlateVertex& Out = Compiled->Vertices.AddDefaulted_GetRef();
 		Out.Position = ToVector2f(Vertex.position);
-		Out.TexCoords[0] = Vertex.tex_coord.x;
-		Out.TexCoords[1] = Vertex.tex_coord.y;
+		Out.TexCoords[0] = TexCoord.x;
+		Out.TexCoords[1] = TexCoord.y;
 		Out.TexCoords[2] = 1.0f;
 		Out.TexCoords[3] = 1.0f;
-		Out.MaterialTexCoords = FVector2f(Vertex.tex_coord.x, Vertex.tex_coord.y);
+		Out.MaterialTexCoords = FVector2f(TexCoord.x, TexCoord.y);
 		Out.Color = ToSlateColor(Vertex.colour);
 
-		Compiled->bTiles |= Vertex.tex_coord.x < -UnitSquareTolerance
-			|| Vertex.tex_coord.x > 1.0f + UnitSquareTolerance
-			|| Vertex.tex_coord.y < -UnitSquareTolerance
-			|| Vertex.tex_coord.y > 1.0f + UnitSquareTolerance;
+		Compiled->bTiles |= TexCoord.x < -UnitSquareTolerance
+			|| TexCoord.x > 1.0f + UnitSquareTolerance
+			|| TexCoord.y < -UnitSquareTolerance
+			|| TexCoord.y > 1.0f + UnitSquareTolerance;
 	}
+
+	Folio::EdgeSkirt::Collect(Vertices, Folio::EdgeSkirt::CurrentWidth(), Compiled->Skirt);
 
 	Compiled->Indices.Reserve(Indices.size());
 	for (const int Index : Indices)
@@ -404,6 +410,20 @@ void FFolioRenderInterface::ProjectGeometry(const FCompiledGeometry& Source, con
 	}
 }
 
+void FFolioRenderInterface::WidenSkirt(const FCompiledGeometry& Source, const Rml::Vector2f Translation,
+	FCompiledGeometry& Out) const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_WidenSkirt);
+
+	Out.Vertices = Source.Vertices;
+	Out.Indices = Source.Indices;
+	Out.bTiles = Source.bTiles;
+	for (const Folio::EdgeSkirt::FVertex& Skirt : Source.Skirt)
+	{
+		Out.Vertices[Skirt.Index].Position = ToVector2f(Folio::EdgeSkirt::Place(Skirt, SkirtMatrix, Translation));
+	}
+}
+
 void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Handle,
 	const Rml::Vector2f Translation, const Rml::TextureHandle Texture)
 {
@@ -422,6 +442,11 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 
 	Rml::Vector2f At = Translation;
 	const FCompiledGeometry* Drawn = Found->Get();
+	if (bDistorting && Texture == 0 && !Drawn->Skirt.empty())
+	{
+		WidenSkirt(*Drawn, Translation, WidenedScratch);
+		Drawn = &WidenedScratch;
+	}
 	if (bProjective)
 	{
 		ProjectGeometry(*Drawn, Translation, ProjectedScratch);
@@ -549,7 +574,7 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 
 void FFolioRenderInterface::DrawGeometry(const FCompiledGeometry& Compiled, const Rml::Vector2f Translation,
 	const FSlateResourceHandle& Resource, const FVector2f UvScale, const bool bStraightAlpha,
-	const bool bTiles, const bool bTextureStraightAlpha)
+	const bool bTiles, const bool bTextureStraightAlpha, const FVector2f UvOrigin)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_DrawGeometry);
 	SCOPE_CYCLE_COUNTER(STAT_FolioDrawGeometry);
@@ -592,8 +617,8 @@ void FFolioRenderInterface::DrawGeometry(const FCompiledGeometry& Compiled, cons
 
 		// A shader's geometry carries pixel offsets inside the element box rather than UVs,
 		// so the gradient path normalises them against the box it baked the texture for.
-		Out.TexCoords[0] = Source.TexCoords[0] * UvScale.X;
-		Out.TexCoords[1] = Source.TexCoords[1] * UvScale.Y;
+		Out.TexCoords[0] = (Source.TexCoords[0] - UvOrigin.X) * UvScale.X;
+		Out.TexCoords[1] = (Source.TexCoords[1] - UvOrigin.Y) * UvScale.Y;
 		Out.MaterialTexCoords = FVector2f(Out.TexCoords[0], Out.TexCoords[1]);
 
 		// A material batch has its vertex colour decoded from sRGB by Slate's vertex shader,
@@ -1400,9 +1425,13 @@ void FFolioRenderInterface::SetTransform(const Rml::Matrix4f* Transform)
 	{
 		bHasTransform = false;
 		bProjective = false;
+		bDistorting = false;
 		RmlTransform = FSlateRenderTransform();
 		return;
 	}
+
+	SkirtMatrix = *Transform;
+	bDistorting = Folio::EdgeSkirt::Distorts(*Transform);
 
 	// rotateX or rotateY under a perspective make w vary from point to point, which no affine transform can
 	// express; ProjectGeometry does those per vertex instead.
@@ -2174,7 +2203,7 @@ Rml::CompiledShaderHandle FFolioRenderInterface::CompileShader(const Rml::String
 }
 
 const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture(
-	const Rml::CompiledShaderHandle Handle, const FVector2f BoxSize)
+	const Rml::CompiledShaderHandle Handle, const FVector2f BoxOrigin, const FVector2f BoxSize)
 {
 	const TUniquePtr<FShader>* Found = Shaders.Find(Handle);
 	if (!Found || !Found->IsValid())
@@ -2198,7 +2227,7 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture
 	}
 
 	// Shared by content, not by handle: see BakedGradients.
-	const uint64 Key = GradientKey(Shader.Gradient, BoxSize, TextureSize);
+	const uint64 Key = GradientKey(Shader.Gradient, BoxOrigin, BoxSize, TextureSize);
 	FBakedGradient& Bake = BakedGradients.FindOrAdd(Key);
 	if (Bake.Texture == 0)
 	{
@@ -2206,7 +2235,7 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture
 		SCOPE_CYCLE_COUNTER(STAT_FolioBakeDecorator);
 
 		TArray<uint8> Bgra;
-		Folio::RasterizeGradient(Shader.Gradient, BoxSize, TextureSize, Bgra);
+		Folio::RasterizeGradient(Shader.Gradient, BoxOrigin, BoxSize, TextureSize, Bgra);
 
 		Bake.Texture = RegisterPixels(Bgra.GetData(), TextureSize, TakeSpareBake(TextureSize));
 		if (Bake.Texture == 0)
@@ -2226,8 +2255,8 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture
 	return FindTexture(Bake.Texture);
 }
 
-uint64 FFolioRenderInterface::GradientKey(const Folio::FGradient& Gradient, const FVector2f BoxSize,
-	const FIntPoint TextureSize)
+uint64 FFolioRenderInterface::GradientKey(const Folio::FGradient& Gradient, const FVector2f BoxOrigin,
+	const FVector2f BoxSize, const FIntPoint TextureSize)
 {
 	// Everything the bake reads. A 64-bit hash stands in for the bytes: across the few hundred
 	// gradients a game holds at once, a collision is not a real risk.
@@ -2248,6 +2277,7 @@ uint64 FFolioRenderInterface::GradientKey(const Folio::FGradient& Gradient, cons
 	Add(Stops, sizeof(Stops));
 	Add(Gradient.StopColours.GetData(), Stops[0] * sizeof(FColor));
 	Add(Gradient.StopPositions.GetData(), Stops[1] * sizeof(float));
+	Add(&BoxOrigin, sizeof(BoxOrigin));
 	Add(&BoxSize, sizeof(BoxSize));
 	Add(&TextureSize, sizeof(TextureSize));
 	return CityHash64(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num());
@@ -2411,17 +2441,22 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 	}
 
 	// The gradient's parameters are expressed in the element box's pixel space, and so are
-	// the geometry's texture coordinates. The box size is therefore the extent of those
+	// the geometry's texture coordinates. The baked box is therefore the extent of those
 	// coordinates, not of the positions, which differ once a border radius trims the corners.
-	FVector2f Extent(Compiled.Vertices[0].TexCoords[0], Compiled.Vertices[0].TexCoords[1]);
+	// It need not start at the box's corner: a skirt or a path's stroke reaches past it.
+	FVector2f Minimum(Compiled.Vertices[0].TexCoords[0], Compiled.Vertices[0].TexCoords[1]);
+	FVector2f Maximum = Minimum;
 	for (const FSlateVertex& Vertex : Compiled.Vertices)
 	{
-		Extent = FVector2f::Max(Extent, FVector2f(Vertex.TexCoords[0], Vertex.TexCoords[1]));
+		const FVector2f TexCoord(Vertex.TexCoords[0], Vertex.TexCoords[1]);
+		Minimum = FVector2f::Min(Minimum, TexCoord);
+		Maximum = FVector2f::Max(Maximum, TexCoord);
 	}
 
-	const FVector2f BoxSize(FMath::Max(Extent.X, 1.0f), FMath::Max(Extent.Y, 1.0f));
+	const FVector2f BoxOrigin = Minimum;
+	const FVector2f BoxSize(FMath::Max(Maximum.X - Minimum.X, 1.0f), FMath::Max(Maximum.Y - Minimum.Y, 1.0f));
 
-	const FTexture* Entry = GetGradientTexture(Shader, BoxSize);
+	const FTexture* Entry = GetGradientTexture(Shader, BoxOrigin, BoxSize);
 	if (!Entry)
 	{
 		return;
@@ -2444,7 +2479,7 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 
 		for (FFolioUIVertex& Vertex : Draw.Vertices)
 		{
-			Vertex.UV /= BoxSize;
+			Vertex.UV = (Vertex.UV - BoxOrigin) / BoxSize;
 		}
 
 		if (DrawList)
@@ -2461,7 +2496,8 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 	}
 
 	ApplyClipping();
-	DrawGeometry(Compiled, At, Entry->Handle, FVector2f(1.0f / BoxSize.X, 1.0f / BoxSize.Y));
+	DrawGeometry(Compiled, At, Entry->Handle, FVector2f(1.0f / BoxSize.X, 1.0f / BoxSize.Y), /*bStraightAlpha*/ false,
+		/*bTiles*/ false, /*bTextureStraightAlpha*/ false, BoxOrigin);
 }
 
 void FFolioRenderInterface::ReleaseShader(const Rml::CompiledShaderHandle Shader)

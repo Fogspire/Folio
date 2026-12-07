@@ -20,6 +20,17 @@ The stroke is drawn in `color`. For a filled shape with no outline:
 
 Every path above is in `examples/path_styles.rml`, with its data in `UI/mock/path_styles.json`.
 
+## Gradients
+
+`path-fill` and `path-stroke` take the same gradients as `decorator`: `linear-gradient`, `radial-gradient`, `conic-gradient` and their `repeating-` forms.
+
+```css
+.gauge { path-width: 10dp; path-cap: round; path-stroke: linear-gradient(to right, #40e0f0, #f040c0); }
+.badge { path-fill: radial-gradient(circle at 50% 40%, #ffffff, #f0a040 40%, #301808); }
+```
+
+The gradient is laid out over the content box, as a decorator's is over its element. A gauge's arc is shaded by where it is in the box, and its colours stay in place as the arc grows. `Tools/uipreview/tests/path_paint.rml` has one of each.
+
 ## Attributes
 
 | | |
@@ -61,20 +72,22 @@ Two transforms build path data for a gauge, with angles in degrees clockwise fro
 - **`'arc' needs 5 arguments in brackets`:** the transform was given too few. Both take `cx, cy, r, start, end`.
 - **The stroke is cut off at the edge of a view box:** it is not clipped; the half outside the box is drawn. Something else covers it, or the view box is tighter than the stroke.
 - **The stroke stays the same width when the view box scales the shape:** `path-width` is a length, and the view box scales only coordinates. Scale the element with `transform` to scale both.
+- **`<path> path-fill takes a colour or a linear, radial or conic gradient`:** the value is another decorator, such as `image(...)`, or the name of an `@decorator`. Write the gradient itself in the property.
 
 ## Properties
 
 | | Default | |
 |---|---|---|
 | `color` | inherited | The stroke's colour. Transitions like any colour. |
-| `path-fill` | `transparent` | The fill's colour. Open subpaths are closed for the fill, which is drawn under the stroke. |
+| `path-stroke` | `none` | A gradient for the stroke. With `none` the stroke is drawn in `color`. |
+| `path-fill` | `transparent` | The fill's colour or gradient. Open subpaths are closed for the fill, which is drawn under the stroke. |
 | `path-width` | `1dp` | 0 for a fill with no outline. Thinner than a pixel draws one pixel at reduced opacity. |
 | `path-join` | `miter` | `round` or `bevel`. A mitre longer than four times the width bevels. |
 | `path-cap` | `butt` | `round` or `square`. A subpath of zero length draws its cap alone: a dot for `round`, a square for `square`. |
 | `path-dash` | `none` | Dash and gap lengths, alternating, such as `8dp 4dp`. Plain numbers are dp. An odd count repeats once more, as in SVG. Each dash gets the caps; `0 10dp` with `path-cap: round` draws dots. |
 | `path-dash-offset` | `0dp` | How far into the pattern the path starts. Animate it to march the dashes. |
 
-`opacity` applies to the whole path. Edges are antialiased over one pixel, so a path needs no supersampling at any angle.
+`opacity` applies to the whole path. Edges are antialiased over one pixel, so a path needs no supersampling at any angle. A translucent stroke is drawn once over the area it covers, as in SVG, and does not darken where it crosses itself.
 
 ## Where to go next
 

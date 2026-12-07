@@ -1,6 +1,7 @@
 #include "FolioGradient.h"
 
 #include "FolioModule.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace
 {
@@ -168,9 +169,11 @@ namespace Folio
 		}
 	}
 
-	void RasterizeGradient(const FGradient& Gradient, const FVector2f BoxSize, const FIntPoint TextureSize,
-		TArray<uint8>& OutBgra)
+	void RasterizeGradient(const FGradient& Gradient, const FVector2f BoxOrigin, const FVector2f BoxSize,
+		const FIntPoint TextureSize, TArray<uint8>& OutBgra)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Folio_RasterizeGradient);
+
 		OutBgra.SetNumUninitialized(TextureSize.X * TextureSize.Y * 4);
 
 		const FVector2f Step(
@@ -181,7 +184,7 @@ namespace Folio
 		{
 			for (int32 X = 0; X < TextureSize.X; ++X)
 			{
-				const FVector2f Point(X * Step.X, Y * Step.Y);
+				const FVector2f Point = BoxOrigin + FVector2f(X * Step.X, Y * Step.Y);
 				const FColor Colour = SampleStops(Gradient, EvaluateT(Gradient, Point));
 
 				const int32 Index = (Y * TextureSize.X + X) * 4;

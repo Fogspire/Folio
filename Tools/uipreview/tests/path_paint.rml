@@ -1,0 +1,43 @@
+<rml>
+<head>
+	<title>Path paint</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		body { width: 100%; height: 100%; background-color: #101418; color: #e0e0e0; }
+		path { display: block; position: absolute; width: 140dp; height: 100dp; path-width: 0dp; }
+		.linear { left: 20dp; top: 20dp; path-fill: linear-gradient(to right, #f04848, #4890f0); }
+		.angle { left: 180dp; top: 20dp; path-fill: linear-gradient(45deg, #f0c040 20%, #40c080 80%); }
+		.radial { left: 340dp; top: 20dp; path-fill: radial-gradient(circle at 50% 40%, #ffffff, #f0a040 40%, #301808); }
+		.conic { left: 500dp; top: 20dp; path-fill: conic-gradient(#f04848, #f0f048, #48f048, #4848f0, #f04848); }
+		.stroked { path-width: 10dp; path-join: round; path-cap: round; path-stroke: linear-gradient(to right, #40e0f0, #f040c0); }
+		.gauge { left: 20dp; top: 150dp; }
+		.mixed { left: 180dp; top: 150dp; path-fill: linear-gradient(to bottom, #304860, #101820); path-width: 4dp; path-stroke: linear-gradient(to bottom, #f0d080, #a06020); }
+		.faint-gradient { left: 340dp; top: 150dp; path-width: 18dp; path-join: round; path-stroke: linear-gradient(to right, #40e0f080, #f040c080); }
+		.overhang { left: 500dp; top: 150dp; path-width: 16dp; path-cap: square; path-stroke: radial-gradient(circle, #ffffff, #4060f0); }
+		.faint { color: #e0e0e060; path-width: 24dp; path-join: round; }
+		.cross { left: 20dp; top: 280dp; width: 200dp; height: 140dp; }
+		.hairpin { left: 240dp; top: 280dp; width: 200dp; height: 140dp; color: #e0e0e0a0; path-width: 16dp; }
+		.hairpin-round { left: 460dp; top: 280dp; width: 200dp; height: 140dp; color: #e0e0e0a0; path-width: 16dp; path-join: round; }
+		.dashed { left: 20dp; top: 440dp; width: 640dp; height: 60dp; color: #f0a040a0; path-width: 10dp; path-dash: 30dp 6dp; path-cap: round; }
+		.thin { left: 20dp; top: 500dp; width: 640dp; height: 40dp; path-width: 0.5dp; }
+	</style>
+</head>
+<body>
+	<!-- Gradient fills: linear by keyword and by angle, radial, conic. -->
+	<path class="linear" viewbox="0 0 140 100" d="M 10 90 L 70 10 L 130 90 Z"/>
+	<path class="angle" viewbox="0 0 140 100" d="M 10 10 h 120 v 80 h -120 z"/>
+	<path class="radial" viewbox="0 0 140 100" d="M 70 5 a 45 45 0 1 0 0.1 0 Z"/>
+	<path class="conic" viewbox="0 0 140 100" d="M 70 5 a 45 45 0 1 0 0.1 0 Z"/>
+	<!-- Gradient strokes: an arc, a fill and stroke both shaded, a translucent gradient crossing itself, a stroke reaching past its box. -->
+	<path class="stroked gauge" viewbox="0 0 140 100" d="M 20 90 A 50 50 0 1 1 120 90"/>
+	<path class="mixed" viewbox="0 0 140 100" d="M 20 10 h 100 l -20 80 h -60 z"/>
+	<path class="faint-gradient" viewbox="0 0 140 100" d="M 10 20 C 160 120 160 -20 10 80"/>
+	<path class="overhang" viewbox="0 0 140 100" d="M 0 0 L 140 100 M 140 0 L 0 100"/>
+	<!-- A translucent stroke crossing itself must not darken where it overlaps; hairpins must not show specks. -->
+	<path class="faint cross" viewbox="0 0 200 140" d="M 20 20 C 260 180 260 -40 20 120 C -20 80 120 0 180 130"/>
+	<path class="hairpin" viewbox="0 0 200 140" d="M 20 30 L 180 30 L 20 46 M 20 90 L 180 110 L 20 96"/>
+	<path class="hairpin-round" viewbox="0 0 200 140" d="M 20 30 L 180 30 L 20 46 M 20 90 L 180 110 L 20 96"/>
+	<path class="dashed" viewbox="0 0 640 60" d="M 10 30 C 200 -40 200 100 330 30 S 460 -40 630 30 M 10 50 L 630 10"/>
+	<path class="thin" viewbox="0 0 640 40" d="M 10 30 L 200 5 L 210 35 L 400 5 L 410 35 L 630 10"/>
+</body>
+</rml>

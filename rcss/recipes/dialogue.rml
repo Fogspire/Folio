@@ -3,50 +3,112 @@
 	<title>Dialogue</title>
 
 	<!--
-		A line of dialogue that types itself out.
+		A conversation at the foot of the screen: who is speaking, a line that types itself out, and
+		either a continue prompt or the replies the player can give.
 
-		Copy into your own UI/screens/ and edit. The parts worth keeping:
-		  - the line is a <text>, whose contents are Folio's markup rather than RML. `<angry>` is a
-		    style, `{tag:}` is a name from UI/terms, `{delay:}` slows a stretch of it down. All of it
-		    survives translation, because it is a string rather than elements
-		  - one data-loc on the whole line. The markup is part of the string a translator receives,
-		    and moving <angry> onto the word that carries the emphasis in their language is something
-		    only they can do
+		The "dialogue" model this expects:
+
+		  Speaker   string  who is talking
+		  Replies   array   empty while the line only needs a press to continue:
+		    Text      string
+		    bSeen     bool    asked before; drawn quieter so the new questions stand out
+		    bLocked   bool    can't be chosen yet; skipped by navigation
+		    Hint      string  why it is locked: "Needs the bronze bell"
+
+		Commands: Select(index) picks a reply.
+
+		The line itself is not in the model. It is a <text>, whose contents are Folio's markup rather
+		than RML, and the game writes it with SetElementMarkup("line", ...). The parts worth keeping:
+		  - `<angry>` is a style, `{tag:}` is a name from UI/terms, `{delay:}` slows a stretch down.
+		    All of it survives translation, because it is one string rather than elements
 		  - the feel is in the stylesheet. Rate, fade and pacing are inherited properties, so a game
 		    tunes how its dialogue reads in one place rather than per line
-		  - the continue prompt is a rule, not code: <text> carries .is-revealing while it types and
-		    .is-revealed when it has finished, so the prompt appears on its own
+		  - <text> carries .is-revealing while it types and .is-revealed when it has finished, so the
+		    continue prompt appears on its own
 		  - reveal-sound names a sound and plays nothing. The game hears about it through
 		    FFolioModule::OnTextRevealSound and decides what that is
+
+		docs/tutorials/dialogue.md wires it up.
 	-->
 	<link type="text/template" href="/folio/lib/lib.rml"/>
-	<meta name="folio-size" content="1280x720"/>
 
 	<style>
 		body {
-			display: flex;
-			flex-direction: column;
-			justify-content: flex-end;
-		}
-
-		.dialogue-box {
+			position: relative;
 			width: 100%;
-			box-sizing: border-box;
-			border: 1dp #3a3a48;
-			border-radius: 10dp;
+			height: 100%;
+			background-color: transparent;
 		}
 
-		.dialogue-speaker { margin-bottom: 6dp; }
+		/* Darkens the bottom of the scene, so the box reads as lifted off it rather than pasted on. */
+		.dlg-scrim {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			height: 55%;
+			decorator: vertical-gradient(#00000000 #000000b8);
+		}
+
+		.dlg {
+			position: absolute;
+			left: 50%;
+			bottom: 64dp;
+			width: 1120dp;
+			margin-left: -560dp;
+			transform: translateY(0dp);
+			animation: 0.3s cubic-out dlg-in;
+		}
+
+		@keyframes dlg-in {
+			from { transform: translateY(32dp); }
+			to   { transform: translateY(0dp); }
+		}
+
+		.dlg-panel {
+			position: relative;
+			min-height: 168dp;
+			padding: 52dp 56dp 32dp 56dp;
+			box-sizing: border-box;
+			border-radius: 16dp;
+			border: 1dp #ffffff14;
+			border-top-color: #ffffff38;
+			decorator: vertical-gradient(#20202cf4 #101017f4);
+			box-shadow: #00000099 0dp 24dp 64dp;
+		}
+
+		/* The name sits on the panel's top edge, so it is read first and never mistaken for the line. */
+		.dlg-speaker {
+			position: absolute;
+			left: 40dp;
+			top: -24dp;
+			height: 48dp;
+			padding: 0dp 24dp;
+			border-radius: 10dp;
+			background-color: #f0c674;
+			box-sizing: border-box;
+		}
+
+		.dlg-name {
+			display: block;
+			font-size: 1.25rem;
+			line-height: 48dp;
+			font-weight: 800;
+			letter-spacing: 1dp;
+			color: #17130a;
+			white-space: nowrap;
+		}
 
 		/*
-		 * How this game's dialogue reads. Every line inherits it, so this is the only place the
-		 * pacing is decided.
-		 *
-		 * reveal-punctuation is the one worth playing with: without it an even stream of characters
-		 * reads flat however well written the line is, and a beat after a full stop is most of what
-		 * makes it sound like someone talking.
+		 * How this game's dialogue reads. Every line inherits it, so this is the only place the pacing
+		 * is decided. reveal-punctuation is the one worth tuning: a beat after a full stop is most of
+		 * what makes a line sound like someone talking.
 		 */
-		.dialogue-line {
+		.line {
+			display: block;
+			font-size: 1.45rem;
+			line-height: 1.45;
+			color: #f2f2f6;
 			reveal: typewriter;
 			reveal-rate: 45;
 			reveal-fade: 0.08;
@@ -55,26 +117,219 @@
 			reveal-sound: "dialogue-blip";
 		}
 
-		/* Nothing until the line has finished saying itself. */
-		.dialogue-continue {
-			margin-top: 12dp;
-			text-align: right;
-			opacity: 0;
-			transition: opacity 0.2s cubic-out;
+		/* -- replies ------------------------------------------------------------------------------ */
+
+		.replies {
+			margin-top: 24dp;
+			padding-top: 16dp;
+			border-top: 1dp #ffffff1c;
 		}
 
-		.dialogue-line.is-revealed ~ .dialogue-continue { opacity: 1; }
+		.reply {
+			position: relative;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			min-height: 56dp;
+			padding: 8dp 20dp 8dp 16dp;
+			margin-left: -16dp;
+			margin-right: -16dp;
+			box-sizing: border-box;
+			border-radius: 10dp;
+			tab-index: auto;
+			nav: vertical;
+			color: #d2d2dc;
+			background-color: #ffffff00;
+			transform: translateX(0dp);
+			transition: background-color 0.12s cubic-out, color 0.12s cubic-out, transform 0.15s cubic-out;
+			animation: 0.25s cubic-out reply-in;
+		}
+
+		.reply:nth-child(2) { animation: 0.25s 0.04s cubic-out reply-in; }
+		.reply:nth-child(3) { animation: 0.25s 0.08s cubic-out reply-in; }
+		.reply:nth-child(4) { animation: 0.25s 0.12s cubic-out reply-in; }
+		.reply:nth-child(5) { animation: 0.25s 0.16s cubic-out reply-in; }
+
+		@keyframes reply-in {
+			from { transform: translateX(-24dp); }
+			to   { transform: translateX(0dp); }
+		}
+
+		.reply-key {
+			flex: 0 0 auto;
+			width: 1.8rem;
+			height: 1.8rem;
+			margin-right: 20dp;
+			border-radius: 8dp;
+			border: 2dp #ffffff40;
+			box-sizing: border-box;
+			text-align: center;
+			font-size: 1rem;
+			line-height: 1.6rem;
+			font-weight: 700;
+			color: #c8c8d4;
+		}
+
+		.reply-text {
+			flex: 1 1 0;
+			font-size: 1.25rem;
+			line-height: 1.35;
+		}
+
+		/* The bar that marks the focused reply. Scaled rather than shown, so it grows in. */
+		.reply-bar {
+			position: absolute;
+			left: 0;
+			top: 50%;
+			margin-top: -18dp;
+			width: 5dp;
+			height: 36dp;
+			border-radius: 3dp;
+			background-color: #f0c674;
+			transform: scaleY(0);
+			transition: transform 0.15s cubic-out;
+		}
+
+		.reply:hover { background-color: #ffffff12; color: #f2f2f6; }
+
+		.reply:focus-visible {
+			decorator: horizontal-gradient(#f0c67438 #f0c67400);
+			color: #ffffff;
+			transform: translateX(12dp);
+		}
+		.reply:focus-visible .reply-bar { transform: scaleY(1); }
+		.reply:focus-visible .reply-key { border-color: #f0c674; background-color: #f0c674; color: #17130a; }
+
+		/* Restated with the focus offset, or a focused reply would jump back when pressed. */
+		.reply:active               { transform: scale(0.98); }
+		.reply:focus-visible:active { transform: translateX(12dp) scale(0.98); }
+
+		/* Asked before: still there, but the questions the player hasn't tried lead. */
+		.reply.seen .reply-text { color: #b4b4c2; }
+
+		.reply:disabled { color: #858595; opacity: 1; }
+		.reply:disabled .reply-key { border-color: #ffffff20; color: #858595; }
+
+		.reply-lock {
+			position: relative;
+			display: block;
+			flex: 0 0 auto;
+			width: 22dp;
+			height: 22dp;
+			margin-left: 16dp;
+		}
+
+		.reply-lock path { position: absolute; left: 0; top: 0; display: block; width: 22dp; height: 22dp; }
+		.lock-body       { path-fill: #d8b277; path-width: 0dp; }
+		.lock-shackle    { color: #d8b277; path-width: 2.2dp; path-cap: round; }
+
+		.reply-hint {
+			flex: 0 0 auto;
+			margin-left: 10dp;
+			font-size: 1rem;
+			color: #d8b277;
+		}
+
+		/* A pad has no number keys, so the numbers would only promise something that isn't there. */
+		body.folio-input-gamepad .reply-key { display: none; }
+
+		/* -- continue ----------------------------------------------------------------------------- */
+
+		.foot {
+			display: flex;
+			flex-direction: row;
+			justify-content: flex-end;
+			margin-top: 16dp;
+			height: 40dp;
+		}
+
+		/* Nothing until the line has finished saying itself. */
+		.prompt.choose { font-size: 1.1rem; }
+
+		.continue {
+			font-size: 1.1rem;
+			opacity: 0;
+			transform: translateX(-12dp);
+			transition: opacity 0.2s cubic-out, transform 0.25s cubic-out;
+		}
+
+		.line.is-revealed ~ .foot .continue { opacity: 1; transform: translateX(0dp); }
+
+		.foot .pg       { font-size: 0.95rem; }
+		.foot .pg-label { font-size: 1.1rem; color: #e8e8f0; }
+
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+
+		@media (theme: reduced-motion)
+		{
+			.dlg, .reply, .reply:nth-child(n) { animation: none; }
+			.reply, .reply-bar, .continue { transition: none; }
+			.reply:focus-visible { transform: none; }
+			.reply:focus-visible:active { transform: none; }
+			.continue, .line.is-revealed ~ .foot .continue { transform: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.dlg-panel { decorator: none; background-color: #000000; border-color: #ffffff; }
+			.line { color: #ffffff; }
+			.reply, .reply.seen .reply-text { color: #ffffff; }
+			.reply-key { border-color: #ffffff; color: #ffffff; }
+			.reply:focus-visible { decorator: none; background-color: #ffffff; color: #000000; }
+			.reply:focus-visible .reply-key { border-color: #000000; background-color: #000000; color: #ffffff; }
+			.reply:focus-visible .reply-bar { background-color: #000000; }
+			.reply:disabled, .reply:disabled .reply-key { color: #d0d0d8; border-color: #d0d0d8; }
+			.reply-hint { color: #ffd98a; }
+			.lock-shackle { color: #ffd98a; }
+			.lock-body { path-fill: #ffd98a; }
+		}
 	</style>
 </head>
 
-<body class="screen s-pad-xl">
-	<div class="dialogue-box c-surface s-pad-l e-2">
-		<div class="dialogue-speaker t-label c-accent" data-loc="speaker">Kaede</div>
+<body data-model="dialogue">
+	<div class="dlg-scrim" folio-hidden></div>
 
-		<text class="dialogue-line t-body c-text" data-loc="line_1">You <angry>must</> go to the
-			{tag:Place.Mountain.Temple}, I{delay:0.2}...{/} think?</text>
+	<div class="dlg">
+		<div class="dlg-panel">
+			<div class="dlg-speaker"><span class="dlg-name" data-noloc>{{ Speaker }}</span></div>
 
-		<div class="dialogue-continue t-caption c-dim" data-loc="continue">Continue</div>
+			<text id="line" class="line" data-loc="line_1">You <angry>must</> go to the
+				{tag:Place.Mountain.Temple}, I{delay:0.2}...{/} think?</text>
+
+			<div class="replies" data-if="Replies.size &gt; 0">
+				<div class="reply" autofocus
+					data-for="r : Replies"
+					data-attr-id="'reply-' + it_index"
+					data-class-seen="r.bSeen"
+					data-attrif-disabled="r.bLocked"
+					data-attr-folio-label="r.Text"
+					data-event-click="Select(it_index)">
+					<div class="reply-bar" folio-hidden></div>
+					<span class="reply-key" folio-hidden data-noloc>{{ it_index + 1 }}</span>
+					<span class="reply-text" data-noloc>{{ r.Text }}</span>
+					<span class="reply-lock" data-if="r.bLocked" folio-hidden>
+						<path class="lock-body" viewbox="0 0 16 16" d="M 3 7 H 13 V 15 H 3 Z"/>
+						<path class="lock-shackle" viewbox="0 0 16 16" d="M 5 7 V 4.5 A 3 3 0 0 1 11 4.5 V 7"/>
+					</span>
+					<span class="reply-hint" data-if="r.bLocked" data-noloc>{{ r.Hint }}</span>
+				</div>
+			</div>
+
+			<div class="foot">
+				<span class="prompt continue" data-if="Replies.size == 0">
+					<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+					<span class="pg pg-face pg-pad" data-noloc>A</span>
+					<span class="pg-label" data-loc="continue">Continue</span>
+				</span>
+				<span class="prompt choose" data-if="Replies.size &gt; 0">
+					<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+					<span class="pg pg-face pg-pad" data-noloc>A</span>
+					<span class="pg-label" data-loc="dialogue_choose">Choose</span>
+				</span>
+			</div>
+		</div>
 	</div>
 </body>
 </rml>

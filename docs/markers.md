@@ -17,7 +17,7 @@ Add a **Folio Marker Document** component to an actor and point it at a document
 | `Anchor` | `0.5, 1`: the bottom centre sits on the point |
 | `Screen Offset` | `0, -16`: lift it clear of the head |
 
-`rcss/recipes/nameplate.rml` is a complete one (name, health bar, tail) to copy into your own `UI/`.
+`rcss/recipes/nameplate.rml` is a complete one to copy into your own `UI/`. Its health bar turns amber under 50 and pulses red under 20, and the plate says "Defeated" at 0.
 
 ## Distance
 

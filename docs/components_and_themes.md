@@ -1,7 +1,7 @@
 # Components, themes and recipes
 
 One linked file gives a document a navigable component library and a default theme, and the recipes are complete screens to copy.
-![A main menu titled FOLIO with library buttons over drifting motes](images/components.gif)
+![The main menu recipe: a large title and an angled column of library menu items over drifting motes](images/main_menu.png)
 
 They live in three places:
 

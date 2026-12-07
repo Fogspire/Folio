@@ -1,11 +1,13 @@
 <rml>
 <head>
 	<title>Confirmation</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
 
 	<!--
 		A confirmation dialog: the one screen every game needs and nobody wants to write.
 
-		Copy into your own UI/screens/ and edit. The parts worth keeping:
+		Copy into your own UI/screens/ and edit. No data model: the game answers the two buttons by id
+		(cancel, confirm). The parts worth keeping:
 		  - the dialog is a child of .modal-scrim, which is what centres it. A scrim beside the dialog
 		    dims the dialog too
 		  - .is-inert on the content behind, which takes it out of navigation as well as out of the
@@ -14,26 +16,101 @@
 		    in document order
 		  - the *safe* action is autofocused, not the destructive one, so a player mashing confirm
 		    cancels rather than deletes
-		  - the destructive action is .btn-danger and says what it does, rather than "OK"
+		  - the destructive action is .btn-danger and says what it does, rather than "OK", and the
+		    dialog says it is destructive three ways: the mark, the red top edge and the button
 	-->
-	<link type="text/template" href="/folio/lib/lib.rml"/>
+
+	<style>
+		/* --- The screen behind ------------------------------------------------------------------ */
+
+		.behind { padding: 54dp 96dp; }
+
+		.behind-row
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 20dp;
+			width: 720dp;
+			padding: 12dp;
+			margin-top: 8dp;
+			border-radius: 10dp;
+		}
+
+		.behind-thumb { width: 144dp; height: 81dp; border-radius: 6dp; }
+		.behind-line  { height: 14dp; border-radius: 7dp; }
+
+		/* --- The dialog ------------------------------------------------------------------------- */
+
+		.modal-head
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 20dp;
+			padding: 32dp 32dp 12dp 32dp;
+		}
+
+		.modal-head .modal-title { padding: 0dp; }
+
+		/* A ring with a mark in it: the second cue, after colour, that this cannot be taken back. */
+		.mark
+		{
+			flex: 0 0 auto;
+			width: 52dp;
+			height: 52dp;
+			box-sizing: border-box;
+			border-width: 3dp;
+			border-radius: 50%;
+			font-size: 1.5rem;
+			font-weight: 900;
+			line-height: 46dp;
+			text-align: center;
+		}
+
+		.modal-body { padding-left: 104dp; }
+
+		.modal-actions .btn { nav: horizontal; }
+
+		@media (theme: high-contrast)
+		{
+			.mark { color: #ffffff; border-color: #ffffff; }
+		}
+	</style>
 </head>
 
-<body class="screen s-pad-xl">
+<body class="screen c-sunken">
 	<!-- Whatever the dialog is covering. Inert for as long as it is up; remove the class when it closes. -->
-	<div class="is-inert x-fill">
+	<div class="behind is-inert" folio-hidden>
 		<div class="t-title c-text s-gap-m" data-loc="saves_title">Saves</div>
-		<div class="btn-row">
+		<div class="behind-row c-surface">
+			<div class="behind-thumb c-raised"/>
+			<div class="x-fill">
+				<div class="behind-line c-raised" style="width: 60%;"/>
+				<div class="behind-line c-raised" style="width: 35%; margin-top: 10dp;"/>
+			</div>
+		</div>
+		<div class="behind-row c-surface">
+			<div class="behind-thumb c-raised"/>
+			<div class="x-fill">
+				<div class="behind-line c-raised" style="width: 45%;"/>
+				<div class="behind-line c-raised" style="width: 30%; margin-top: 10dp;"/>
+			</div>
+		</div>
+		<div class="btn-row" style="margin-top: 24dp;">
 			<button class="btn focusable" data-loc="saves_load">Load</button>
 			<button class="btn focusable" data-loc="saves_delete">Delete</button>
 		</div>
 	</div>
 
-	<div class="modal-scrim">
-		<div class="modal modal-narrow">
-			<div class="modal-title t-heading c-text" data-loc="confirm_title">Delete save?</div>
+	<div class="modal-scrim modal-scrim-blur">
+		<div class="modal modal-narrow modal-danger">
+			<div class="modal-head">
+				<div class="mark c-danger c-line-danger" folio-hidden>!</div>
+				<div class="modal-title c-text" data-loc="confirm_title">Delete save?</div>
+			</div>
 
-			<div class="modal-body t-body c-muted" data-loc="confirm_body">
+			<div class="modal-body" data-loc="confirm_body">
 				This cannot be undone.
 			</div>
 

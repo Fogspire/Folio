@@ -1,110 +1,92 @@
 <rml>
 <head>
+	<title>Subtitles</title>
+	<meta name="folio-interactive" content="false"/>
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 	<style>
 		/*
-		 * Close captions: a stack of spoken lines at the foot of the frame, newest at the bottom.
+		 * Closed captions: a stack of spoken lines at the foot of the frame, newest at the bottom, each
+		 * on its own clock. The newest is bright and the ones above it dimmed, which is what survives two
+		 * people talking over each other.
 		 *
-		 * The shape is a long-standing one in shooters, and there is a reason for that. A few lines at a
-		 * time, each on its own clock, the newest bright and the ones above it dimmed. It is the only
-		 * arrangement that survives two people talking over each other, which is what happens the
-		 * moment a game gets loud.
+		 * The "subtitles" model this expects:
 		 *
-		 * This document draws. The queue behind it is the game's, and it is most of the feature:
-		 * see docs/subtitles.md for the contract this markup expects.
+		 *   bAny     bool    anything to show
+		 *   Offset   float   moves the stack up, as a fraction of the frame, clear of other UI
+		 *   Lines    array   oldest first:
+		 *     Speaker      string
+		 *     bHasSpeaker  bool    false for a sound caption, or a line nobody is credited with
+		 *     Text         string
+		 *     Voice        int     0 to 3, which speaker colour; wrap a longer cast
+		 *     bFresh       bool    the newest line; every other one is drawn quieter
+		 *     bLeaving     bool    playing its exit; the game removes it once that has run (0.2s)
+		 *     bCue         bool    a sound rather than speech: italic, no speaker
 		 *
-		 * Three things here are Folio-specific and each one is a bug the first time it is met:
+		 * The queue behind it is the game's: see docs/subtitles.md.
 		 *
-		 *   A row taken out of a data array is destroyed on the spot, so a line cannot animate its own
-		 *   removal. The game holds it in the list with `bLeaving` set for as long as the exit runs.
+		 * Three rules here are Folio-specific:
+		 *   - a row taken out of a data array is destroyed on the spot, so a line can't animate its own
+		 *     removal. The game holds it in the list with bLeaving set while the exit runs
+		 *   - opacity can't dim or fade a caption: it is inherited and multiplied per element, so a slab
+		 *     with type over it blows out halfway. Dim with colour, exit with a transform
+		 *   - the speaker's colour is never the only thing that identifies them. The name is always
+		 *     written, because a palette four people can tell apart isn't one everybody can
 		 *
-		 *   Opacity cannot dim or fade a caption. It is inherited in RCSS and multiplied into
-		 *   premultiplied vertex colours rather than compositing the subtree, so a slab with type over
-		 *   it blows out to white halfway and is correct at both ends. Dim with colour, exit with a
-		 *   transform.
-		 *
-		 *   The speaker's colour is never the only thing that identifies them. The name is always
-		 *   written, because a palette that four people can tell apart is not one that everybody can.
-		 */
-
-		/*
-		 * Sized and positioned, both of which the panel below needs: an absolutely positioned child
-		 * resolves its percentages against the nearest positioned ancestor, and a body left to size
-		 * itself gives it a containing block the width of its own content.
+		 * Sized for a television from a sofa: 1.4rem type (28dp at 1080p) and at most about 42
+		 * characters to a line, two lines to a caption.
 		 */
 		body {
 			position: relative;
 			width: 100%;
 			height: 100%;
 			background-color: transparent;
-			font-family: Inter;
-
-			/* A readout. Nothing here is clicked, navigated to, or allowed to take a press. */
 			pointer-events: none;
 			focus: none;
 		}
 
-		/*
-		 * Centred and stacked upward, so the newest line is always in the same place and the older ones
-		 * move away from it rather than the reverse. Nothing here has a fixed height: at 150% text
-		 * scale a row has to be able to grow, and a wrapped line is the ordinary case.
-		 */
-		/*
-		 * A stated width in dp rather than a fraction of the frame. A row is shrink-to-fit inside this,
-		 * and a percentage width here makes that circular: the rows size from the panel while the panel
-		 * sizes from the rows, and both settle on almost nothing.
-		 */
+		/* A stated width rather than a fraction of the frame: rows shrink to fit inside it, and a
+		   percentage would make the panel and the rows size from each other. */
 		#subs {
 			position: absolute;
 			left: 50%;
-			margin-left: -360dp;
-			bottom: 140dp;
-			width: 720dp;
+			margin-left: -460dp;
+			bottom: 112dp;
+			width: 920dp;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 		}
 
-		.subtitles-line {
+		.sub {
 			position: relative;
 			display: block;
-			margin-top: 6dp;
-			padding: 6dp 16dp 7dp 20dp;
+			margin-top: 8dp;
+			padding: 10dp 26dp 12dp 26dp;
 			box-sizing: border-box;
+			border-radius: 8dp;
+			text-align: left;
 
-			/* Its own ground, because a caption sits over whatever the player happens to be looking at
-			   and nothing else on screen is going to provide one. */
-			background-color: #10101ae8;
-			animation: 0.18s cubic-out sub-in;
+			/* Its own ground, because a caption sits over whatever the player is looking at. */
+			background-color: #0b0b10e6;
+			transform: translateY(0dp);
+			animation: 0.2s cubic-out sub-in;
 		}
 
 		@keyframes sub-in {
-			from { transform: translateY(10dp); }
+			from { transform: translateY(14dp); }
 			to   { transform: translateY(0dp); }
 		}
 
-		/*
-		 * Said a moment ago rather than now. A quieter ground and quieter type, never a lower opacity:
-		 * see the note at the top.
-		 */
-		.subtitles-line.subtitles-old            { background-color: #10101ac0; }
-		.subtitles-line.subtitles-old .subtitles-said      { color: #9a9aa8; }
+		/* Said a moment ago: a quieter ground and quieter type, never a lower opacity. */
+		.sub.old       { background-color: #0b0b10b0; }
+		.sub.old .said { color: #b8b8c6; }
 
 		/*
-		 * Had its say, and going. The row is still in the array while this runs, because the game holds
-		 * it there - a row removed from a data array is destroyed at once and cannot animate.
-		 *
-		 * The end state is the rule's own value, because RmlUi's animation shorthand has no fill mode.
+		 * Had its say, and going. The end state is the rule's own value, because RmlUi's animation
+		 * shorthand has no fill mode.
 		 */
-		.subtitles-line.subtitles-out {
+		.sub.out {
 			transform-origin: left;
-
-			/*
-			 * The collapsed state is declared here rather than left to a fill mode: RmlUi's animation
-			 * shorthand has no `forwards`, and a shorthand carrying one is not a shorthand it can parse,
-			 * so the whole rule is dropped and nothing animates at all. With the end state as the base
-			 * value there is nothing to snap back to when the animation finishes.
-			 */
 			transform: scaleX(0);
 			animation: 0.2s cubic-in sub-out;
 		}
@@ -114,97 +96,92 @@
 			to   { transform: scaleX(0); }
 		}
 
-		/*
-		 * The speaker's colour, on the edge rather than in the words, so the line stays readable
-		 * whatever colour the voice happens to be.
-		 */
-		.subtitles-tick {
+		/* The speaker's colour on the edge, so the words stay white whatever the voice. */
+		.tick {
 			position: absolute;
 			left: 0dp;
 			top: 0dp;
 			bottom: 0dp;
-			width: 5dp;
+			width: 6dp;
+			border-radius: 8dp 0dp 0dp 8dp;
 			background-color: #f0b055;
 		}
 
-		.subtitles-line.subtitles-v1 .subtitles-tick { background-color: #7fd8ff; }
-		.subtitles-line.subtitles-v2 .subtitles-tick { background-color: #e8e8f0; }
-		.subtitles-line.subtitles-v3 .subtitles-tick { background-color: #a88ff0; }
+		.sub.v1 .tick { background-color: #7fd8ff; }
+		.sub.v2 .tick { background-color: #e8e8f0; }
+		.sub.v3 .tick { background-color: #c0a8ff; }
 
-		/*
-		 * Who said it. Always written, and that is the point: colour tells four speakers apart quickly
-		 * for most players and not at all for some, so it reinforces the name rather than replacing it.
-		 * A game with more voices than colours wraps the palette and the names still separate them.
-		 */
-		.subtitles-who {
-			display: inline-block;
-			font-weight: 600;
-			font-size: 0.85rem;
+		/* Who said it. Always written: colour reinforces the name for most players and does nothing for
+		   some, so it never replaces it. */
+		.who {
+			font-weight: 700;
+			font-size: 1.15rem;
+			letter-spacing: 1dp;
+			margin-right: 12dp;
 			color: #f0b055;
-			margin-right: 8dp;
 		}
 
-		.subtitles-line.subtitles-v1 .subtitles-who { color: #7fd8ff; }
-		.subtitles-line.subtitles-v2 .subtitles-who { color: #e8e8f0; }
-		.subtitles-line.subtitles-v3 .subtitles-who { color: #a88ff0; }
+		.sub.v1 .who { color: #7fd8ff; }
+		.sub.v2 .who { color: #e8e8f0; }
+		.sub.v3 .who { color: #c0a8ff; }
 
-		.subtitles-said {
-			display: inline-block;
-			font-size: 0.95rem;
-			line-height: 1.35;
-			color: #e8e8f0;
+		.said {
+			font-size: 1.4rem;
+			line-height: 1.4;
+			color: #ffffff;
 		}
 
-		/*
-		 * A sound rather than speech, the way a closed caption distinguishes them: a door closing is
-		 * described, not quoted, so it is set apart and carries no speaker.
-		 */
-		.subtitles-line.subtitles-cue .subtitles-said { color: #b4b4c0; font-style: italic; }
-		.subtitles-line.subtitles-cue .subtitles-who  { display: none; }
+		/* A sound rather than speech: described, not quoted, so it is set apart and carries no name. */
+		.sub.cue .said { color: #d0d0dc; font-style: italic; }
+		.sub.cue .tick { background-color: #8a8a99; }
+		.sub.cue .who  { display: none; }
+
+		@media (theme: reduced-motion)
+		{
+			.sub, .sub.out { animation: none; }
+		}
 
 		@media (theme: high-contrast)
 		{
-			.subtitles-line, .subtitles-line.subtitles-old   { background-color: #000000; }
-			.subtitles-said            { color: #ffffff; }
-			.subtitles-line.subtitles-old .subtitles-said   { color: #ffffff; }
-			.subtitles-line.subtitles-cue .subtitles-said   { color: #ffffff; }
+			.sub, .sub.old   { background-color: #000000; }
+			.said            { color: #ffffff; }
+			.sub.old .said   { color: #ffffff; }
+			.sub.cue .said   { color: #ffffff; }
 
-			/* Stated apart: the tick is a shape and takes a fill, the name is text and takes a colour.
-			   Grouping them gives the name the tick's background and it reads at 1:1 against itself. */
-			.subtitles-who          { color: #ffc9a0; }
-			.subtitles-line.subtitles-v1 .subtitles-who  { color: #a0d8ff; }
-			.subtitles-line.subtitles-v2 .subtitles-who  { color: #ffffff; }
-			.subtitles-line.subtitles-v3 .subtitles-who  { color: #d8c0ff; }
+			/* Stated apart: the tick takes a fill and the name a colour, and grouping them would give
+			   the name the tick's background. */
+			.who          { color: #ffc9a0; }
+			.sub.v1 .who  { color: #a0d8ff; }
+			.sub.v2 .who  { color: #ffffff; }
+			.sub.v3 .who  { color: #d8c0ff; }
 
-			.subtitles-tick         { background-color: #ffc9a0; }
-			.subtitles-line.subtitles-v1 .subtitles-tick { background-color: #a0d8ff; }
-			.subtitles-line.subtitles-v2 .subtitles-tick { background-color: #ffffff; }
-			.subtitles-line.subtitles-v3 .subtitles-tick { background-color: #d8c0ff; }
+			.tick         { background-color: #ffc9a0; }
+			.sub.v1 .tick { background-color: #a0d8ff; }
+			.sub.v2 .tick { background-color: #ffffff; }
+			.sub.v3 .tick { background-color: #d8c0ff; }
+			.sub.cue .tick { background-color: #ffffff; }
 		}
 	</style>
 </head>
 
 <!--
-	Nothing here is markup the game wrote, so nothing here needs a `text` element: a caption is a line
-	somebody said, not a line somebody typed with emphasis in it.
-
-	`Offset` moves the whole stack up the frame. A player who has put something else along the bottom
-	of the screen has put it where the captions were, and one of the two has to give.
+	A caption is a line somebody said, not a line somebody typed with emphasis in it, so it needs no
+	<text> element.
 -->
 <body data-model="subtitles">
 	<div id="subs" data-if="bAny" data-style-margin-bottom="Offset * 100 + 'vh'">
-		<div class="subtitles-line" data-for="line : Lines"
-			data-class-subtitles-old="!line.bFresh"
-			data-class-subtitles-out="line.bLeaving"
-			data-class-subtitles-cue="line.bCue"
-			data-class-subtitles-v1="line.Voice == 1"
-			data-class-subtitles-v2="line.Voice == 2"
-			data-class-subtitles-v3="line.Voice == 3">
+		<div class="sub" data-for="line : Lines"
+			data-class-old="!line.bFresh"
+			data-class-out="line.bLeaving"
+			data-class-cue="line.bCue"
+			data-class-v1="line.Voice == 1"
+			data-class-v2="line.Voice == 2"
+			data-class-v3="line.Voice == 3">
 
-			<div class="subtitles-tick" folio-hidden/>
+			<div class="tick" folio-hidden/>
 
-			<span class="subtitles-who" data-if="line.bHasSpeaker" data-noloc>{{ line.Speaker }}</span><span
-				class="subtitles-said">{{ line.Text }}</span>
+			<span class="who" data-if="line.bHasSpeaker" data-noloc>{{ line.Speaker }}</span><span
+				class="said" data-noloc>{{ line.Text }}</span>
 		</div>
 	</div>
 </body>

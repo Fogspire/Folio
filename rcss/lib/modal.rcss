@@ -47,7 +47,7 @@
 	display: flex;
 	flex-direction: column;
 	box-sizing: border-box;
-	width: 560dp;
+	width: 600dp;
 	max-width: 90%;
 	overflow: hidden;
 	border-width: 1dp;
@@ -56,12 +56,12 @@
 
 .modal-narrow
 {
-	width: 420dp;
+	width: 500dp;
 }
 
 .modal-wide
 {
-	width: 760dp;
+	width: 800dp;
 }
 
 /* --- Regions ----------------------------------------------------------------------- */
@@ -69,13 +69,13 @@
 .modal-title
 {
 	box-sizing: border-box;
-	padding: 20dp 24dp 12dp 24dp;
+	padding: 28dp 32dp 12dp 32dp;
 }
 
 .modal-body
 {
 	box-sizing: border-box;
-	padding: 0dp 24dp 20dp 24dp;
+	padding: 0dp 32dp 28dp 32dp;
 }
 
 .modal-actions
@@ -86,11 +86,17 @@
 	justify-content: flex-end;
 	gap: 12dp;
 	box-sizing: border-box;
-	padding: 16dp 24dp;
+	padding: 20dp 32dp;
 	border-top-width: 1dp;
 }
 
 /* Stacked actions, for a destructive choice where a horizontal row invites a misclick. */
+/* A destructive dialog carries a heavier top edge, so its severity has a cue besides colour. */
+.modal-danger
+{
+	border-top-width: 4dp;
+}
+
 .modal-actions-stacked
 {
 	flex-direction: column;

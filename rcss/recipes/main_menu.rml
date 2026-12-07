@@ -1,56 +1,218 @@
 <rml>
 <head>
 	<title>Main menu</title>
-
-	<!--
-		A main menu, complete and working.
-
-		Copy this into your own UI/screens/ and edit it. It is not meant to be linked from the plugin
-		at runtime: a recipe is a starting point, not a component, and the first thing any game does is
-		change it. Nothing here names Folio's directory except the library link.
-
-		What it demonstrates, and what is worth keeping when you change everything else:
-		  - one .btn-stack, so the whole menu is one navigation axis and a pad cannot get stuck
-		  - autofocus on the first item, so a controller has somewhere to start
-		  - data-loc on every string, so it can be translated before anyone asks
-		  - not one literal colour, so it follows the theme
-	-->
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 
+	<!--
+		A main menu: the game's name large on the left, one column of choices angled into the screen,
+		drifting motes behind, and the open right half left for the game's key art or a live scene.
+
+		Copy this into your own UI/screens/ and edit it. A recipe is a starting point, not a component.
+		No data model: every item is a plain element the game answers by id (continue, new_game, load,
+		settings, quit).
+
+		What is worth keeping when you change everything else:
+		  - one .menu, so the whole menu is one navigation axis and a pad cannot get stuck
+		  - autofocus on Continue, the likeliest choice
+		  - Quit set apart and quieter, so it is never the press that lands by accident
+		  - data-loc on every string, and the theme's colours, so a reskin is a stylesheet
+	-->
+
 	<style>
-		body { justify-content: center; align-items: center; }
+		body { overflow: hidden; }
 
-		.main-menu-shell { width: 420dp; }
+		/* --- Backdrop ----------------------------------------------------------------------------- */
 
-		.main-menu-brand
+		.backdrop
 		{
-			text-align: center;
-			margin-bottom: 40dp;
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			height: 100%;
+			decorator: linear-gradient(160deg, #1d1d2a, #0e0e13 55%, #120f0c);
 		}
 
-		.main-menu-brand-sub { margin-top: 4dp; }
+		/* Darkens the menu side, so the motes stay behind the text rather than in it. */
+		.veil
+		{
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 62%;
+			height: 100%;
+			decorator: horizontal-gradient(#0e0e13f2 #0e0e1300);
+		}
 
-		.main-menu-build { position: absolute; right: 24dp; bottom: 20dp; }
+		/* A low warm light along the floor, the one hint of colour in the backdrop. */
+		.floor
+		{
+			position: absolute;
+			left: 0dp;
+			bottom: 0dp;
+			width: 100%;
+			height: 45%;
+			decorator: vertical-gradient(#f0c67400 #f0c67414);
+		}
+
+		/* Two soft beams falling across the open side, where the key art goes. Static, so a still
+		   screen costs nothing. */
+		.beam
+		{
+			position: absolute;
+			top: -20%;
+			height: 140%;
+			decorator: linear-gradient(to right, #ffffff00, #ffffff0c 70%, #ffffff00);
+			transform-origin: 50% 0%;
+		}
+
+		.beam-a { left: 56%; width: 320dp; transform: rotate(-18deg); }
+		.beam-b { left: 72%; width: 160dp; transform: rotate(-18deg); decorator: linear-gradient(to right, #f0c67400, #f0c67412 60%, #f0c67400); }
+
+		/* --- Column ------------------------------------------------------------------------------- */
+
+		/* Inside the 5% title-safe area: 96dp from the side on a 1080p screen. */
+		.column
+		{
+			position: absolute;
+			left: 160dp;
+			top: 0dp;
+			bottom: 0dp;
+			width: 840dp;
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			animation: 0.45s cubic-out column-in;
+		}
+
+		@keyframes column-in
+		{
+			from { transform: translateX(-32dp); }
+			to   { transform: translateX(0dp); }
+		}
+
+		.kicker { letter-spacing: 4dp; }
+
+		.title
+		{
+			font-size: 4.2rem;
+			font-weight: 900;
+			line-height: 1.0;
+			letter-spacing: 1dp;
+			margin-top: 6dp;
+		}
+
+		.title-rule
+		{
+			width: 72dp;
+			height: 4dp;
+			margin: 22dp 0dp 44dp 0dp;
+			border-radius: 2dp;
+		}
+
+		/* One vanishing point for the whole list, so the items read as a single plane turned toward
+		   the open side of the screen. */
+		.menu-plane
+		{
+			perspective: 1400dp;
+			perspective-origin: 0% 50%;
+		}
+
+		.menu { width: 440dp; transform: rotateY(14deg); transform-origin: 0% 50%; }
+
+		/* Quit sits apart from the choices a session starts with. */
+		.menu-item.quiet { margin-top: 22dp; }
+		.menu-item.quiet .menu-item-label { font-size: 1.1rem; font-weight: normal; }
+
+		/* --- Footer ------------------------------------------------------------------------------- */
+
+		.foot
+		{
+			position: absolute;
+			left: 160dp;
+			right: 96dp;
+			bottom: 54dp;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+		}
+
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+
+		@media (theme: reduced-motion)
+		{
+			.column { animation: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.backdrop, .floor, .beam { decorator: none; }
+			.veil { decorator: none; }
+		}
 	</style>
 </head>
 
-<body class="screen s-pad-xl">
-	<div class="main-menu-shell">
-		<div class="main-menu-brand">
-			<div class="t-display c-text" data-loc="game_title">YOUR GAME</div>
-			<div class="main-menu-brand-sub t-caption c-dim" data-loc="game_tagline">a subtitle goes here</div>
-		</div>
+<body class="screen c-sunken">
+	<div class="backdrop" folio-hidden/>
 
-		<div class="btn-stack">
-			<button class="btn btn-primary btn-wide focusable" id="continue" autofocus
-				data-loc="menu_continue">Continue</button>
-			<button class="btn btn-wide focusable" id="new_game" data-loc="menu_new">New Game</button>
-			<button class="btn btn-wide focusable" id="load" data-loc="menu_load">Load Game</button>
-			<button class="btn btn-wide focusable" id="settings" data-loc="menu_settings">Settings</button>
-			<button class="btn btn-ghost btn-wide focusable" id="quit" data-loc="menu_quit">Quit</button>
+	<div class="motes" folio-hidden>
+		<div class="motes-layer motes-far">
+			<div class="motes-scroll"><div class="motes-tile"/><div class="motes-tile"/></div>
+		</div>
+		<div class="motes-layer motes-mid">
+			<div class="motes-scroll"><div class="motes-tile"/><div class="motes-tile"/></div>
+		</div>
+		<div class="motes-layer motes-near">
+			<div class="motes-scroll"><div class="motes-tile"/><div class="motes-tile"/></div>
 		</div>
 	</div>
 
-	<div class="main-menu-build t-caption c-dim" data-loc="build_label">build 0.0.0</div>
+	<div class="beam beam-a" folio-hidden/>
+	<div class="beam beam-b" folio-hidden/>
+	<div class="floor" folio-hidden/>
+	<div class="veil" folio-hidden/>
+
+	<div class="column">
+		<div class="kicker t-caption c-accent" data-loc="game_tagline">A subtitle goes here</div>
+		<h1 class="title c-text" data-loc="game_title">YOUR GAME</h1>
+		<div class="title-rule c-fill-accent" folio-hidden/>
+
+		<div class="menu-plane">
+			<div class="menu">
+				<div class="menu-item focusable" id="continue" autofocus>
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="menu_continue">Continue</span>
+				</div>
+				<div class="menu-item focusable" id="new_game">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="menu_new">New Game</span>
+				</div>
+				<div class="menu-item focusable" id="load">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="menu_load">Load Game</span>
+				</div>
+				<div class="menu-item focusable" id="settings">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="menu_settings">Settings</span>
+				</div>
+				<div class="menu-item focusable quiet" id="quit">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="menu_quit">Quit</span>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="foot">
+		<span class="prompt">
+			<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+			<span class="pg pg-face pg-pad" data-noloc>A</span>
+			<span class="pg-label" data-loc="menu_select">Select</span>
+		</span>
+		<span class="t-caption c-muted" data-loc="build_label">build 0.0.0</span>
+	</div>
 </body>
 </rml>

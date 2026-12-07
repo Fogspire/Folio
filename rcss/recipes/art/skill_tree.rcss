@@ -1,0 +1,15 @@
+/* White icons for skill_tree.rml: tint them with image-color. Drawn at 128px, so 64dp natural. */
+@spritesheet skill_tree_icons
+{
+	src: skill_tree_icons.png;
+	resolution: 2x;
+
+	st_shield: 0px 0px 128px 128px;
+	st_runner: 128px 0px 128px 128px;
+	st_wind: 256px 0px 128px 128px;
+	st_chest: 384px 0px 128px 128px;
+	st_vault: 0px 128px 128px 128px;
+	st_heart_crack: 128px 128px 128px 128px;
+	st_tower: 256px 128px 128px 128px;
+	st_bolt: 384px 128px 128px 128px;
+}

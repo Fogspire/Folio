@@ -28,6 +28,9 @@
 * `uipreview --flash-check` judges flashes by area, as WCAG defines them, and names the region and time
 * Recipe class names start with the recipe's file name, and `check_recipes.sh` fails a recipe whose classes could collide with the library
 * [Other engines](docs/other_engines.md): an unsupported starting point for hosting Folio's core outside Unreal, with Godot as the worked example
+* Buttons, panels, modals and menu items in the default theme are larger and lit from above, with a pressed state and a clearer disabled state. Class names are unchanged. A recipe that wants a flat `.btn` sets `decorator: none`
+* The main menu, pause, confirm, bindings, dialogue, subtitles, nameplate, compass, skill tree and reference recipes are rebuilt for 1080p from a sofa. Dialogue gains replies, the nameplate gains health states, and the skill tree gains icons (an optional `Icon` field per skill)
+* Studio's Library groups recipes by genre, and the Docs panel groups tutorials the same way
 * 27 recipes with a tutorial each, by genre. Shooters: a crosshair with a settings screen and share codes, a weapon wheel, a kill feed. RPG and MMO: an action bar, buffs, a quest tracker, an item card, party frames, a character creator. Action and arcade: a style rank, a score and combo counter, a boss health bar, a results screen. Strategy and racing: a minimap, a resource bar, a build menu, unit selection, a speedometer, a race HUD. Survival: vitals and crafting. Menus: settings, save slots, a shop, toasts, an interaction prompt. See [docs/README.md](docs/README.md#tutorials)
 * The docs site groups tutorials by genre, and a Gallery page shows what each one builds
 * `.panel` draws a 1dp border and a dark shadow. It drew a 20dp border and a red shadow

@@ -1,119 +1,145 @@
 <rml>
 <head>
 	<title>Input prompts</title>
-	<meta name="folio-size" content="1100x760"/>
 	<link type="text/template" href="/folio/lib/lib.rml"/>
 	<style>
-		body {
-			background-color: #16161e;
-			padding: 30dp;
+		/*
+		 * A reference sheet of every glyph /folio/lib/prompt.rcss draws, one card per device, each
+		 * with the class that draws it. The glyphs are sized in em, so one font-size on .prompt
+		 * scales a glyph and its label together.
+		 */
+		body
+		{
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
+			padding: 54dp 96dp;
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			background-color: #121219;
+			decorator: vertical-gradient(#1b1b24 #0e0e13);
 		}
 
-		h1 {
-			display: block;
-			font-size: 0.65rem;
-			letter-spacing: 2dp;
-			color: #8a8a99;
-			margin-bottom: 12dp;
-		}
+		.sheet-title { font-size: 2.2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
+		.sheet-sub { margin-top: 6dp; font-size: 1rem; color: #a8a8b8; }
 
-		.prompts-sheet { display: flex; flex-direction: column; gap: 22dp;
-			left: 61px;
-			top: 90px; }
-
-		.prompts-row {
+		.cards
+		{
 			display: flex;
 			flex-direction: row;
-			align-items: center;
-			gap: 26dp;
 			flex-wrap: wrap;
-			left: 56px;
-			top: 257px;
+			gap: 24dp;
+			margin-top: 36dp;
 		}
 
-		/*
-		 * A screen that writes its own colours has to answer the high-contrast setting itself: the
-		 * theme cannot reach a rule in here, and one that stays at 5.3:1 is the whole reason the
-		 * setting was turned on.
-		 */
+		.card
+		{
+			width: calc((100% - 48dp) / 3);
+			box-sizing: border-box;
+			padding: 28dp 32dp 32dp 32dp;
+			border-radius: 16dp;
+			border-top: 2dp #ffffff14;
+			decorator: vertical-gradient(#262632 #1b1b24);
+		}
+
+		.card-head { display: flex; flex-direction: row; align-items: baseline; gap: 14dp; margin-bottom: 30dp; }
+		.card-title { font-size: 1.15rem; font-weight: bold; color: #e8e8f0; }
+		.card-class { font-family: Roboto Mono; font-size: 0.8rem; color: #f0c674; }
+
+		.row
+		{
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			column-gap: 36dp;
+			row-gap: 28dp;
+		}
+
+		.row .prompt { font-size: 1.2rem; color: #d0d0d8; }
+		.row .pg { font-size: 1.1rem; }
+		.row .pg-label { font-size: 1.1rem; }
+
 		@media (theme: high-contrast)
 		{
-			body { background-color: #000000; }
-			h1 { color: #c6c6d2; }
+			body { decorator: none; background-color: #000000; }
+			.card { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
+			.sheet-sub, .row .prompt { color: #ffffff; }
+			.card-class { color: #ffd98a; }
 		}
 	</style>
 </head>
 <body>
+	<h1 class="sheet-title" data-loc>Input prompts</h1>
+	<div class="sheet-sub" data-loc>Every glyph the library draws, with the class that draws it.</div>
 
-<div class="prompts-sheet">
+	<div class="cards">
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Keyboard</span><span class="card-class" data-noloc>.pg-key</span></div>
+			<div class="row">
+				<span class="prompt"><span class="pg pg-key">F</span><span class="pg-label">Interact</span></span>
+				<span class="prompt"><span class="pg pg-key">LSHIFT</span><span class="pg-label">Sprint</span></span>
+				<span class="prompt"><span class="pg pg-key">SPACE</span><span class="pg-label">Jump</span></span>
+				<span class="prompt"><span class="pg pg-key">ENTER</span><span class="pg-label">Say</span></span>
+				<span class="prompt"><span class="pg pg-key">ESC</span><span class="pg-label">Back</span></span>
+			</div>
+		</div>
 
-	<div>
-		<h1>KEYBOARD</h1>
-		<div class="prompts-row">
-			<span class="prompt"><span class="pg pg-key">F</span><span class="pg-label">Interact</span></span>
-			<span class="prompt"><span class="pg pg-key">LSHIFT</span><span class="pg-label">Sprint</span></span>
-			<span class="prompt"><span class="pg pg-key">SPACE</span><span class="pg-label">Jump</span></span>
-			<span class="prompt"><span class="pg pg-key">ENTER</span><span class="pg-label">Say</span></span>
-			<span class="prompt"><span class="pg pg-key">ESC</span><span class="pg-label">Back</span></span>
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Arrows</span><span class="card-class" data-noloc>.pg-key</span></div>
+			<div class="row">
+				<span class="prompt"><span class="pg pg-key">UP</span></span>
+				<span class="prompt"><span class="pg pg-key">DOWN</span></span>
+				<span class="prompt"><span class="pg pg-key">LEFT</span></span>
+				<span class="prompt"><span class="pg pg-key">RIGHT</span><span class="pg-label">Lean</span></span>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Mouse</span><span class="card-class" data-noloc>.pg-mouse</span></div>
+			<div class="row">
+				<span class="prompt"><span class="pg pg-mouse left"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Fire</span></span>
+				<span class="prompt"><span class="pg pg-mouse right"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Aim</span></span>
+				<span class="prompt"><span class="pg pg-mouse middle"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Melee</span></span>
+				<span class="prompt"><span class="pg pg-mouse side-one"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Ability</span></span>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>PlayStation faces</span><span class="card-class" data-noloc>.pg-face .pg-cross</span></div>
+			<div class="row">
+				<span class="prompt"><span class="pg pg-face pg-cross"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Confirm</span></span>
+				<span class="prompt"><span class="pg pg-face pg-circle"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Back</span></span>
+				<span class="prompt"><span class="pg pg-face pg-square"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Reload</span></span>
+				<span class="prompt"><span class="pg pg-face pg-triangle"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Swap</span></span>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Lettered pads</span><span class="card-class" data-noloc>.pg-face .pg-bumper .pg-trigger</span></div>
+			<div class="row">
+				<span class="prompt"><span class="pg pg-face">A</span></span>
+				<span class="prompt"><span class="pg pg-face">B</span></span>
+				<span class="prompt"><span class="pg pg-face">X</span></span>
+				<span class="prompt"><span class="pg pg-face">Y</span><span class="pg-label">Swap</span></span>
+				<span class="prompt"><span class="pg pg-bumper">LB</span></span>
+				<span class="prompt"><span class="pg pg-bumper">RB</span></span>
+				<span class="prompt"><span class="pg pg-trigger">LT</span></span>
+				<span class="prompt"><span class="pg pg-trigger">RT</span><span class="pg-label">Fire</span></span>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="card-head"><span class="card-title" data-loc>Sticks and d-pad</span><span class="card-class" data-noloc>.pg-stick .pg-dpad</span></div>
+			<div class="row">
+				<span class="prompt"><span class="pg pg-stick"><span class="base"/><span class="top"/></span><span class="pg-label">Move</span></span>
+				<span class="prompt"><span class="pg pg-stick up"><span class="base"/><span class="top"/></span><span class="pg-label">Up</span></span>
+				<span class="prompt"><span class="pg pg-stick pressed"><span class="base"/><span class="top"/></span><span class="pg-label">Crouch</span></span>
+				<span class="prompt"><span class="pg pg-dpad"><u class="on"/><u/><u/><u/></span><span class="pg-label">Callout</span></span>
+				<span class="prompt"><span class="pg pg-unbound">&#8212;</span><span class="pg-label">Unbound</span></span>
+			</div>
 		</div>
 	</div>
-
-	<div>
-		<h1>ARROWS</h1>
-		<div class="prompts-row">
-			<span class="prompt"><span class="pg pg-key">UP</span></span>
-			<span class="prompt"><span class="pg pg-key">DOWN</span></span>
-			<span class="prompt"><span class="pg pg-key">LEFT</span></span>
-			<span class="prompt"><span class="pg pg-key">RIGHT</span><span class="pg-label">Lean</span></span>
-		</div>
-	</div>
-
-	<div>
-		<h1>MOUSE</h1>
-		<div class="prompts-row">
-			<span class="prompt"><span class="pg pg-mouse left"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Fire</span></span>
-			<span class="prompt"><span class="pg pg-mouse right"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Aim</span></span>
-			<span class="prompt"><span class="pg pg-mouse middle"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Melee</span></span>
-			<span class="prompt"><span class="pg pg-mouse side-one"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Ability</span></span>
-		</div>
-	</div>
-
-	<div>
-		<h1>GAMEPAD &#183; PLAYSTATION</h1>
-		<div class="prompts-row">
-			<span class="prompt"><span class="pg pg-face pg-cross"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Confirm</span></span>
-			<span class="prompt"><span class="pg pg-face pg-circle"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Back</span></span>
-			<span class="prompt"><span class="pg pg-face pg-square"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Reload</span></span>
-			<span class="prompt"><span class="pg pg-face pg-triangle"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Swap</span></span>
-		</div>
-	</div>
-
-	<div>
-		<h1>GAMEPAD &#183; LETTERED</h1>
-		<div class="prompts-row">
-			<span class="prompt"><span class="pg pg-face">A</span></span>
-			<span class="prompt"><span class="pg pg-face">B</span></span>
-			<span class="prompt"><span class="pg pg-face">X</span></span>
-			<span class="prompt"><span class="pg pg-face">Y</span><span class="pg-label">Swap</span></span>
-			<span class="prompt"><span class="pg pg-bumper">LB</span></span>
-			<span class="prompt"><span class="pg pg-bumper">RB</span></span>
-			<span class="prompt"><span class="pg pg-trigger">LT</span></span>
-			<span class="prompt"><span class="pg pg-trigger">RT</span><span class="pg-label">Fire</span></span>
-		</div>
-	</div>
-
-	<div>
-		<h1>STICKS AND D-PAD</h1>
-		<div class="prompts-row">
-			<span class="prompt"><span class="pg pg-stick"><span class="base"/><span class="top"/></span><span class="pg-label">Move</span></span>
-			<span class="prompt"><span class="pg pg-stick up"><span class="base"/><span class="top"/></span></span>
-			<span class="prompt"><span class="pg pg-stick pressed"><span class="base"/><span class="top"/></span><span class="pg-label">Crouch</span></span>
-			<span class="prompt"><span class="pg pg-dpad"><u class="on"/><u/><u/><u/></span><span class="pg-label">Callout</span></span>
-			<span class="prompt"><span class="pg pg-unbound">&#8212;</span><span class="pg-label">Unbound</span></span>
-		</div>
-	</div>
-
-</div>
-
 </body>
 </rml>

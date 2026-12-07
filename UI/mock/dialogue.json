@@ -1,0 +1,9 @@
+{
+	"Speaker": "Kaede",
+	"Replies": [
+		{ "Text": "Why the temple, of all places?", "bSeen": false, "bLocked": false, "Hint": "" },
+		{ "Text": "Who else knows about this?", "bSeen": true, "bLocked": false, "Hint": "" },
+		{ "Text": "I'll carry the offering up for you.", "bSeen": false, "bLocked": true, "Hint": "Needs the bronze bell" },
+		{ "Text": "Not now.", "bSeen": false, "bLocked": false, "Hint": "" }
+	]
+}

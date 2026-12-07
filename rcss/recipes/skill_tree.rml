@@ -1,124 +1,442 @@
 <rml>
 <head>
 	<title>Skills</title>
-
-	<!--
-		A skill tree: nodes on a grid joined by lines, a points total, and a pane describing the focused
-		skill. Confirm learns it.
-
-		The "skill_tree" model this expects:
-
-		  SkillPoints    int     points left to spend
-		  Skills         array   one row per skill:
-		    Name         string  read aloud, and shown in the pane
-		    X, Y         int     grid cell, column and row
-		    Rank         int     ranks learned; above 0 draws the node as owned
-		    MaxRank      int
-		    bLocked      bool    requirements not met
-		  SkillLinks     array   one row per line between two nodes:
-		    X1, Y1       int     one end's cell
-		    X2, Y2       int     the other end's cell
-		    bLit         bool    the line leads out of an owned node
-		  SelectedName   string  the pane's contents, for whichever node SelectSkill last named
-		  SelectedText   string
-		  SelectedNeeds  string  why it is locked; empty hides the line
-		  SelectedCost   int     0 hides the line
-		  SelectSkill(i) command a node was focused or hovered
-		  LearnSkill(i)  command a node was clicked or confirmed
-
-		The game owns the rules: what a node needs, what it costs, which lines light. The markup only
-		draws what the model says.
-
-		Cells are 96dp apart and a node is 64dp, so a node's centre is X * 96 + 32. Change the pitch
-		in .skill-tree-node, .skill-tree-grid and the link expression together. The gap between nodes is what lets
-		spatial navigation pick the node straight below rather than a diagonal neighbour.
-	-->
 	<link type="text/template" href="/folio/lib/lib.rml"/>
-
+	<link type="text/rcss" href="/folio/recipes/art/skill_tree.rcss"/>
 	<style>
-		body { justify-content: center; align-items: center; }
-
-		.skill-tree { display: flex; flex-direction: row; align-items: flex-start; }
-
-		/* Three columns and three rows of cells. Add 96dp per extra column or row. */
-		.skill-tree-grid
+		/*
+		 * A skill tree: skills on a grid joined by lines, the points left to spend, and a pane
+		 * describing the focused skill. Confirm learns it. Each node shows its state three ways, so
+		 * none rests on colour: an owned skill is a filled gold disc with filled rank pips, one a
+		 * point can go into wears a plus badge, and a locked one is a dark disc with a dashed rim and
+		 * a padlock.
+		 *
+		 * The "skill_tree" model this expects:
+		 *
+		 *   SkillPoints    int     points left to spend
+		 *   Skills         array   one row per skill:
+		 *     Name         string  read aloud, and shown under the node
+		 *     Icon         string  a sprite name; empty draws the disc without one
+		 *     X, Y         int     grid cell, column and row
+		 *     Rank         int     ranks learned; above 0 draws the node as owned
+		 *     MaxRank      int     1 to 5, one pip each
+		 *     bLocked      bool    requirements not met
+		 *   SkillLinks     array   one row per line between two nodes:
+		 *     X1, Y1       int     one end's cell
+		 *     X2, Y2       int     the other end's cell
+		 *     bLit         bool    the line leads out of an owned node
+		 *   SelectedName   string  the pane's contents, for whichever node SelectSkill last named
+		 *   SelectedText   string
+		 *   SelectedNeeds  string  why it is locked; empty hides the line
+		 *   SelectedCost   int     0 means every rank is learned
+		 *   SelectSkill(i) command a node was focused or hovered
+		 *   LearnSkill(i)  command a node was clicked or confirmed
+		 *
+		 * The game owns the rules: what a node needs, what it costs, which lines light. The markup only
+		 * draws what the model says. docs/tutorials/skill_tree.md fills the model.
+		 *
+		 * Cells are 300dp across and 260dp down. A node is 200dp wide and 192dp tall, its 112dp disc at
+		 * the top and its name and pips under it. A link leaves the bottom of the upper node, turns
+		 * across just above the lower one and drops onto its top, so links run from a row
+		 * to a later one. Change the pitch in .tree, the node's left and top, and the link expression
+		 * together. The gap between nodes is what lets spatial navigation pick the node straight below
+		 * rather than a diagonal neighbour.
+		 */
+		body
 		{
-			position: relative;
-			width: 256dp;
-			height: 256dp;
-			margin-right: 48dp;
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
+			display: flex;
+			flex-direction: column;
+			padding: 54dp 96dp;
+			background-color: #0a0a0e;
+			decorator: radial-gradient(circle farthest-corner at 34% 52%, #262634 0%, #121219 55%, #0a0a0e 100%);
 		}
 
-		.skill-tree-link
+		/* ---------------------------------------------------------------- header */
+
+		.st-head { display: flex; flex-direction: row; align-items: flex-end; }
+		.st-head .t-display { flex: 1 1 auto; font-size: 2.4rem; }
+
+		.st-sub { font-size: 0.9rem; color: #a8a8b8; margin-top: 4dp; }
+
+		/* The points total: the one number the whole screen is spent against. */
+		.points
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 16dp;
+			padding: 10dp 22dp 10dp 18dp;
+			border-radius: 14dp;
+			border: 2dp #f0c674;
+			background-color: #f0c6741c;
+		}
+		.points-num { font-size: 2.6rem; font-weight: bold; line-height: 1; color: #f0c674; }
+		.points-label { font-size: 0.85rem; line-height: 1.25; color: #e8e8f0; }
+		.points.none { border-color: #4a4a58; background-color: #00000000; }
+		.points.none .points-num { color: #a8a8b8; }
+
+		/* A point, drawn: the pip a rank fills. */
+		.points-pip
+		{
+			width: 22dp;
+			height: 22dp;
+			border-radius: 11dp;
+			background-color: #f0c674;
+			border: 3dp #8a6a2c;
+		}
+		.points-pip.small { width: 18dp; height: 18dp; border-width: 3dp; }
+		.points.none .points-pip { background-color: #00000000; border-color: #6a6a78; }
+
+		/* ------------------------------------------------------------------ body */
+
+		.st-main
+		{
+			flex: 1 1 auto;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 64dp;
+		}
+
+		.tree-area { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; }
+
+		/* Three columns and three rows of cells. Add 300dp per extra column, 260dp per extra row. */
+		.tree
+		{
+			position: relative;
+			width: 800dp;
+			height: 712dp;
+		}
+
+		.link
 		{
 			position: absolute;
 			left: 0;
 			top: 0;
 			width: 100%;
 			height: 100%;
-			path-width: 3dp;
+			path-width: 5dp;
+			color: #3c3c4a;
+			transition: color 0.3s cubic-out;
 		}
+		.link.lit { color: #f0c674; }
 
-		.skill-tree-node
+		/* The node is the focus target: the disc, the name and the pips are one thing to land on. */
+		.node
 		{
 			position: absolute;
-			width: 64dp;
-			height: 64dp;
-			box-sizing: border-box;
-			border-width: 2dp;
-			border-radius: 10dp;
+			width: 200dp;
+			height: 192dp;
 			display: flex;
-			justify-content: center;
+			flex-direction: column;
 			align-items: center;
+			tab-index: auto;
 			nav: auto;
+			cursor: pointer;
 		}
 
-		/* The theme's focus ring matches an owned node's fill, so focus also scales the node up. */
-		.skill-tree-node:focus-visible { transform: scale(1.12); }
+		.disc
+		{
+			position: relative;
+			width: 112dp;
+			height: 112dp;
+			box-sizing: border-box;
+			border: 3dp #5a5a6a;
+			border-radius: 56dp;
+			decorator: vertical-gradient(#30303e #1c1c25);
+			transform: scale(1);
+			transition: transform 0.15s cubic-out;
+		}
 
-		.skill-tree-details { width: 300dp; }
-		.skill-tree-points  { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16dp; }
-		.skill-tree-details-line { margin-top: 8dp; }
+		.disc img
+		{
+			position: absolute;
+			left: 22dp;
+			top: 22dp;
+			width: 62dp;
+			height: 62dp;
+			image-color: #e8e8f0;
+		}
+
+		/* A point can go in: a gold rim, and the plus badge. */
+		.node.open .disc { border-color: #f0c674; }
+
+		/* Owned: a lit gold disc, the icon in ink. */
+		.node.owned .disc { border-color: #ffe3a6; decorator: vertical-gradient(#f7d68f #c08c38); }
+		.node.owned .disc img { image-color: #241a08; }
+
+		/* Locked: dark, a dashed rim instead of a solid one, the icon faint. */
+		.node.locked .disc
+		{
+			border-width: 0dp;
+			decorator: dashed-border(#77778a 3dp 9dp 7dp), vertical-gradient(#15151c #0e0e13);
+		}
+		.node.locked .disc img { image-color: #5a5a6a; }
+
+		/* Badges sit on the disc's upper right, over the rim. */
+		.badge
+		{
+			position: absolute;
+			right: -6dp;
+			top: -6dp;
+			width: 38dp;
+			height: 38dp;
+			box-sizing: border-box;
+			border-radius: 19dp;
+			border: 3dp #0e0e13;
+		}
+
+		.badge-plus { background-color: #f0c674; }
+		.badge-plus .bar { position: absolute; background-color: #14141a; border-radius: 2dp; }
+		.badge-plus .h { left: 8dp; top: 14dp; width: 16dp; height: 4dp; }
+		.badge-plus .v { left: 14dp; top: 8dp; width: 4dp; height: 16dp; }
+
+		.badge-lock { background-color: #2b2b36; }
+
+		/* A padlock, drawn: a shackle and a body. */
+		.lock { position: absolute; left: 50%; top: 50%; width: 14dp; height: 16dp; margin-left: -7dp; margin-top: -9dp; }
+		.lock .shackle
+		{
+			position: absolute;
+			left: 2dp;
+			top: 0dp;
+			width: 10dp;
+			height: 10dp;
+			box-sizing: border-box;
+			border: 2.5dp #c6c6d2;
+			border-radius: 5dp 5dp 0dp 0dp;
+		}
+		.lock .case { position: absolute; left: 0dp; top: 7dp; width: 14dp; height: 9dp; border-radius: 2dp; background-color: #c6c6d2; }
+
+		/* The halo is the focus mark: white, outside every state's rim, so it never reads as owned. */
+		.halo
+		{
+			position: absolute;
+			left: -11dp;
+			top: -11dp;
+			right: -11dp;
+			bottom: -11dp;
+			border: 3dp #ffffff;
+			border-radius: 70dp;
+			opacity: 0;
+			transition: opacity 0.15s cubic-out;
+		}
+
+		.name
+		{
+			margin-top: 24dp;
+			font-size: 1rem;
+			font-weight: bold;
+			line-height: 1.2;
+			text-align: center;
+			color: #c6c6d2;
+			transition: color 0.15s cubic-out;
+		}
+		.node.locked .name { color: #9a9aaa; }
+
+		.pips { display: flex; flex-direction: row; gap: 6dp; margin-top: 8dp; }
+		.pip
+		{
+			width: 16dp;
+			height: 7dp;
+			box-sizing: border-box;
+			border: 2dp #6a6a78;
+			border-radius: 3dp;
+		}
+		.pip.on { background-color: #f0c674; border-color: #f0c674; transform: scale(1); animation: 0.35s back-out pip-fill; }
+		@keyframes pip-fill { from { transform: scale(0.2); } to { transform: scale(1); } }
+
+		.node:hover .disc { transform: scale(1.05); }
+		.node:hover .name { color: #ffffff; }
+
+		.node:focus-visible .disc { transform: scale(1.12); }
+		.node:focus-visible .halo { opacity: 1; }
+		.node:focus-visible .name { color: #ffffff; }
+
+		.node:active .disc,
+		.node:focus-visible:active .disc { transform: scale(0.96); }
+
+		/* ------------------------------------------------------------------ pane */
+
+		.pane-wrap { flex: 0 0 auto; perspective: 1400dp; perspective-origin: 100% 50%; }
+
+		.pane
+		{
+			width: 520dp;
+			padding: 34dp 36dp 30dp 36dp;
+			border-radius: 18dp;
+			border-top: 2dp #ffffff1a;
+			decorator: vertical-gradient(#262632f4 #17171ff4);
+			transform: rotateY(-7deg);
+		}
+
+		.state
+		{
+			display: inline-block;
+			padding: 4dp 12dp;
+			border-radius: 8dp;
+			font-size: 0.8rem;
+			font-weight: bold;
+			letter-spacing: 1dp;
+			text-transform: uppercase;
+		}
+		.state-open   { background-color: #f0c674; color: #14141a; }
+		.state-owned  { background-color: #3a3a48; color: #f0c674; }
+		.state-locked { background-color: #2b2b36; color: #d0d0d8; }
+		.state-short  { background-color: #2b2b36; color: #d0d0d8; }
+
+		.pane-name { margin-top: 16dp; font-size: 2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
+		.pane-text { margin-top: 12dp; font-size: 1.05rem; line-height: 1.5; color: #b8b8c6; }
+
+		.pane-rule { height: 2dp; margin: 26dp 0dp 20dp 0dp; background-color: #ffffff14; }
+
+		.pane-row { display: flex; flex-direction: row; align-items: center; gap: 12dp; margin-top: 10dp; font-size: 1rem; }
+		.pane-row .grow { flex: 1 1 auto; color: #a8a8b8; }
+		.pane-row .value { font-weight: bold; color: #e8e8f0; }
+		.pane-row .value.short { color: #e06c75; }
+
+		.needs-row .lock { position: relative; left: 0dp; top: 0dp; margin: 0dp 4dp 0dp 0dp; flex: 0 0 auto; }
+		.needs-row .grow { color: #e8a0a6; }
+
+		.pane .prompt-row { margin-top: 28dp; }
+		.pane .prompt { font-size: 1rem; }
+		.prompt.off { opacity: 0.45; }
+
+		/* --------------------------------------------------------------- footer */
+
+		.st-foot { display: flex; flex-direction: row; gap: 32dp; padding-top: 12dp; }
+		.st-foot .prompt { font-size: 0.95rem; color: #c6c6d2; }
+
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+
+		/* The theme turns animations off with a rule these class rules beat, so the screen answers the
+		   setting itself. */
+		@media (theme: reduced-motion)
+		{
+			.pip.on { animation: none; }
+			.disc, .halo, .link, .name { transition: none; }
+			.pane { transform: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			body { decorator: none; background-color: #000000; }
+			.st-sub, .points-label { color: #ffffff; }
+			.link { color: #8a8a9a; }
+			.link.lit { color: #ffd98a; }
+			.disc { border-color: #b0b0bc; }
+			.node.locked .disc { decorator: dashed-border(#c6c6d2 3dp 9dp 7dp), vertical-gradient(#000000 #000000); }
+			.node.locked .disc img { image-color: #9a9aaa; }
+			.name, .node.locked .name { color: #ffffff; }
+			.pip { border-color: #c6c6d2; }
+			.pane { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
+			.pane-text, .pane-row .grow { color: #ffffff; }
+			.needs-row .grow { color: #ffc0c4; }
+			.pane-row .value.short { color: #ffaab0; }
+			.state-owned { background-color: #1c1c28; color: #ffd98a; }
+			.prompt.off { opacity: 0.7; }
+		}
 	</style>
 </head>
 
-<body class="screen s-pad-xl" data-model="skill_tree">
-	<div class="skill-tree">
-		<div class="skill-tree-grid">
-			<path class="skill-tree-link c-dim" data-for="l : SkillLinks"
-				data-class-c-accent="l.bLit"
-				data-attr-d="'M ' + (l.X1 * 96 + 32) + ' ' + (l.Y1 * 96 + 32) + ' L ' + (l.X2 * 96 + 32) + ' ' + (l.Y2 * 96 + 32)"></path>
+<body data-model="skill_tree">
+	<div class="st-head">
+		<div class="x-fill">
+			<h1 class="t-display c-text" data-loc="skills_title">Skills</h1>
+			<div class="st-sub" data-loc="skills_subtitle">Spend points to learn new skills and raise their rank.</div>
+		</div>
+		<div class="points" data-class-none="SkillPoints == 0">
+			<span class="points-pip" folio-hidden></span>
+			<span class="points-num t-numeric" data-noloc folio-announce>{{ SkillPoints }}</span>
+			<span class="points-label" data-loc="skills_points">Skill<br/>points</span>
+		</div>
+	</div>
 
-			<div class="skill-tree-node focusable c-text" data-for="n : Skills" autofocus
-				data-attr-folio-label="n.Name"
-				data-class-c-raised="!n.bLocked"
-				data-class-c-sunken="n.bLocked"
-				data-class-c-dim="n.bLocked"
-				data-class-c-fill-accent="n.Rank &gt; 0"
-				data-class-c-on-accent="n.Rank &gt; 0"
-				data-style-left="n.X * 96 + 'dp'"
-				data-style-top="n.Y * 96 + 'dp'"
-				data-event-focus="SelectSkill(it_index)"
-				data-event-mouseover="SelectSkill(it_index)"
-				data-event-click="LearnSkill(it_index)">
-				<span class="t-numeric">{{ n.Rank }}/{{ n.MaxRank }}</span>
+	<div class="st-main">
+		<div class="tree-area">
+			<div class="tree">
+				<path class="link" data-for="l : SkillLinks"
+					data-class-lit="l.bLit"
+					data-attr-d="'M ' + (l.X1 * 300 + 100) + ' ' + (l.Y1 * 260 + 196) + ' V ' + (l.Y2 * 260 - 30) + ' H ' + (l.X2 * 300 + 100) + ' V ' + (l.Y2 * 260 - 14)"></path>
+
+				<div class="node" data-for="n : Skills" autofocus
+					data-attr-folio-label="n.Name"
+					data-class-owned="n.Rank &gt; 0"
+					data-class-locked="n.bLocked"
+					data-class-open="!n.bLocked &amp;&amp; n.Rank &lt; n.MaxRank &amp;&amp; SkillPoints &gt; 0"
+					data-style-left="n.X * 300 + 'dp'"
+					data-style-top="n.Y * 260 + 'dp'"
+					data-event-focus="SelectSkill(it_index)"
+					data-event-mouseover="SelectSkill(it_index)"
+					data-event-click="LearnSkill(it_index)">
+					<div class="disc">
+						<div class="halo"></div>
+						<img data-if="n.Icon != ''" data-attr-sprite="n.Icon" folio-hidden/>
+						<div class="badge badge-plus" data-if="!n.bLocked &amp;&amp; n.Rank &lt; n.MaxRank &amp;&amp; SkillPoints &gt; 0" folio-hidden><span class="bar h"></span><span class="bar v"></span></div>
+						<div class="badge badge-lock" data-if="n.bLocked" folio-hidden><span class="lock"><span class="shackle"></span><span class="case"></span></span></div>
+					</div>
+					<div class="name" data-noloc>{{ n.Name }}</div>
+					<!-- One pip per rank, up to five. Add a span for a sixth. -->
+					<div class="pips" folio-hidden>
+						<span class="pip" data-if="n.MaxRank &gt; 0" data-class-on="n.Rank &gt; 0"></span>
+						<span class="pip" data-if="n.MaxRank &gt; 1" data-class-on="n.Rank &gt; 1"></span>
+						<span class="pip" data-if="n.MaxRank &gt; 2" data-class-on="n.Rank &gt; 2"></span>
+						<span class="pip" data-if="n.MaxRank &gt; 3" data-class-on="n.Rank &gt; 3"></span>
+						<span class="pip" data-if="n.MaxRank &gt; 4" data-class-on="n.Rank &gt; 4"></span>
+					</div>
+				</div>
 			</div>
 		</div>
 
-		<div class="skill-tree-details panel">
-			<div class="panel-body">
-				<div class="skill-tree-points">
-					<span class="t-caption c-dim" data-loc="skills_points">Points</span>
-					<span class="t-title t-numeric c-text">{{ SkillPoints }}</span>
+		<div class="pane-wrap">
+			<div class="pane">
+				<span class="state state-locked" data-if="SelectedNeeds != ''" data-loc="skills_locked">Locked</span>
+				<span class="state state-owned" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost == 0" data-loc="skills_mastered">Fully learned</span>
+				<span class="state state-open" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost &gt; 0 &amp;&amp; SkillPoints &gt;= SelectedCost" data-loc="skills_open">Can learn</span>
+				<span class="state state-short" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost &gt; SkillPoints" data-loc="skills_short">Not enough points</span>
+
+				<div class="pane-name" data-noloc folio-announce>{{ SelectedName }}</div>
+				<div class="pane-text" data-noloc>{{ SelectedText }}</div>
+
+				<div class="pane-rule"></div>
+
+				<div class="pane-row needs-row" data-if="SelectedNeeds != ''">
+					<span class="lock" folio-hidden><span class="shackle"></span><span class="case"></span></span>
+					<span class="grow" data-noloc>{{ SelectedNeeds }}</span>
 				</div>
-				<div class="t-heading c-text">{{ SelectedName }}</div>
-				<div class="skill-tree-details-line t-body c-muted">{{ SelectedText }}</div>
-				<div class="skill-tree-details-line t-label c-danger" data-if="SelectedNeeds != ''">{{ SelectedNeeds }}</div>
-				<div class="skill-tree-details-line t-label c-accent" data-if="SelectedCost &gt; 0">
-					<span data-loc="skills_cost">Cost</span> <span class="t-numeric">{{ SelectedCost }}</span>
+				<div class="pane-row" data-if="SelectedCost &gt; 0">
+					<span class="grow" data-loc="skills_cost">Cost</span>
+					<span class="points-pip small" folio-hidden></span>
+					<span class="value t-numeric" data-class-short="SelectedCost &gt; SkillPoints" data-noloc>{{ SelectedCost }}</span>
+				</div>
+
+				<div class="prompt-row">
+					<span class="prompt" data-class-off="SelectedNeeds != '' || SelectedCost == 0 || SelectedCost &gt; SkillPoints">
+						<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+						<span class="pg pg-face pg-pad" data-noloc>A</span>
+						<span class="pg-label" data-loc="skills_learn">Learn</span>
+					</span>
 				</div>
 			</div>
 		</div>
+	</div>
+
+	<div class="st-foot">
+		<span class="prompt">
+			<span class="pg pg-key pg-kbm" data-noloc>&#8592; &#8594;</span>
+			<span class="pg pg-dpad pg-pad"><u/><u/><u/><u/></span>
+			<span class="pg-label" data-loc="skills_move">Move</span>
+		</span>
+		<span class="prompt">
+			<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
+			<span class="pg pg-face pg-pad" data-noloc>B</span>
+			<span class="pg-label" data-loc="skills_back">Back</span>
+		</span>
 	</div>
 </body>
 </rml>

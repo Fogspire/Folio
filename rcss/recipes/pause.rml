@@ -1,42 +1,152 @@
 <rml>
 <head>
 	<title>Pause</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
 
 	<!--
-		A pause menu over a running game.
+		A pause menu over a running game: a tall panel on the left, turned a few degrees into the
+		screen, with the game still visible beside it under a scrim that darkens toward the panel.
 
-		Copy into your own UI/screens/ and edit. The parts worth keeping:
+		Copy into your own UI/screens/ and edit. No data model: the game answers each item by id
+		(resume, settings, restart, quit) and Back resumes. The parts worth keeping:
 		  - a scrim, so the game behind is visibly suspended rather than merely covered
 		  - .is-inert on anything the pause covers, which takes it out of navigation as well as out of
 		    the mouse's reach; both inherit, so one class does a whole subtree
 		  - Resume first and autofocused, because the commonest reason to open this is to close it
+		  - Quit set apart, so a fast press never lands on it
 	-->
-	<link type="text/template" href="/folio/lib/lib.rml"/>
 
 	<style>
-		body { justify-content: center; align-items: center; }
-
-		.pause-card { width: 380dp; }
-
-		.pause-head
+		/* Heavier on the panel side, so the game stays readable on the right. */
+		.shade
 		{
-			text-align: center;
-			margin-bottom: 24dp;
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			height: 100%;
+			decorator: horizontal-gradient(#0a0a0ed9 #0a0a0e59);
+		}
+
+		.stage
+		{
+			position: absolute;
+			left: 96dp;
+			top: 54dp;
+			bottom: 54dp;
+			width: 520dp;
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			perspective: 1600dp;
+			perspective-origin: 0% 50%;
+		}
+
+		.pause
+		{
+			transform: rotateY(8deg);
+			transform-origin: 0% 50%;
+			animation: 0.25s cubic-out pause-in;
+		}
+
+		@keyframes pause-in
+		{
+			from { transform: rotateY(8deg) translateX(-40dp); }
+			to   { transform: rotateY(8deg) translateX(0dp); }
+		}
+
+		.pause-head { padding: 44dp 40dp 28dp 40dp; }
+
+		.pause-title
+		{
+			font-size: 3rem;
+			font-weight: 900;
+			line-height: 1.0;
+		}
+
+		.title-rule
+		{
+			width: 56dp;
+			height: 4dp;
+			margin-top: 20dp;
+			border-radius: 2dp;
+		}
+
+		.pause .menu { padding: 0dp 40dp 36dp 0dp; }
+		.pause .menu-item { padding-left: 36dp; }
+
+		.menu-item.quiet { margin-top: 20dp; }
+		.menu-item.quiet .menu-item-label { font-size: 1.1rem; font-weight: normal; }
+
+		.pause-foot
+		{
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 28dp;
+			padding: 20dp 40dp;
+			border-top-width: 1dp;
+			border-bottom-left-radius: 12dp;
+			border-bottom-right-radius: 12dp;
+		}
+
+		.prompt { cursor: pointer; }
+		.pg-pad { display: none; }
+		body.folio-input-gamepad .pg-pad { display: inline-block; }
+		body.folio-input-gamepad .pg-kbm { display: none; }
+
+		@media (theme: reduced-motion)
+		{
+			.pause { animation: none; }
+		}
+
+		@media (theme: high-contrast)
+		{
+			.shade { decorator: none; background-color: #000000d0; }
 		}
 	</style>
 </head>
 
-<body class="screen c-scrim s-pad-xl">
-	<div class="pause-card panel">
-		<div class="panel-body">
-			<div class="pause-head t-title c-text" data-loc="pause_title">Paused</div>
+<body class="screen">
+	<div class="shade" folio-hidden/>
 
-			<div class="btn-stack">
-				<button class="btn btn-primary btn-wide focusable" id="resume" autofocus
-					data-loc="pause_resume">Resume</button>
-				<button class="btn btn-wide focusable" id="settings" data-loc="pause_settings">Settings</button>
-				<button class="btn btn-wide focusable" id="restart" data-loc="pause_restart">Restart Checkpoint</button>
-				<button class="btn btn-ghost btn-wide focusable" id="quit" data-loc="pause_quit">Quit to Menu</button>
+	<div class="stage">
+		<div class="pause panel panel-lit">
+			<div class="pause-head">
+				<h1 class="pause-title c-text" data-loc="pause_title">Paused</h1>
+				<div class="title-rule c-fill-accent" folio-hidden/>
+			</div>
+
+			<div class="menu">
+				<div class="menu-item focusable" id="resume" autofocus>
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="pause_resume">Resume</span>
+				</div>
+				<div class="menu-item focusable" id="settings">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="pause_settings">Settings</span>
+				</div>
+				<div class="menu-item focusable" id="restart">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="pause_restart">Restart Checkpoint</span>
+				</div>
+				<div class="menu-item focusable quiet" id="quit">
+					<div class="menu-marker"/>
+					<span class="menu-item-label" data-loc="pause_quit">Quit to Menu</span>
+				</div>
+			</div>
+
+			<div class="pause-foot c-sunken c-line">
+				<span class="prompt">
+					<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
+					<span class="pg pg-face pg-pad" data-noloc>A</span>
+					<span class="pg-label" data-loc="pause_select">Select</span>
+				</span>
+				<span class="prompt" id="back">
+					<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
+					<span class="pg pg-face pg-pad" data-noloc>B</span>
+					<span class="pg-label" data-loc="pause_back">Resume</span>
+				</span>
 			</div>
 		</div>
 	</div>

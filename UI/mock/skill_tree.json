@@ -1,13 +1,13 @@
 {
 	"SkillPoints": 2,
 	"Skills": [
-		{ "Name": "Toughness", "X": 1, "Y": 0, "Rank": 3, "MaxRank": 3, "bLocked": false },
-		{ "Name": "Sprint", "X": 0, "Y": 1, "Rank": 1, "MaxRank": 2, "bLocked": false },
-		{ "Name": "Second Wind", "X": 1, "Y": 1, "Rank": 0, "MaxRank": 1, "bLocked": false },
-		{ "Name": "Iron Skin", "X": 2, "Y": 1, "Rank": 2, "MaxRank": 3, "bLocked": false },
-		{ "Name": "Vault", "X": 0, "Y": 2, "Rank": 0, "MaxRank": 1, "bLocked": true },
-		{ "Name": "Last Stand", "X": 1, "Y": 2, "Rank": 0, "MaxRank": 1, "bLocked": true },
-		{ "Name": "Bulwark", "X": 2, "Y": 2, "Rank": 0, "MaxRank": 2, "bLocked": false }
+		{ "Name": "Toughness", "Icon": "st_shield", "X": 1, "Y": 0, "Rank": 3, "MaxRank": 3, "bLocked": false },
+		{ "Name": "Sprint", "Icon": "st_runner", "X": 0, "Y": 1, "Rank": 1, "MaxRank": 2, "bLocked": false },
+		{ "Name": "Second Wind", "Icon": "st_wind", "X": 1, "Y": 1, "Rank": 0, "MaxRank": 1, "bLocked": false },
+		{ "Name": "Iron Skin", "Icon": "st_chest", "X": 2, "Y": 1, "Rank": 2, "MaxRank": 3, "bLocked": false },
+		{ "Name": "Vault", "Icon": "st_vault", "X": 0, "Y": 2, "Rank": 0, "MaxRank": 1, "bLocked": true },
+		{ "Name": "Last Stand", "Icon": "st_heart_crack", "X": 1, "Y": 2, "Rank": 0, "MaxRank": 1, "bLocked": true },
+		{ "Name": "Bulwark", "Icon": "st_tower", "X": 2, "Y": 2, "Rank": 0, "MaxRank": 2, "bLocked": false }
 	],
 	"SkillLinks": [
 		{ "X1": 1, "Y1": 0, "X2": 0, "Y2": 1, "bLit": true },

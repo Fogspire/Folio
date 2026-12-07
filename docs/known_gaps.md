@@ -16,13 +16,13 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 ## Text
 
-**No bidirectional text.** HarfBuzz shaping works, and a right-to-left string lays out right to left, but a paragraph that mixes directions puts its runs in the wrong order. Keep each paragraph to one direction; if your game needs bidi, [open an issue](https://github.com/Fogspire/Folio/issues) and expect to test it in your game's languages before it ships.
+**An ellipsis on right-to-left text is on the wrong side.** `text-overflow` trims each line from its logical end and puts the ellipsis after it, which is correct for left-to-right text only. Keep right-to-left text from overflowing a clipped box, or let it wrap.
 
-**Shaping cannot reach across scripts.** A string is cut into runs of one script each (punctuation and digits stay with whatever they follow) and each run is shaped on its own. Nothing to do unless a font relies on cross-script shaping.
+**Text justification is missing, and so is vertical text.** `text-align: justify` lays out as `start`, and there is no `writing-mode`.
 
-**Small text has no hinting.** Distance-field glyphs have no hinting, stem snapping or subpixel antialiasing, so at 12-14dp on a 1080p display stem widths vary slightly. Check your smallest body text on the target display; `--a11y` treats 12dp as a hard floor.
+**Line breaks can still move at a fractional dp ratio.** A paragraph breaks into the same lines at ratio 1 and 2, but `font-size` rounds to whole pixels at the font engine, so at 1.5 a size can round and a word move. Never size a container to fit its text exactly at one ratio; check two with `--dp-ratio`.
 
-**Line breaks move with the dp ratio.** Advances are unhinted and rounded per size, so words move between ratios. Never size a container to fit its text exactly at one ratio; check two with `--dp-ratio`.
+**Hinted text has no subpixel antialiasing.** Small text is grayscale hinted, with gamma correction set by its colour rather than the colour behind it, so mid-grey text on a mid-grey ground is corrected for neither. Look at small text on its real background.
 
 **Font effects reach about 0.104em.** An `outline`, `glow`, `shadow` or `blur` past that clamps, with a warning naming the limit. For more, use `filter: glow(...)` or `filter: drop-shadow(...)` on the element, or re-bake with a higher `pxrange` at a quadratic cost in atlas area.
 

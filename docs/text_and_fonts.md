@@ -4,7 +4,7 @@ Sharp text at any size, under `transform: scale`, at 4K and at any DPI, in your 
 
 ![One face from 10 dp to 96 dp, sharp at every size](images/text_and_fonts.png)
 
-Glyphs are distance fields, so one atlas per face serves 13dp and 96dp alike.
+Glyphs are distance fields, so one atlas per face serves 13dp and 96dp alike. Small body text is drawn from hinted bitmaps instead, and Hebrew, Arabic and mixed-direction paragraphs lay out in the right order.
 
 ## Getting a face
 
@@ -46,7 +46,7 @@ On a variable face any value in 1-1000 drives the `wght` axis directly rather th
 
 `bolder` and `lighter` do not exist.
 
-`opsz`, where a face has it, is driven automatically from the requested size. Other axes (`wdth` and anything custom) are pinned at registration and reached by family name:
+`opsz`, where a face has it, is driven automatically from the size in dp. Other axes (`wdth` and anything custom) are pinned at registration and reached by family name:
 
 ```cpp
 // On the font engine, which the module owns. Style and the pinned axes are both explicit, because a
@@ -59,11 +59,21 @@ FFolioModule::Get().GetFontEngine()->RegisterVariableFace(
 .narrow { font-family: Inter Condensed; }
 ```
 
-## Size, and the one real trade-off
+## Small text
 
-Distance-field text has **no hinting and no stem snapping**. At 12-14dp on a 1080p display, stem widths vary slightly more than a hinted rasteriser would give. Above that it is a wash or better. `--a11y` treats 12dp as a hard floor; see **[accessibility](accessibility.md)**.
+Text set at 18 physical pixels or less is drawn from FreeType's hinted bitmaps, so 12-14dp body text has even stems and crisp x-heights on a 1080p or 1440p display. Larger text uses distance fields. Nothing reflows when a size crosses the line, because both kinds lay out with the same advances.
 
-**Advances are unhinted and scaled linearly from design units**, so text wraps in slightly different places than a hinted rasteriser would.
+Hinted text is only used where it is drawn one pixel to one pixel. These stay on distance fields at every size:
+
+- text under a `transform`, including one that is animating;
+- text with an `outline`, `glow`, `blur` or `fill-image` effect (a plain `shadow` stays hinted, as a second copy of the bitmap);
+- a revealing `<text>` with a `reveal-rise`, while it types;
+- text in a world document drawn in the scene or after the tonemapper (a `Surface` document is hinted);
+- text with `text-rendering: geometricPrecision`, which you can set on anything you are about to scale.
+
+The size limit is `folio.Font.HintBelow` in the engine and `--hint-below` in the preview. `0` turns hinting off.
+
+Advances come from the unhinted outlines and add up in fractional pixels, so a paragraph breaks into the same lines at dp ratio 1 and 2. `opsz` follows the size in dp, not on the screen, for the same reason. `--a11y` still treats 12dp as a hard floor; see **[accessibility](accessibility.md)**.
 
 ## Font effects
 
@@ -98,7 +108,7 @@ Text is shaped with HarfBuzz: ligatures, contextual forms, attached combining ma
 
 Shaping is always on. The one control is `font-kerning: none`, which switches off the `kern` feature and leaves everything else.
 
-Shaping is per script: a string is cut into runs of one script each and each run shaped on its own, with punctuation and digits staying with whatever they follow. Right-to-left text lays out right to left. Mixing the two directions in one paragraph does not work; see [known gaps](known_gaps.md).
+A string is cut into runs of one direction, one script and one face, and each run is shaped with the characters around it as context. Punctuation, digits and combining marks go with the text around them, brackets take the script of what they enclose, and an Arabic word split between two elements still joins across the split.
 
 `folio.Font.Shaping 0` (or `uipreview --simple-shaping`) drops back to one glyph per codepoint with legacy kerning, which is what a build without HarfBuzz does. It exists for metrics diffs; text reflows when it changes.
 
@@ -110,6 +120,34 @@ Shaping is per script: a string is cut into runs of one script each and each run
 - **`font-style` has no `oblique`.**
 - **`text-overflow` takes `clip`, `ellipsis`, or a string** to use in place of the ellipsis.
 - `white-space`: `normal`, `pre`, `nowrap`, `pre-wrap`, `pre-line`. `word-break`: `normal`, `break-all`, `break-word`.
+- **`text-align`** takes `start` and `end` as well as `left`, `right` and `center`. `start` is the default, so a right-to-left paragraph lines up on the right.
+- **`text-rendering`**: `auto` or `geometricPrecision`. The second keeps text on distance fields at every size.
+
+## Right-to-left and mixed text
+
+Set the direction on the element that holds the paragraph:
+
+```html
+<p dir="rtl">שלום עולם! יש לי 3 תפוחים.</p>
+<p dir="auto">مرحبا, this starts in Arabic.</p>
+```
+
+```css
+.hebrew { direction: rtl; }
+```
+
+`dir` takes `ltr`, `rtl` or `auto`, and the `direction` property takes the same. `auto` reads the first letter that has a direction, so a translated string lines up the way its language reads. Inside a paragraph the Unicode bidirectional algorithm orders the runs: a number or an English name in a Hebrew sentence reads left to right in its place, and brackets mirror.
+
+An inline element with its own `dir` keeps its contents apart from the text around it, as in a browser. Use it for a player name or any value of unknown direction:
+
+```html
+<p dir="rtl">המשתמש <span dir="auto">{{ player_name }}</span> התחבר.</p>
+```
+
+A text input or textarea with `dir="rtl"` types right to left. The arrow keys move the caret the way they point, and backspace deletes the character before the caret in reading order.
+
+Folio ships no Hebrew or Arabic face. Put one in `UI/fonts/` or declare it with `@font-face`; a character the paragraph's face lacks is drawn by any registered face that has it.
+
 
 ## Baking and caching
 
@@ -125,9 +163,19 @@ Glyphs are generated on demand and cached to disk, so only the first run of a fa
 
 **An `@font-face` has no effect.** The first declaration of a family, style and weight wins for as long as the game runs; a later one naming a different file is ignored with a warning, which `--strict` fails on. A face the host registered first also wins. Give the new face its own family name.
 
-**Small body text looks uneven.** Distance-field text is unhinted, so at 12-14dp on a 1080p display stem widths vary slightly. Look at your smallest text on the target display before committing to it.
+**Small body text looks uneven.** It is on distance fields: it is bigger than `folio.Font.HintBelow`, or it is under a `transform` or an outline or glow. Run `folio.Font.Report`: `hinted=0` means nothing has been drawn hinted.
 
-**Words wrap differently at another resolution.** Line breaks do not survive a change of dp ratio: an advance is a whole number of pixels at each size, so words move. Never size a container to fit its content exactly at one ratio; check two with `--dp-ratio`.
+**Text goes soft or blocky while it scales.** It is hinted and something is scaling it outside a `transform`, such as a render target drawn larger. Give it `text-rendering: geometricPrecision`.
+
+**Words wrap differently at another resolution.** At a ratio that is not a whole number, `font-size` rounds to a whole pixel, so a line can break elsewhere. Never size a container to fit its content exactly at one ratio; check two with `--dp-ratio`.
+
+**Hebrew or Arabic shows as boxes.** No registered face has those letters. Add one; see [right-to-left and mixed text](#right-to-left-and-mixed-text).
+
+**A right-to-left paragraph lines up on the left.** Something sets `text-align: left`. Use `start`.
+
+**A number or name jumps to the wrong end of a right-to-left line.** It is a separate run, and the paragraph decides where it goes. Wrap a value of unknown direction in an element with `dir="auto"`.
+
+**An ellipsis on Hebrew or Arabic text is on the right and cuts the wrong end.** `text-overflow` only handles left-to-right text; see [known gaps](known_gaps.md).
 
 **`text-shadow` does nothing.** It does not exist. Use `font-effect: shadow(...)`.
 
@@ -141,7 +189,7 @@ Glyphs are generated on demand and cached to disk, so only the first run of a fa
 
 **`fill-image` disappears inside a `filter`, a `mask-image` or an `opacity` on an ancestor.** Those paths bind one texture and the pattern is skipped.
 
-**`text-align: justify` leaves the text left-aligned.** Justification is not implemented; the value parses and does nothing.
+**`text-align: justify` leaves the text at its start.** Justification is not implemented; the value parses and lays out as `start`.
 
 **A screen holds more font pages than expected.** Run `folio.Font.Report` to catch one that instantiated nine weights.
 

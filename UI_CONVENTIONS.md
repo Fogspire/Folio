@@ -24,7 +24,7 @@ This is the complete set. **A property not on this list does not exist.**
 
 **Colour & surface** `color` · `background-color` · `background` (colour only) · `opacity` · `border-width` (+ per-edge) · `border-color` (+ per-edge) · `border` and `border-top`/`-right`/`-bottom`/`-left` (width + colour only) · `border-radius` (+ per-corner, percentages, `/` for elliptical corners) · `box-shadow` · `image-color` · `decorator` · `mask-image` · `filter` · `backdrop-filter`
 
-**Text & fonts** `font` `font-family` `font-size` `font-style` `font-weight` `font-kerning` · `font-effect` · `text-align` `text-decoration` `text-transform` `text-overflow` · `letter-spacing` `line-height` · `white-space` `word-break`
+**Text & fonts** `font` `font-family` `font-size` `font-style` `font-weight` `font-kerning` · `font-effect` · `text-align` `text-decoration` `text-transform` `text-overflow` · `letter-spacing` `line-height` · `white-space` `word-break` · `direction` (auto, ltr, rtl) · `text-rendering` (auto, geometricPrecision)
 
 **Animation** `transition` · `animation` · `transform` `transform-origin` · `perspective` `perspective-origin`
 
@@ -51,7 +51,7 @@ RmlUi has no user-agent stylesheet, so every element starts from these. Folio's 
 | `box-sizing` | `content-box` | Padding and border add to `width`. Most components want `border-box` |
 | `tab-index` | `none` | Nothing is focusable until you say so |
 | `nav-*` | `none` | Directional input does nothing at all until you say so. See §8 |
-| `text-align` | `left` (inherited) | |
+| `text-align` | `start` (inherited) | Left in left-to-right text, right in right-to-left |
 | `focus` | `auto` (inherited) | |
 
 `width` on the document `body` also needs setting explicitly: a document is laid out shrink-to-fit against the context regardless of `display`. `folio.rcss` sets `width: 100%`; add `height: 100%` yourself if you want a full-viewport background.
@@ -77,7 +77,7 @@ RmlUi has no user-agent stylesheet, so every element starts from these. Folio's 
 
 **Value-level restrictions that are easy to miss:**
 
-- `text-align: justify` parses and then does nothing: the line falls back to left-aligned
+- `text-align: justify` parses and then lays out as `start`
 - `line-height` has no `normal`: always give a number, length or percentage
 - `font-family` accepts **one** family only, no fallback stack. A family name is one Folio registered, not a filename: the faces shipped with the plugin, anything the game drops in `UI/fonts/`, or a variable face registered under its own name with axes pinned
 - `font-weight` has no relative weights (`bolder`, `lighter`); use `normal`, `bold`, or 1–1000. On a variable face any value in that range is real: it drives the `wght` axis directly rather than snapping to the nearest cut. Values are quantised in steps of 50, so `375` and `425` are distinct instances and `375` and `380` are not
@@ -255,15 +255,17 @@ Folio replaces RmlUi's font engine outright. Glyphs are **MTSDF**: three channel
 
 **Type scales freely.** Glyphs are generated once per face into a size-independent atlas, so a `font-size` of 13dp and one of 96dp cost the same atlas and both stay sharp, as does the same text under `transform: scale`, at 4K, or at any DPI.
 
-Distance-field text has no hinting and no stem snapping, so at 12–14dp on a 1080p display stems are slightly uneven compared with a hinted rasteriser. Check small body text on the target display before committing to it.
+**Small text is hinted.** At 18 physical pixels or less (`folio.Font.HintBelow`, `uipreview --hint-below`) glyphs come from FreeType's hinted bitmaps, drawn pixel for pixel. Text drawn any other way uses distance fields at every size. That covers text under a `transform`, text with an outline, glow, blur or `fill-image`, text in a projected world document, and text with `text-rendering: geometricPrecision`. A plain `shadow` is still hinted.
 
-**Advances are unhinted and scaled linearly from design units**, so text wraps in slightly different places than a hinted rasteriser would, and line breaks do not survive a change of dp ratio: an advance is a whole number of pixels at each size, so doubling the ratio halves the relative rounding error and words move. Never size a container to fit its content exactly at one ratio.
+**Advances are unhinted, scaled linearly from design units, and add up in fractional pixels**, so hinted and field text measure the same and a paragraph breaks into the same lines at dp ratio 1 and 2. At a fractional ratio `font-size` rounds to a whole pixel and a break can still move. Never size a container to fit its content exactly at one ratio.
+
+**Right-to-left and mixed text** follow the Unicode bidirectional algorithm. Set `dir="rtl"`, `dir="auto"` or `direction: rtl` on the paragraph. `text-align` defaults to `start`. An inline element with its own `dir` is isolated from the text around it, so wrap a value of unknown direction (a player name) in `<span dir="auto">`. Text inputs and textareas follow the same rules, with the arrow keys moving the way they point. See [text and fonts](docs/text_and_fonts.md#right-to-left-and-mixed-text).
 
 **Size type in `rem`, and put the one absolute size on `body`.** `rem` resolves against the document's own font size, which is what the accessibility text scale writes, so type in `rem` follows that setting and type in `dp` does not. The shipped theme is written that way, with a single `body { font-size: 20dp }` above it. See §15.
 
 ### Variable fonts
 
-`font-weight: 1..1000` drives the `wght` axis directly, quantised in steps of 50. `opsz`, where a face has it, is driven automatically from the requested size. Other axes, `wdth` and anything custom, are pinned at registration in C++ and reached by family name:
+`font-weight: 1..1000` drives the `wght` axis directly, quantised in steps of 50. `opsz`, where a face has it, is driven automatically from the size in dp. Other axes, `wdth` and anything custom, are pinned at registration in C++ and reached by family name:
 
 ```cpp
 // On the font engine, which the module owns. Style and the pinned axes are both explicit, because a

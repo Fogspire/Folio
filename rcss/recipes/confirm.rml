@@ -23,9 +23,9 @@
 	<style>
 		/* --- The screen behind ------------------------------------------------------------------ */
 
-		.behind { padding: 54dp 96dp; }
+		.confirm-behind { padding: 54dp 96dp; }
 
-		.behind-row
+		.confirm-behind-row
 		{
 			display: flex;
 			flex-direction: row;
@@ -37,12 +37,12 @@
 			border-radius: 10dp;
 		}
 
-		.behind-thumb { width: 144dp; height: 81dp; border-radius: 6dp; }
-		.behind-line  { height: 14dp; border-radius: 7dp; }
+		.confirm-behind-thumb { width: 144dp; height: 81dp; border-radius: 6dp; }
+		.confirm-behind-line  { height: 14dp; border-radius: 7dp; }
 
 		/* --- The dialog ------------------------------------------------------------------------- */
 
-		.modal-head
+		.confirm-head
 		{
 			display: flex;
 			flex-direction: row;
@@ -51,10 +51,10 @@
 			padding: 32dp 32dp 12dp 32dp;
 		}
 
-		.modal-head .modal-title { padding: 0dp; }
+		.confirm-head .modal-title { padding: 0dp; }
 
 		/* A ring with a mark in it: the second cue, after colour, that this cannot be taken back. */
-		.mark
+		.confirm-mark
 		{
 			flex: 0 0 auto;
 			width: 52dp;
@@ -68,33 +68,33 @@
 			text-align: center;
 		}
 
-		.modal-body { padding-left: 104dp; }
+		.confirm .modal-body { padding-left: 104dp; }
 
-		.modal-actions .btn { nav: horizontal; }
+		.confirm .modal-actions .btn { nav: horizontal; }
 
 		@media (theme: high-contrast)
 		{
-			.mark { color: #ffffff; border-color: #ffffff; }
+			.confirm-mark { color: #ffffff; border-color: #ffffff; }
 		}
 	</style>
 </head>
 
 <body class="screen c-sunken">
 	<!-- Whatever the dialog is covering. Inert for as long as it is up; remove the class when it closes. -->
-	<div class="behind is-inert" folio-hidden>
+	<div class="confirm-behind is-inert" folio-hidden>
 		<div class="t-title c-text s-gap-m" data-loc="saves_title">Saves</div>
-		<div class="behind-row c-surface">
-			<div class="behind-thumb c-raised"/>
+		<div class="confirm-behind-row c-surface">
+			<div class="confirm-behind-thumb c-raised"/>
 			<div class="x-fill">
-				<div class="behind-line c-raised" style="width: 60%;"/>
-				<div class="behind-line c-raised" style="width: 35%; margin-top: 10dp;"/>
+				<div class="confirm-behind-line c-raised" style="width: 60%;"/>
+				<div class="confirm-behind-line c-raised" style="width: 35%; margin-top: 10dp;"/>
 			</div>
 		</div>
-		<div class="behind-row c-surface">
-			<div class="behind-thumb c-raised"/>
+		<div class="confirm-behind-row c-surface">
+			<div class="confirm-behind-thumb c-raised"/>
 			<div class="x-fill">
-				<div class="behind-line c-raised" style="width: 45%;"/>
-				<div class="behind-line c-raised" style="width: 30%; margin-top: 10dp;"/>
+				<div class="confirm-behind-line c-raised" style="width: 45%;"/>
+				<div class="confirm-behind-line c-raised" style="width: 30%; margin-top: 10dp;"/>
 			</div>
 		</div>
 		<div class="btn-row" style="margin-top: 24dp;">
@@ -104,9 +104,9 @@
 	</div>
 
 	<div class="modal-scrim modal-scrim-blur">
-		<div class="modal modal-narrow modal-danger">
-			<div class="modal-head">
-				<div class="mark c-danger c-line-danger" folio-hidden>!</div>
+		<div class="confirm modal modal-narrow modal-danger">
+			<div class="confirm-head">
+				<div class="confirm-mark c-danger c-line-danger" folio-hidden>!</div>
 				<div class="modal-title c-text" data-loc="confirm_title">Delete save?</div>
 			</div>
 

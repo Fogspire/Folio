@@ -38,7 +38,7 @@
 		 * Cells are 300dp across and 260dp down. A node is 200dp wide and 192dp tall, its 112dp disc at
 		 * the top and its name and pips under it. A link leaves the bottom of the upper node, turns
 		 * across just above the lower one and drops onto its top, so links run from a row
-		 * to a later one. Change the pitch in .tree, the node's left and top, and the link expression
+		 * to a later one. Change the pitch in .skill-tree-grid, the node's left and top, and the link expression
 		 * together. The gap between nodes is what lets spatial navigation pick the node straight below
 		 * rather than a diagonal neighbour.
 		 */
@@ -56,13 +56,13 @@
 
 		/* ---------------------------------------------------------------- header */
 
-		.st-head { display: flex; flex-direction: row; align-items: flex-end; }
-		.st-head .t-display { flex: 1 1 auto; font-size: 2.4rem; }
+		.skill-tree-head { display: flex; flex-direction: row; align-items: flex-end; }
+		.skill-tree-head .t-display { flex: 1 1 auto; font-size: 2.4rem; }
 
-		.st-sub { font-size: 0.9rem; color: #a8a8b8; margin-top: 4dp; }
+		.skill-tree-sub { font-size: 0.9rem; color: #a8a8b8; margin-top: 4dp; }
 
 		/* The points total: the one number the whole screen is spent against. */
-		.points
+		.skill-tree-points
 		{
 			display: flex;
 			flex-direction: row;
@@ -73,13 +73,13 @@
 			border: 2dp #f0c674;
 			background-color: #f0c6741c;
 		}
-		.points-num { font-size: 2.6rem; font-weight: bold; line-height: 1; color: #f0c674; }
-		.points-label { font-size: 0.85rem; line-height: 1.25; color: #e8e8f0; }
-		.points.none { border-color: #4a4a58; background-color: #00000000; }
-		.points.none .points-num { color: #a8a8b8; }
+		.skill-tree-points-num { font-size: 2.6rem; font-weight: bold; line-height: 1; color: #f0c674; }
+		.skill-tree-points-label { font-size: 0.85rem; line-height: 1.25; color: #e8e8f0; }
+		.skill-tree-points.skill-tree-none { border-color: #4a4a58; background-color: #00000000; }
+		.skill-tree-points.skill-tree-none .skill-tree-points-num { color: #a8a8b8; }
 
 		/* A point, drawn: the pip a rank fills. */
-		.points-pip
+		.skill-tree-points-pip
 		{
 			width: 22dp;
 			height: 22dp;
@@ -87,12 +87,12 @@
 			background-color: #f0c674;
 			border: 3dp #8a6a2c;
 		}
-		.points-pip.small { width: 18dp; height: 18dp; border-width: 3dp; }
-		.points.none .points-pip { background-color: #00000000; border-color: #6a6a78; }
+		.skill-tree-points-pip.skill-tree-small { width: 18dp; height: 18dp; border-width: 3dp; }
+		.skill-tree-points.skill-tree-none .skill-tree-points-pip { background-color: #00000000; border-color: #6a6a78; }
 
 		/* ------------------------------------------------------------------ body */
 
-		.st-main
+		.skill-tree-main
 		{
 			flex: 1 1 auto;
 			display: flex;
@@ -101,17 +101,17 @@
 			gap: 64dp;
 		}
 
-		.tree-area { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; }
+		.skill-tree-area { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; }
 
 		/* Three columns and three rows of cells. Add 300dp per extra column, 260dp per extra row. */
-		.tree
+		.skill-tree-grid
 		{
 			position: relative;
 			width: 800dp;
 			height: 712dp;
 		}
 
-		.link
+		.skill-tree-link
 		{
 			position: absolute;
 			left: 0;
@@ -122,10 +122,10 @@
 			color: #3c3c4a;
 			transition: color 0.3s cubic-out;
 		}
-		.link.lit { color: #f0c674; }
+		.skill-tree-link.skill-tree-lit { color: #f0c674; }
 
 		/* The node is the focus target: the disc, the name and the pips are one thing to land on. */
-		.node
+		.skill-tree-node
 		{
 			position: absolute;
 			width: 200dp;
@@ -138,7 +138,7 @@
 			cursor: pointer;
 		}
 
-		.disc
+		.skill-tree-disc
 		{
 			position: relative;
 			width: 112dp;
@@ -151,7 +151,7 @@
 			transition: transform 0.15s cubic-out;
 		}
 
-		.disc img
+		.skill-tree-disc img
 		{
 			position: absolute;
 			left: 22dp;
@@ -162,22 +162,22 @@
 		}
 
 		/* A point can go in: a gold rim, and the plus badge. */
-		.node.open .disc { border-color: #f0c674; }
+		.skill-tree-node.skill-tree-open .skill-tree-disc { border-color: #f0c674; }
 
 		/* Owned: a lit gold disc, the icon in ink. */
-		.node.owned .disc { border-color: #ffe3a6; decorator: vertical-gradient(#f7d68f #c08c38); }
-		.node.owned .disc img { image-color: #241a08; }
+		.skill-tree-node.skill-tree-owned .skill-tree-disc { border-color: #ffe3a6; decorator: vertical-gradient(#f7d68f #c08c38); }
+		.skill-tree-node.skill-tree-owned .skill-tree-disc img { image-color: #241a08; }
 
 		/* Locked: dark, a dashed rim instead of a solid one, the icon faint. */
-		.node.locked .disc
+		.skill-tree-node.skill-tree-locked .skill-tree-disc
 		{
 			border-width: 0dp;
 			decorator: dashed-border(#77778a 3dp 9dp 7dp), vertical-gradient(#15151c #0e0e13);
 		}
-		.node.locked .disc img { image-color: #5a5a6a; }
+		.skill-tree-node.skill-tree-locked .skill-tree-disc img { image-color: #5a5a6a; }
 
 		/* Badges sit on the disc's upper right, over the rim. */
-		.badge
+		.skill-tree-badge
 		{
 			position: absolute;
 			right: -6dp;
@@ -189,16 +189,16 @@
 			border: 3dp #0e0e13;
 		}
 
-		.badge-plus { background-color: #f0c674; }
-		.badge-plus .bar { position: absolute; background-color: #14141a; border-radius: 2dp; }
-		.badge-plus .h { left: 8dp; top: 14dp; width: 16dp; height: 4dp; }
-		.badge-plus .v { left: 14dp; top: 8dp; width: 4dp; height: 16dp; }
+		.skill-tree-badge-plus { background-color: #f0c674; }
+		.skill-tree-badge-plus .skill-tree-bar { position: absolute; display: block; box-sizing: border-box; background-color: #14141a; border-radius: 2dp; }
+		.skill-tree-badge-plus .skill-tree-h { left: 8dp; top: 14dp; width: 16dp; height: 4dp; }
+		.skill-tree-badge-plus .skill-tree-v { left: 14dp; top: 8dp; width: 4dp; height: 16dp; }
 
-		.badge-lock { background-color: #2b2b36; }
+		.skill-tree-badge-lock { background-color: #2b2b36; }
 
 		/* A padlock, drawn: a shackle and a body. */
-		.lock { position: absolute; left: 50%; top: 50%; width: 14dp; height: 16dp; margin-left: -7dp; margin-top: -9dp; }
-		.lock .shackle
+		.skill-tree-lock { position: absolute; left: 50%; top: 50%; width: 14dp; height: 16dp; margin-left: -7dp; margin-top: -9dp; }
+		.skill-tree-lock .skill-tree-shackle
 		{
 			position: absolute;
 			left: 2dp;
@@ -209,10 +209,10 @@
 			border: 2.5dp #c6c6d2;
 			border-radius: 5dp 5dp 0dp 0dp;
 		}
-		.lock .case { position: absolute; left: 0dp; top: 7dp; width: 14dp; height: 9dp; border-radius: 2dp; background-color: #c6c6d2; }
+		.skill-tree-lock .skill-tree-case { position: absolute; left: 0dp; top: 7dp; width: 14dp; height: 9dp; border-radius: 2dp; background-color: #c6c6d2; }
 
 		/* The halo is the focus mark: white, outside every state's rim, so it never reads as owned. */
-		.halo
+		.skill-tree-halo
 		{
 			position: absolute;
 			left: -11dp;
@@ -225,7 +225,7 @@
 			transition: opacity 0.15s cubic-out;
 		}
 
-		.name
+		.skill-tree-name
 		{
 			margin-top: 24dp;
 			font-size: 1rem;
@@ -235,10 +235,10 @@
 			color: #c6c6d2;
 			transition: color 0.15s cubic-out;
 		}
-		.node.locked .name { color: #9a9aaa; }
+		.skill-tree-node.skill-tree-locked .skill-tree-name { color: #9a9aaa; }
 
-		.pips { display: flex; flex-direction: row; gap: 6dp; margin-top: 8dp; }
-		.pip
+		.skill-tree-pips { display: flex; flex-direction: row; gap: 6dp; margin-top: 8dp; }
+		.skill-tree-pip
 		{
 			width: 16dp;
 			height: 7dp;
@@ -246,24 +246,24 @@
 			border: 2dp #6a6a78;
 			border-radius: 3dp;
 		}
-		.pip.on { background-color: #f0c674; border-color: #f0c674; transform: scale(1); animation: 0.35s back-out pip-fill; }
+		.skill-tree-pip.skill-tree-on { background-color: #f0c674; border-color: #f0c674; transform: scale(1); animation: 0.35s back-out pip-fill; }
 		@keyframes pip-fill { from { transform: scale(0.2); } to { transform: scale(1); } }
 
-		.node:hover .disc { transform: scale(1.05); }
-		.node:hover .name { color: #ffffff; }
+		.skill-tree-node:hover .skill-tree-disc { transform: scale(1.05); }
+		.skill-tree-node:hover .skill-tree-name { color: #ffffff; }
 
-		.node:focus-visible .disc { transform: scale(1.12); }
-		.node:focus-visible .halo { opacity: 1; }
-		.node:focus-visible .name { color: #ffffff; }
+		.skill-tree-node:focus-visible .skill-tree-disc { transform: scale(1.12); }
+		.skill-tree-node:focus-visible .skill-tree-halo { opacity: 1; }
+		.skill-tree-node:focus-visible .skill-tree-name { color: #ffffff; }
 
-		.node:active .disc,
-		.node:focus-visible:active .disc { transform: scale(0.96); }
+		.skill-tree-node:active .skill-tree-disc,
+		.skill-tree-node:focus-visible:active .skill-tree-disc { transform: scale(0.96); }
 
 		/* ------------------------------------------------------------------ pane */
 
-		.pane-wrap { flex: 0 0 auto; perspective: 1400dp; perspective-origin: 100% 50%; }
+		.skill-tree-pane-wrap { flex: 0 0 auto; perspective: 1400dp; perspective-origin: 100% 50%; }
 
-		.pane
+		.skill-tree-pane
 		{
 			width: 520dp;
 			padding: 34dp 36dp 30dp 36dp;
@@ -273,7 +273,7 @@
 			transform: rotateY(-7deg);
 		}
 
-		.state
+		.skill-tree-state
 		{
 			display: inline-block;
 			padding: 4dp 12dp;
@@ -283,142 +283,142 @@
 			letter-spacing: 1dp;
 			text-transform: uppercase;
 		}
-		.state-open   { background-color: #f0c674; color: #14141a; }
-		.state-owned  { background-color: #3a3a48; color: #f0c674; }
-		.state-locked { background-color: #2b2b36; color: #d0d0d8; }
-		.state-short  { background-color: #2b2b36; color: #d0d0d8; }
+		.skill-tree-state-open   { background-color: #f0c674; color: #14141a; }
+		.skill-tree-state-owned  { background-color: #3a3a48; color: #f0c674; }
+		.skill-tree-state-locked { background-color: #2b2b36; color: #d0d0d8; }
+		.skill-tree-state-short  { background-color: #2b2b36; color: #d0d0d8; }
 
-		.pane-name { margin-top: 16dp; font-size: 2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
-		.pane-text { margin-top: 12dp; font-size: 1.05rem; line-height: 1.5; color: #b8b8c6; }
+		.skill-tree-pane-name { margin-top: 16dp; font-size: 2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
+		.skill-tree-pane-text { margin-top: 12dp; font-size: 1.05rem; line-height: 1.5; color: #b8b8c6; }
 
-		.pane-rule { height: 2dp; margin: 26dp 0dp 20dp 0dp; background-color: #ffffff14; }
+		.skill-tree-pane-rule { height: 2dp; margin: 26dp 0dp 20dp 0dp; background-color: #ffffff14; }
 
-		.pane-row { display: flex; flex-direction: row; align-items: center; gap: 12dp; margin-top: 10dp; font-size: 1rem; }
-		.pane-row .grow { flex: 1 1 auto; color: #a8a8b8; }
-		.pane-row .value { font-weight: bold; color: #e8e8f0; }
-		.pane-row .value.short { color: #e06c75; }
+		.skill-tree-pane-row { display: flex; flex-direction: row; align-items: center; gap: 12dp; margin-top: 10dp; font-size: 1rem; }
+		.skill-tree-pane-row .skill-tree-grow { flex: 1 1 auto; color: #a8a8b8; }
+		.skill-tree-pane-row .skill-tree-value { font-weight: bold; color: #e8e8f0; }
+		.skill-tree-pane-row .skill-tree-value.skill-tree-short { color: #e06c75; }
 
-		.needs-row .lock { position: relative; left: 0dp; top: 0dp; margin: 0dp 4dp 0dp 0dp; flex: 0 0 auto; }
-		.needs-row .grow { color: #e8a0a6; }
+		.skill-tree-needs-row .skill-tree-lock { position: relative; left: 0dp; top: 0dp; margin: 0dp 4dp 0dp 0dp; flex: 0 0 auto; }
+		.skill-tree-needs-row .skill-tree-grow { color: #e8a0a6; }
 
-		.pane .prompt-row { margin-top: 28dp; }
-		.pane .prompt { font-size: 1rem; }
-		.prompt.off { opacity: 0.45; }
+		.skill-tree-pane .prompt-row { margin-top: 28dp; }
+		.skill-tree-pane .prompt { font-size: 1rem; }
+		.skill-tree-pane .skill-tree-off { opacity: 0.45; }
 
 		/* --------------------------------------------------------------- footer */
 
-		.st-foot { display: flex; flex-direction: row; gap: 32dp; padding-top: 12dp; }
-		.st-foot .prompt { font-size: 0.95rem; color: #c6c6d2; }
+		.skill-tree-foot { display: flex; flex-direction: row; gap: 32dp; padding-top: 12dp; }
+		.skill-tree-foot .prompt { font-size: 0.95rem; color: #c6c6d2; }
 
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-kbm { display: none; }
+		.skill-tree-pad { display: none; }
+		body.folio-input-gamepad .skill-tree-pad { display: inline-block; }
+		body.folio-input-gamepad .skill-tree-kbm { display: none; }
 
 		/* The theme turns animations off with a rule these class rules beat, so the screen answers the
 		   setting itself. */
 		@media (theme: reduced-motion)
 		{
-			.pip.on { animation: none; }
-			.disc, .halo, .link, .name { transition: none; }
-			.pane { transform: none; }
+			.skill-tree-pip.skill-tree-on { animation: none; }
+			.skill-tree-disc, .skill-tree-halo, .skill-tree-link, .skill-tree-name { transition: none; }
+			.skill-tree-pane { transform: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
 			body { decorator: none; background-color: #000000; }
-			.st-sub, .points-label { color: #ffffff; }
-			.link { color: #8a8a9a; }
-			.link.lit { color: #ffd98a; }
-			.disc { border-color: #b0b0bc; }
-			.node.locked .disc { decorator: dashed-border(#c6c6d2 3dp 9dp 7dp), vertical-gradient(#000000 #000000); }
-			.node.locked .disc img { image-color: #9a9aaa; }
-			.name, .node.locked .name { color: #ffffff; }
-			.pip { border-color: #c6c6d2; }
-			.pane { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
-			.pane-text, .pane-row .grow { color: #ffffff; }
-			.needs-row .grow { color: #ffc0c4; }
-			.pane-row .value.short { color: #ffaab0; }
-			.state-owned { background-color: #1c1c28; color: #ffd98a; }
-			.prompt.off { opacity: 0.7; }
+			.skill-tree-sub, .skill-tree-points-label { color: #ffffff; }
+			.skill-tree-link { color: #8a8a9a; }
+			.skill-tree-link.skill-tree-lit { color: #ffd98a; }
+			.skill-tree-disc { border-color: #b0b0bc; }
+			.skill-tree-node.skill-tree-locked .skill-tree-disc { decorator: dashed-border(#c6c6d2 3dp 9dp 7dp), vertical-gradient(#000000 #000000); }
+			.skill-tree-node.skill-tree-locked .skill-tree-disc img { image-color: #9a9aaa; }
+			.skill-tree-name, .skill-tree-node.skill-tree-locked .skill-tree-name { color: #ffffff; }
+			.skill-tree-pip { border-color: #c6c6d2; }
+			.skill-tree-pane { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
+			.skill-tree-pane-text, .skill-tree-pane-row .skill-tree-grow { color: #ffffff; }
+			.skill-tree-needs-row .skill-tree-grow { color: #ffc0c4; }
+			.skill-tree-pane-row .skill-tree-value.skill-tree-short { color: #ffaab0; }
+			.skill-tree-state-owned { background-color: #1c1c28; color: #ffd98a; }
+			.skill-tree-pane .skill-tree-off { opacity: 0.7; }
 		}
 	</style>
 </head>
 
 <body data-model="skill_tree">
-	<div class="st-head">
+	<div class="skill-tree-head">
 		<div class="x-fill">
 			<h1 class="t-display c-text" data-loc="skills_title">Skills</h1>
-			<div class="st-sub" data-loc="skills_subtitle">Spend points to learn new skills and raise their rank.</div>
+			<div class="skill-tree-sub" data-loc="skills_subtitle">Spend points to learn new skills and raise their rank.</div>
 		</div>
-		<div class="points" data-class-none="SkillPoints == 0">
-			<span class="points-pip" folio-hidden></span>
-			<span class="points-num t-numeric" data-noloc folio-announce>{{ SkillPoints }}</span>
-			<span class="points-label" data-loc="skills_points">Skill<br/>points</span>
+		<div class="skill-tree-points" data-class-skill-tree-none="SkillPoints == 0">
+			<span class="skill-tree-points-pip" folio-hidden></span>
+			<span class="skill-tree-points-num t-numeric" data-noloc folio-announce>{{ SkillPoints }}</span>
+			<span class="skill-tree-points-label" data-loc="skills_points">Skill<br/>points</span>
 		</div>
 	</div>
 
-	<div class="st-main">
-		<div class="tree-area">
-			<div class="tree">
-				<path class="link" data-for="l : SkillLinks"
-					data-class-lit="l.bLit"
+	<div class="skill-tree-main">
+		<div class="skill-tree-area">
+			<div class="skill-tree-grid">
+				<path class="skill-tree-link" data-for="l : SkillLinks"
+					data-class-skill-tree-lit="l.bLit"
 					data-attr-d="'M ' + (l.X1 * 300 + 100) + ' ' + (l.Y1 * 260 + 196) + ' V ' + (l.Y2 * 260 - 30) + ' H ' + (l.X2 * 300 + 100) + ' V ' + (l.Y2 * 260 - 14)"></path>
 
-				<div class="node" data-for="n : Skills" autofocus
+				<div class="skill-tree-node" data-for="n : Skills" autofocus
 					data-attr-folio-label="n.Name"
-					data-class-owned="n.Rank &gt; 0"
-					data-class-locked="n.bLocked"
-					data-class-open="!n.bLocked &amp;&amp; n.Rank &lt; n.MaxRank &amp;&amp; SkillPoints &gt; 0"
+					data-class-skill-tree-owned="n.Rank &gt; 0"
+					data-class-skill-tree-locked="n.bLocked"
+					data-class-skill-tree-open="!n.bLocked &amp;&amp; n.Rank &lt; n.MaxRank &amp;&amp; SkillPoints &gt; 0"
 					data-style-left="n.X * 300 + 'dp'"
 					data-style-top="n.Y * 260 + 'dp'"
 					data-event-focus="SelectSkill(it_index)"
 					data-event-mouseover="SelectSkill(it_index)"
 					data-event-click="LearnSkill(it_index)">
-					<div class="disc">
-						<div class="halo"></div>
+					<div class="skill-tree-disc">
+						<div class="skill-tree-halo"></div>
 						<img data-if="n.Icon != ''" data-attr-sprite="n.Icon" folio-hidden/>
-						<div class="badge badge-plus" data-if="!n.bLocked &amp;&amp; n.Rank &lt; n.MaxRank &amp;&amp; SkillPoints &gt; 0" folio-hidden><span class="bar h"></span><span class="bar v"></span></div>
-						<div class="badge badge-lock" data-if="n.bLocked" folio-hidden><span class="lock"><span class="shackle"></span><span class="case"></span></span></div>
+						<div class="skill-tree-badge skill-tree-badge-plus" data-if="!n.bLocked &amp;&amp; n.Rank &lt; n.MaxRank &amp;&amp; SkillPoints &gt; 0" folio-hidden><span class="skill-tree-bar skill-tree-h"></span><span class="skill-tree-bar skill-tree-v"></span></div>
+						<div class="skill-tree-badge skill-tree-badge-lock" data-if="n.bLocked" folio-hidden><span class="skill-tree-lock"><span class="skill-tree-shackle"></span><span class="skill-tree-case"></span></span></div>
 					</div>
-					<div class="name" data-noloc>{{ n.Name }}</div>
+					<div class="skill-tree-name" data-noloc>{{ n.Name }}</div>
 					<!-- One pip per rank, up to five. Add a span for a sixth. -->
-					<div class="pips" folio-hidden>
-						<span class="pip" data-if="n.MaxRank &gt; 0" data-class-on="n.Rank &gt; 0"></span>
-						<span class="pip" data-if="n.MaxRank &gt; 1" data-class-on="n.Rank &gt; 1"></span>
-						<span class="pip" data-if="n.MaxRank &gt; 2" data-class-on="n.Rank &gt; 2"></span>
-						<span class="pip" data-if="n.MaxRank &gt; 3" data-class-on="n.Rank &gt; 3"></span>
-						<span class="pip" data-if="n.MaxRank &gt; 4" data-class-on="n.Rank &gt; 4"></span>
+					<div class="skill-tree-pips" folio-hidden>
+						<span class="skill-tree-pip" data-if="n.MaxRank &gt; 0" data-class-skill-tree-on="n.Rank &gt; 0"></span>
+						<span class="skill-tree-pip" data-if="n.MaxRank &gt; 1" data-class-skill-tree-on="n.Rank &gt; 1"></span>
+						<span class="skill-tree-pip" data-if="n.MaxRank &gt; 2" data-class-skill-tree-on="n.Rank &gt; 2"></span>
+						<span class="skill-tree-pip" data-if="n.MaxRank &gt; 3" data-class-skill-tree-on="n.Rank &gt; 3"></span>
+						<span class="skill-tree-pip" data-if="n.MaxRank &gt; 4" data-class-skill-tree-on="n.Rank &gt; 4"></span>
 					</div>
 				</div>
 			</div>
 		</div>
 
-		<div class="pane-wrap">
-			<div class="pane">
-				<span class="state state-locked" data-if="SelectedNeeds != ''" data-loc="skills_locked">Locked</span>
-				<span class="state state-owned" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost == 0" data-loc="skills_mastered">Fully learned</span>
-				<span class="state state-open" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost &gt; 0 &amp;&amp; SkillPoints &gt;= SelectedCost" data-loc="skills_open">Can learn</span>
-				<span class="state state-short" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost &gt; SkillPoints" data-loc="skills_short">Not enough points</span>
+		<div class="skill-tree-pane-wrap">
+			<div class="skill-tree-pane">
+				<span class="skill-tree-state skill-tree-state-locked" data-if="SelectedNeeds != ''" data-loc="skills_locked">Locked</span>
+				<span class="skill-tree-state skill-tree-state-owned" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost == 0" data-loc="skills_mastered">Fully learned</span>
+				<span class="skill-tree-state skill-tree-state-open" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost &gt; 0 &amp;&amp; SkillPoints &gt;= SelectedCost" data-loc="skills_open">Can learn</span>
+				<span class="skill-tree-state skill-tree-state-short" data-if="SelectedNeeds == '' &amp;&amp; SelectedCost &gt; SkillPoints" data-loc="skills_short">Not enough points</span>
 
-				<div class="pane-name" data-noloc folio-announce>{{ SelectedName }}</div>
-				<div class="pane-text" data-noloc>{{ SelectedText }}</div>
+				<div class="skill-tree-pane-name" data-noloc folio-announce>{{ SelectedName }}</div>
+				<div class="skill-tree-pane-text" data-noloc>{{ SelectedText }}</div>
 
-				<div class="pane-rule"></div>
+				<div class="skill-tree-pane-rule"></div>
 
-				<div class="pane-row needs-row" data-if="SelectedNeeds != ''">
-					<span class="lock" folio-hidden><span class="shackle"></span><span class="case"></span></span>
-					<span class="grow" data-noloc>{{ SelectedNeeds }}</span>
+				<div class="skill-tree-pane-row skill-tree-needs-row" data-if="SelectedNeeds != ''">
+					<span class="skill-tree-lock" folio-hidden><span class="skill-tree-shackle"></span><span class="skill-tree-case"></span></span>
+					<span class="skill-tree-grow" data-noloc>{{ SelectedNeeds }}</span>
 				</div>
-				<div class="pane-row" data-if="SelectedCost &gt; 0">
-					<span class="grow" data-loc="skills_cost">Cost</span>
-					<span class="points-pip small" folio-hidden></span>
-					<span class="value t-numeric" data-class-short="SelectedCost &gt; SkillPoints" data-noloc>{{ SelectedCost }}</span>
+				<div class="skill-tree-pane-row" data-if="SelectedCost &gt; 0">
+					<span class="skill-tree-grow" data-loc="skills_cost">Cost</span>
+					<span class="skill-tree-points-pip skill-tree-small" folio-hidden></span>
+					<span class="skill-tree-value t-numeric" data-class-skill-tree-short="SelectedCost &gt; SkillPoints" data-noloc>{{ SelectedCost }}</span>
 				</div>
 
 				<div class="prompt-row">
-					<span class="prompt" data-class-off="SelectedNeeds != '' || SelectedCost == 0 || SelectedCost &gt; SkillPoints">
-						<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
-						<span class="pg pg-face pg-pad" data-noloc>A</span>
+					<span class="prompt" data-class-skill-tree-off="SelectedNeeds != '' || SelectedCost == 0 || SelectedCost &gt; SkillPoints">
+						<span class="pg pg-key skill-tree-kbm" data-noloc>Enter</span>
+						<span class="pg pg-face skill-tree-pad" data-noloc>A</span>
 						<span class="pg-label" data-loc="skills_learn">Learn</span>
 					</span>
 				</div>
@@ -426,15 +426,15 @@
 		</div>
 	</div>
 
-	<div class="st-foot">
+	<div class="skill-tree-foot">
 		<span class="prompt">
-			<span class="pg pg-key pg-kbm" data-noloc>&#8592; &#8594;</span>
-			<span class="pg pg-dpad pg-pad"><u/><u/><u/><u/></span>
+			<span class="pg pg-key skill-tree-kbm" data-noloc>&#8592; &#8594;</span>
+			<span class="pg pg-dpad skill-tree-pad"><u/><u/><u/><u/></span>
 			<span class="pg-label" data-loc="skills_move">Move</span>
 		</span>
 		<span class="prompt">
-			<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
-			<span class="pg pg-face pg-pad" data-noloc>B</span>
+			<span class="pg pg-key skill-tree-kbm" data-noloc>Esc</span>
+			<span class="pg pg-face skill-tree-pad" data-noloc>B</span>
 			<span class="pg-label" data-loc="skills_back">Back</span>
 		</span>
 	</div>

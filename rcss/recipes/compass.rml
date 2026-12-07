@@ -40,7 +40,7 @@
 		}
 
 		/* A dark band that fades out at both ends, so the strip reads over a bright sky without a box. */
-		.band {
+		.compass-band {
 			position: absolute;
 			left: -60dp;
 			right: -60dp;
@@ -49,7 +49,7 @@
 			decorator: linear-gradient(90deg, #00000000, #00000090 30%, #00000090 70%, #00000000);
 		}
 
-		.cell {
+		.compass-cell {
 			position: absolute;
 			left: 50%;
 			top: 4dp;
@@ -58,7 +58,7 @@
 			text-align: center;
 		}
 
-		.lab {
+		.compass-label {
 			display: block;
 			height: 36dp;
 			font-size: 1rem;
@@ -68,20 +68,20 @@
 			font-effect: outline(1.5dp #000000b0);
 		}
 
-		.inter .lab { font-size: 1.15rem; font-weight: 700; color: #f4f4f8; }
-		.major .lab { font-size: 1.45rem; font-weight: 800; color: #ffffff; }
-		.north .lab { color: #ffb347; }
+		.compass-inter .compass-label { font-size: 1.15rem; font-weight: 700; color: #f4f4f8; }
+		.compass-major .compass-label { font-size: 1.45rem; font-weight: 800; color: #ffffff; }
+		.compass-north .compass-label { color: #ffb347; }
 
-		.tk {
+		.compass-tick {
 			width: 2dp;
 			height: 8dp;
 			margin: 2dp auto 0dp auto;
 			background-color: #ffffffa0;
 		}
-		.major .tk { height: 12dp; background-color: #ffffff; }
+		.compass-major .compass-tick { height: 12dp; background-color: #ffffff; }
 
 		/* The fixed needle the strip slides under. */
-		.needle {
+		.compass-needle {
 			position: absolute;
 			left: 50%;
 			top: -14dp;
@@ -95,7 +95,7 @@
 
 		/* An objective: a point with no size, moved by transform like the labels, that its parts hang
 		   off. */
-		.pip {
+		.compass-pip {
 			position: absolute;
 			left: 50%;
 			top: 42dp;
@@ -103,7 +103,7 @@
 			height: 0dp;
 		}
 
-		.pip-mark {
+		.compass-pip-mark {
 			position: absolute;
 			left: -8dp;
 			top: 0dp;
@@ -117,7 +117,7 @@
 		}
 
 		/* Off the strip: parked at the end, with an arrow pointing the way to turn. */
-		.arrow {
+		.compass-arrow {
 			position: absolute;
 			top: -3dp;
 			width: 12dp;
@@ -128,10 +128,10 @@
 			path-join: round;
 			display: none;
 		}
-		.edge-right .arrow.r { display: block; left: 14dp; }
-		.edge-left  .arrow.l { display: block; left: -26dp; }
+		.compass-edge-right .compass-arrow.compass-right { display: block; left: 14dp; }
+		.compass-edge-left  .compass-arrow.compass-left { display: block; left: -26dp; }
 
-		.readout {
+		.compass-readout {
 			position: absolute;
 			top: 70dp;
 			left: 50%;
@@ -150,128 +150,128 @@
 
 		@media (theme: high-contrast)
 		{
-			.band { decorator: none; }
-			.lab, .inter .lab, .major .lab { color: #ffffff; font-effect: outline(2dp #000000); }
-			.north .lab { color: #ffd08a; }
-			.readout { background-color: #000000; border-color: #ffffff; }
+			.compass-band { decorator: none; }
+			.compass-label, .compass-inter .compass-label, .compass-major .compass-label { color: #ffffff; font-effect: outline(2dp #000000); }
+			.compass-north .compass-label { color: #ffd08a; }
+			.compass-readout { background-color: #000000; border-color: #ffffff; }
 		}
 	</style>
 </head>
 
 <body data-model="compass">
 	<div class="compass">
-		<div class="band" folio-hidden></div>
+		<div class="compass-band" folio-hidden></div>
 
-			<div class="cell major north"
+			<div class="compass-cell compass-major compass-north"
 				data-visible="(0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) &gt; -52 &amp;&amp; (0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) * (0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) / 3200"><span class="lab" data-loc="compass_n">N</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) * (0 - Heading &gt; 180 ? 0 - Heading - 360 : 0 - Heading) / 3200"><span class="compass-label" data-loc="compass_n">N</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) &gt; -52 &amp;&amp; (15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) * (15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) / 3200"><span class="lab" data-noloc>15</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) * (15 - Heading &gt; 180 ? 15 - Heading - 360 : 15 - Heading) / 3200"><span class="compass-label" data-noloc>15</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) &gt; -52 &amp;&amp; (30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) * (30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) / 3200"><span class="lab" data-noloc>30</span><div class="tk"></div></div>
-			<div class="cell inter"
+				data-style-opacity="1 - (30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) * (30 - Heading &gt; 180 ? 30 - Heading - 360 : 30 - Heading) / 3200"><span class="compass-label" data-noloc>30</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-inter"
 				data-visible="(45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) &gt; -52 &amp;&amp; (45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) * (45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) / 3200"><span class="lab" data-loc="compass_ne">NE</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) * (45 - Heading &gt; 180 ? 45 - Heading - 360 : 45 - Heading) / 3200"><span class="compass-label" data-loc="compass_ne">NE</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) &gt; -52 &amp;&amp; (60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) * (60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) / 3200"><span class="lab" data-noloc>60</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) * (60 - Heading &gt; 180 ? 60 - Heading - 360 : 60 - Heading) / 3200"><span class="compass-label" data-noloc>60</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) &gt; -52 &amp;&amp; (75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) * (75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) / 3200"><span class="lab" data-noloc>75</span><div class="tk"></div></div>
-			<div class="cell major"
+				data-style-opacity="1 - (75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) * (75 - Heading &gt; 180 ? 75 - Heading - 360 : 75 - Heading) / 3200"><span class="compass-label" data-noloc>75</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-major"
 				data-visible="(90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) &gt; -52 &amp;&amp; (90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) * (90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) / 3200"><span class="lab" data-loc="compass_e">E</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) * (90 - Heading &gt; 180 ? 90 - Heading - 360 : 90 - Heading) / 3200"><span class="compass-label" data-loc="compass_e">E</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) &gt; -52 &amp;&amp; (105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) * (105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) / 3200"><span class="lab" data-noloc>105</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) * (105 - Heading &gt; 180 ? 105 - Heading - 360 : 105 - Heading) / 3200"><span class="compass-label" data-noloc>105</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) &gt; -52 &amp;&amp; (120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) * (120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) / 3200"><span class="lab" data-noloc>120</span><div class="tk"></div></div>
-			<div class="cell inter"
+				data-style-opacity="1 - (120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) * (120 - Heading &gt; 180 ? 120 - Heading - 360 : 120 - Heading) / 3200"><span class="compass-label" data-noloc>120</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-inter"
 				data-visible="(135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) &gt; -52 &amp;&amp; (135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) * (135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) / 3200"><span class="lab" data-loc="compass_se">SE</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) * (135 - Heading &gt; 180 ? 135 - Heading - 360 : 135 - Heading) / 3200"><span class="compass-label" data-loc="compass_se">SE</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) &gt; -52 &amp;&amp; (150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) * (150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) / 3200"><span class="lab" data-noloc>150</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) * (150 - Heading &gt; 180 ? 150 - Heading - 360 : 150 - Heading) / 3200"><span class="compass-label" data-noloc>150</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) &gt; -52 &amp;&amp; (165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) * (165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) / 3200"><span class="lab" data-noloc>165</span><div class="tk"></div></div>
-			<div class="cell major"
+				data-style-opacity="1 - (165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) * (165 - Heading &gt; 180 ? 165 - Heading - 360 : 165 - Heading) / 3200"><span class="compass-label" data-noloc>165</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-major"
 				data-visible="(180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) &gt; -52 &amp;&amp; (180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) * (180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) / 3200"><span class="lab" data-loc="compass_s">S</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) * (180 - Heading &gt; 180 ? 180 - Heading - 360 : 180 - Heading) / 3200"><span class="compass-label" data-loc="compass_s">S</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) &gt; -52 &amp;&amp; (195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) * (195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) / 3200"><span class="lab" data-noloc>195</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) * (195 - Heading &gt; 180 ? 195 - Heading - 360 : 195 - Heading) / 3200"><span class="compass-label" data-noloc>195</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) &gt; -52 &amp;&amp; (210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) * (210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) / 3200"><span class="lab" data-noloc>210</span><div class="tk"></div></div>
-			<div class="cell inter"
+				data-style-opacity="1 - (210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) * (210 - Heading &gt; 180 ? 210 - Heading - 360 : 210 - Heading) / 3200"><span class="compass-label" data-noloc>210</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-inter"
 				data-visible="(225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) &gt; -52 &amp;&amp; (225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) * (225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) / 3200"><span class="lab" data-loc="compass_sw">SW</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) * (225 - Heading &gt; 180 ? 225 - Heading - 360 : 225 - Heading) / 3200"><span class="compass-label" data-loc="compass_sw">SW</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) &gt; -52 &amp;&amp; (240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) * (240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) / 3200"><span class="lab" data-noloc>240</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) * (240 - Heading &gt; 180 ? 240 - Heading - 360 : 240 - Heading) / 3200"><span class="compass-label" data-noloc>240</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) &gt; -52 &amp;&amp; (255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) * (255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) / 3200"><span class="lab" data-noloc>255</span><div class="tk"></div></div>
-			<div class="cell major"
+				data-style-opacity="1 - (255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) * (255 - Heading &gt; 180 ? 255 - Heading - 360 : 255 - Heading) / 3200"><span class="compass-label" data-noloc>255</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-major"
 				data-visible="(270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) &gt; -52 &amp;&amp; (270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) * (270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) / 3200"><span class="lab" data-loc="compass_w">W</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) * (270 - Heading &gt; 180 ? 270 - Heading - 360 : 270 - Heading) / 3200"><span class="compass-label" data-loc="compass_w">W</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) &gt; -52 &amp;&amp; (285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) * (285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) / 3200"><span class="lab" data-noloc>285</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) * (285 - Heading &gt; 180 ? 285 - Heading - 360 : 285 - Heading) / 3200"><span class="compass-label" data-noloc>285</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) &gt; -52 &amp;&amp; (300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) * (300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) / 3200"><span class="lab" data-noloc>300</span><div class="tk"></div></div>
-			<div class="cell inter"
+				data-style-opacity="1 - (300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) * (300 - Heading &gt; 180 ? 300 - Heading - 360 : 300 - Heading) / 3200"><span class="compass-label" data-noloc>300</span><div class="compass-tick"></div></div>
+			<div class="compass-cell compass-inter"
 				data-visible="(315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) &gt; -52 &amp;&amp; (315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) * (315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) / 3200"><span class="lab" data-loc="compass_nw">NW</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) * (315 - Heading &gt; 180 ? 315 - Heading - 360 : 315 - Heading) / 3200"><span class="compass-label" data-loc="compass_nw">NW</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) &gt; -52 &amp;&amp; (330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) * (330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) / 3200"><span class="lab" data-noloc>330</span><div class="tk"></div></div>
-			<div class="cell"
+				data-style-opacity="1 - (330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) * (330 - Heading &gt; 180 ? 330 - Heading - 360 : 330 - Heading) / 3200"><span class="compass-label" data-noloc>330</span><div class="compass-tick"></div></div>
+			<div class="compass-cell"
 				data-visible="(345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) &gt; -52 &amp;&amp; (345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) &lt; 52"
 				data-style-transform="'translateX(' + (345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) * 6 + 'dp)'"
-				data-style-opacity="1 - (345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) * (345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) / 3200"><span class="lab" data-noloc>345</span><div class="tk"></div></div>
+				data-style-opacity="1 - (345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) * (345 - Heading &gt; 180 ? 345 - Heading - 360 : 345 - Heading) / 3200"><span class="compass-label" data-noloc>345</span><div class="compass-tick"></div></div>
 
-		<path class="needle" folio-hidden viewbox="0 0 20 12" d="M 2 1 H 18 L 10 11 Z"/>
+		<path class="compass-needle" folio-hidden viewbox="0 0 20 12" d="M 2 1 H 18 L 10 11 Z"/>
 
-		<div class="pip" folio-hidden
+		<div class="compass-pip" folio-hidden
 			data-for="m : Markers"
-			data-class-edge-left="m.Bearing &lt; -46"
-			data-class-edge-right="m.Bearing &gt; 46"
+			data-class-compass-edge-left="m.Bearing &lt; -46"
+			data-class-compass-edge-right="m.Bearing &gt; 46"
 			data-style-transform="'translateX(' + (m.Bearing &lt; -46 ? -46 : (m.Bearing &gt; 46 ? 46 : m.Bearing)) * 6 + 'dp)'">
-			<div class="pip-mark"></div>
-			<path class="arrow r" viewbox="0 0 12 22" d="M 2 2 L 10 11 L 2 20"/>
-			<path class="arrow l" viewbox="0 0 12 22" d="M 10 2 L 2 11 L 10 20"/>
+			<div class="compass-pip-mark"></div>
+			<path class="compass-arrow compass-right" viewbox="0 0 12 22" d="M 2 2 L 10 11 L 2 20"/>
+			<path class="compass-arrow compass-left" viewbox="0 0 12 22" d="M 10 2 L 2 11 L 10 20"/>
 		</div>
 
-		<div class="readout" data-noloc>{{ (Heading &lt; 0 ? Heading + 360 : Heading) | format(0) }}</div>
+		<div class="compass-readout" data-noloc>{{ (Heading &lt; 0 ? Heading + 360 : Heading) | format(0) }}</div>
 	</div>
 </body>
 </rml>

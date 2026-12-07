@@ -36,7 +36,7 @@
 			focus: none;
 		}
 
-		.np {
+		.nameplate-stack {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
@@ -44,7 +44,7 @@
 
 		/* On the plate rather than the body, so the backing wraps the content instead of drawing a
 		   rectangle at the full marker size. */
-		.plate {
+		.nameplate {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
@@ -58,7 +58,7 @@
 		}
 
 		/* Wraps rather than clipping, so a long name or a large text scale grows the plate upward. */
-		.name {
+		.nameplate-name {
 			display: block;
 			width: 100%;
 			text-align: center;
@@ -69,8 +69,9 @@
 			font-effect: outline(1.5dp #000000c0);
 		}
 
-		.bar {
+		.nameplate-bar {
 			position: relative;
+			display: block;
 			width: 184dp;
 			height: 14dp;
 			margin-top: 5dp;
@@ -82,7 +83,7 @@
 		}
 
 		/* Scaled rather than resized, so a hit never lays the plate out again. */
-		.fill {
+		.nameplate-fill {
 			position: absolute;
 			left: 0dp;
 			top: 0dp;
@@ -91,13 +92,13 @@
 			transform-origin: left;
 		}
 
-		.fill {
+		.nameplate-fill {
 			background-color: #5fd17a;
 			transition: background-color 0.3s cubic-out;
 		}
 
-		.hurt .fill     { background-color: #f2c14e; }
-		.critical .fill { background-color: #ff5f56; animation: 0.7s sine-in-out infinite alternate np-pulse; }
+		.nameplate-hurt .nameplate-fill     { background-color: #f2c14e; }
+		.nameplate-critical .nameplate-fill { background-color: #ff5f56; animation: 0.7s sine-in-out infinite alternate np-pulse; }
 
 		@keyframes np-pulse {
 			from { background-color: #ff5f56; }
@@ -105,7 +106,7 @@
 		}
 
 		/* Quarter marks over the fill, so a glance reads "about half" without a number. */
-		.tick {
+		.nameplate-tick {
 			position: absolute;
 			top: 0dp;
 			width: 2dp;
@@ -114,12 +115,12 @@
 			background-color: #00000080;
 		}
 
-		.critical .plate { border-color: #ff5f56; }
+		.nameplate-critical .nameplate { border-color: #ff5f56; }
 
-		.defeated .name  { color: #b0b0bc; }
-		.defeated .bar   { background-color: #1a1a20; }
+		.nameplate-defeated .nameplate-name  { color: #b0b0bc; }
+		.nameplate-defeated .nameplate-bar   { background-color: #1a1a20; }
 
-		.down {
+		.nameplate-down {
 			font-size: 0.8rem;
 			font-weight: 700;
 			letter-spacing: 1dp;
@@ -129,7 +130,7 @@
 		}
 
 		/* A pointer down at the thing being labelled. */
-		.tail {
+		.nameplate-tail {
 			width: 14dp;
 			height: 14dp;
 			margin-top: -8dp;
@@ -138,42 +139,42 @@
 			border-bottom: 1dp #ffffff1f;
 			transform: rotate(45deg);
 		}
-		.critical .tail { border-color: #ff5f56; }
+		.nameplate-critical .nameplate-tail { border-color: #ff5f56; }
 
 		@media (theme: reduced-motion)
 		{
-			.fill { transition: none; }
-			.critical .fill { animation: none; }
+			.nameplate-fill { transition: none; }
+			.nameplate-critical .nameplate-fill { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.plate { decorator: none; background-color: #000000; border-color: #ffffff; }
-			.tail  { background-color: #000000; border-color: #ffffff; }
-			.name, .defeated .name, .down { color: #ffffff; }
-			.bar   { border-color: #ffffff; background-color: #000000; }
-			.fill  { background-color: #6dff8c; }
-			.hurt .fill { background-color: #ffe066; }
+			.nameplate { decorator: none; background-color: #000000; border-color: #ffffff; }
+			.nameplate-tail  { background-color: #000000; border-color: #ffffff; }
+			.nameplate-name, .nameplate-defeated .nameplate-name, .nameplate-down { color: #ffffff; }
+			.nameplate-bar   { border-color: #ffffff; background-color: #000000; }
+			.nameplate-fill  { background-color: #6dff8c; }
+			.nameplate-hurt .nameplate-fill { background-color: #ffe066; }
 		}
 	</style>
 </head>
 
 <body data-model="nameplate">
-	<div class="np"
-		data-class-hurt="Health &lt; 50 &amp;&amp; Health &gt;= 20"
-		data-class-critical="Health &lt; 20 &amp;&amp; Health &gt; 0"
-		data-class-defeated="Health &lt;= 0">
-		<div class="plate">
-			<span class="name" data-noloc>{{ Name }}</span>
-			<div class="bar" data-if="Health &gt; 0" folio-hidden>
-				<div class="fill" data-style-transform="'scaleX(' + Health / 100 + ')'"></div>
-				<div class="tick" style="left: 25%;"></div>
-				<div class="tick" style="left: 50%;"></div>
-				<div class="tick" style="left: 75%;"></div>
+	<div class="nameplate-stack"
+		data-class-nameplate-hurt="Health &lt; 50 &amp;&amp; Health &gt;= 20"
+		data-class-nameplate-critical="Health &lt; 20 &amp;&amp; Health &gt; 0"
+		data-class-nameplate-defeated="Health &lt;= 0">
+		<div class="nameplate">
+			<span class="nameplate-name" data-noloc>{{ Name }}</span>
+			<div class="nameplate-bar" data-if="Health &gt; 0" folio-hidden>
+				<div class="nameplate-fill" data-style-transform="'scaleX(' + Health / 100 + ')'"></div>
+				<div class="nameplate-tick" style="left: 25%;"></div>
+				<div class="nameplate-tick" style="left: 50%;"></div>
+				<div class="nameplate-tick" style="left: 75%;"></div>
 			</div>
-			<span class="down" data-if="Health &lt;= 0" data-loc="nameplate_defeated">Defeated</span>
+			<span class="nameplate-down" data-if="Health &lt;= 0" data-loc="nameplate_defeated">Defeated</span>
 		</div>
-		<div class="tail"></div>
+		<div class="nameplate-tail"></div>
 	</div>
 </body>
 </rml>

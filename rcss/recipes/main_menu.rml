@@ -23,7 +23,7 @@
 
 		/* --- Backdrop ----------------------------------------------------------------------------- */
 
-		.backdrop
+		.main-menu-backdrop
 		{
 			position: absolute;
 			left: 0dp;
@@ -34,7 +34,7 @@
 		}
 
 		/* Darkens the menu side, so the motes stay behind the text rather than in it. */
-		.veil
+		.main-menu-veil
 		{
 			position: absolute;
 			left: 0dp;
@@ -45,7 +45,7 @@
 		}
 
 		/* A low warm light along the floor, the one hint of colour in the backdrop. */
-		.floor
+		.main-menu-floor
 		{
 			position: absolute;
 			left: 0dp;
@@ -57,7 +57,7 @@
 
 		/* Two soft beams falling across the open side, where the key art goes. Static, so a still
 		   screen costs nothing. */
-		.beam
+		.main-menu-beam
 		{
 			position: absolute;
 			top: -20%;
@@ -66,13 +66,13 @@
 			transform-origin: 50% 0%;
 		}
 
-		.beam-a { left: 56%; width: 320dp; transform: rotate(-18deg); }
-		.beam-b { left: 72%; width: 160dp; transform: rotate(-18deg); decorator: linear-gradient(to right, #f0c67400, #f0c67412 60%, #f0c67400); }
+		.main-menu-beam-a { left: 56%; width: 320dp; transform: rotate(-18deg); }
+		.main-menu-beam-b { left: 72%; width: 160dp; transform: rotate(-18deg); decorator: linear-gradient(to right, #f0c67400, #f0c67412 60%, #f0c67400); }
 
 		/* --- Column ------------------------------------------------------------------------------- */
 
 		/* Inside the 5% title-safe area: 96dp from the side on a 1080p screen. */
-		.column
+		.main-menu-shell
 		{
 			position: absolute;
 			left: 160dp;
@@ -91,9 +91,9 @@
 			to   { transform: translateX(0dp); }
 		}
 
-		.kicker { letter-spacing: 4dp; }
+		.main-menu-brand-sub { letter-spacing: 4dp; }
 
-		.title
+		.main-menu-brand
 		{
 			font-size: 4.2rem;
 			font-weight: 900;
@@ -102,7 +102,7 @@
 			margin-top: 6dp;
 		}
 
-		.title-rule
+		.main-menu-title-rule
 		{
 			width: 72dp;
 			height: 4dp;
@@ -112,21 +112,21 @@
 
 		/* One vanishing point for the whole list, so the items read as a single plane turned toward
 		   the open side of the screen. */
-		.menu-plane
+		.main-menu-plane
 		{
 			perspective: 1400dp;
 			perspective-origin: 0% 50%;
 		}
 
-		.menu { width: 440dp; transform: rotateY(14deg); transform-origin: 0% 50%; }
+		.main-menu-plane .menu { width: 440dp; transform: rotateY(14deg); transform-origin: 0% 50%; }
 
 		/* Quit sits apart from the choices a session starts with. */
-		.menu-item.quiet { margin-top: 22dp; }
-		.menu-item.quiet .menu-item-label { font-size: 1.1rem; font-weight: normal; }
+		.main-menu-plane .main-menu-quiet { margin-top: 22dp; }
+		.main-menu-plane .main-menu-quiet .menu-item-label { font-size: 1.1rem; font-weight: normal; }
 
 		/* --- Footer ------------------------------------------------------------------------------- */
 
-		.foot
+		.main-menu-foot
 		{
 			position: absolute;
 			left: 160dp;
@@ -138,25 +138,25 @@
 			justify-content: space-between;
 		}
 
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-kbm { display: none; }
+		.main-menu-pad { display: none; }
+		body.folio-input-gamepad .main-menu-pad { display: inline-block; }
+		body.folio-input-gamepad .main-menu-kbm { display: none; }
 
 		@media (theme: reduced-motion)
 		{
-			.column { animation: none; }
+			.main-menu-shell { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.backdrop, .floor, .beam { decorator: none; }
-			.veil { decorator: none; }
+			.main-menu-backdrop, .main-menu-floor, .main-menu-beam { decorator: none; }
+			.main-menu-veil { decorator: none; }
 		}
 	</style>
 </head>
 
 <body class="screen c-sunken">
-	<div class="backdrop" folio-hidden/>
+	<div class="main-menu-backdrop" folio-hidden/>
 
 	<div class="motes" folio-hidden>
 		<div class="motes-layer motes-far">
@@ -170,17 +170,17 @@
 		</div>
 	</div>
 
-	<div class="beam beam-a" folio-hidden/>
-	<div class="beam beam-b" folio-hidden/>
-	<div class="floor" folio-hidden/>
-	<div class="veil" folio-hidden/>
+	<div class="main-menu-beam main-menu-beam-a" folio-hidden/>
+	<div class="main-menu-beam main-menu-beam-b" folio-hidden/>
+	<div class="main-menu-floor" folio-hidden/>
+	<div class="main-menu-veil" folio-hidden/>
 
-	<div class="column">
-		<div class="kicker t-caption c-accent" data-loc="game_tagline">A subtitle goes here</div>
-		<h1 class="title c-text" data-loc="game_title">YOUR GAME</h1>
-		<div class="title-rule c-fill-accent" folio-hidden/>
+	<div class="main-menu-shell">
+		<div class="main-menu-brand-sub t-caption c-accent" data-loc="game_tagline">A subtitle goes here</div>
+		<h1 class="main-menu-brand c-text" data-loc="game_title">YOUR GAME</h1>
+		<div class="main-menu-title-rule c-fill-accent" folio-hidden/>
 
-		<div class="menu-plane">
+		<div class="main-menu-plane">
 			<div class="menu">
 				<div class="menu-item focusable" id="continue" autofocus>
 					<div class="menu-marker"/>
@@ -198,7 +198,7 @@
 					<div class="menu-marker"/>
 					<span class="menu-item-label" data-loc="menu_settings">Settings</span>
 				</div>
-				<div class="menu-item focusable quiet" id="quit">
+				<div class="menu-item focusable main-menu-quiet" id="quit">
 					<div class="menu-marker"/>
 					<span class="menu-item-label" data-loc="menu_quit">Quit</span>
 				</div>
@@ -206,13 +206,13 @@
 		</div>
 	</div>
 
-	<div class="foot">
+	<div class="main-menu-foot">
 		<span class="prompt">
-			<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
-			<span class="pg pg-face pg-pad" data-noloc>A</span>
+			<span class="pg pg-key main-menu-kbm" data-noloc>Enter</span>
+			<span class="pg pg-face main-menu-pad" data-noloc>A</span>
 			<span class="pg-label" data-loc="menu_select">Select</span>
 		</span>
-		<span class="t-caption c-muted" data-loc="build_label">build 0.0.0</span>
+		<span class="main-menu-build t-caption c-muted" data-loc="build_label">build 0.0.0</span>
 	</div>
 </body>
 </rml>

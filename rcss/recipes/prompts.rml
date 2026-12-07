@@ -21,10 +21,10 @@
 			decorator: vertical-gradient(#1b1b24 #0e0e13);
 		}
 
-		.sheet-title { font-size: 2.2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
-		.sheet-sub { margin-top: 6dp; font-size: 1rem; color: #a8a8b8; }
+		.prompts-title { font-size: 2.2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
+		.prompts-sub { margin-top: 6dp; font-size: 1rem; color: #a8a8b8; }
 
-		.cards
+		.prompts-cards
 		{
 			display: flex;
 			flex-direction: row;
@@ -33,7 +33,7 @@
 			margin-top: 36dp;
 		}
 
-		.card
+		.prompts-card
 		{
 			width: calc((100% - 48dp) / 3);
 			box-sizing: border-box;
@@ -43,11 +43,11 @@
 			decorator: vertical-gradient(#262632 #1b1b24);
 		}
 
-		.card-head { display: flex; flex-direction: row; align-items: baseline; gap: 14dp; margin-bottom: 30dp; }
-		.card-title { font-size: 1.15rem; font-weight: bold; color: #e8e8f0; }
-		.card-class { font-family: Roboto Mono; font-size: 0.8rem; color: #f0c674; }
+		.prompts-card-head { display: flex; flex-direction: row; align-items: baseline; gap: 14dp; margin-bottom: 30dp; }
+		.prompts-card-title { font-size: 1.15rem; font-weight: bold; color: #e8e8f0; }
+		.prompts-card-class { font-family: Roboto Mono; font-size: 0.8rem; color: #f0c674; }
 
-		.row
+		.prompts-row
 		{
 			display: flex;
 			flex-direction: row;
@@ -57,27 +57,27 @@
 			row-gap: 28dp;
 		}
 
-		.row .prompt { font-size: 1.2rem; color: #d0d0d8; }
-		.row .pg { font-size: 1.1rem; }
-		.row .pg-label { font-size: 1.1rem; }
+		.prompts-row .prompt { font-size: 1.2rem; color: #d0d0d8; }
+		.prompts-row .pg { font-size: 1.1rem; }
+		.prompts-row .pg-label { font-size: 1.1rem; }
 
 		@media (theme: high-contrast)
 		{
 			body { decorator: none; background-color: #000000; }
-			.card { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
-			.sheet-sub, .row .prompt { color: #ffffff; }
-			.card-class { color: #ffd98a; }
+			.prompts-card { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
+			.prompts-sub, .prompts-row .prompt { color: #ffffff; }
+			.prompts-card-class { color: #ffd98a; }
 		}
 	</style>
 </head>
 <body>
-	<h1 class="sheet-title" data-loc>Input prompts</h1>
-	<div class="sheet-sub" data-loc>Every glyph the library draws, with the class that draws it.</div>
+	<h1 class="prompts-title" data-loc>Input prompts</h1>
+	<div class="prompts-sub" data-loc>Every glyph the library draws, with the class that draws it.</div>
 
-	<div class="cards">
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Keyboard</span><span class="card-class" data-noloc>.pg-key</span></div>
-			<div class="row">
+	<div class="prompts-cards">
+		<div class="prompts-card">
+			<div class="prompts-card-head"><span class="prompts-card-title" data-loc>Keyboard</span><span class="prompts-card-class" data-noloc>.pg-key</span></div>
+			<div class="prompts-row">
 				<span class="prompt"><span class="pg pg-key">F</span><span class="pg-label">Interact</span></span>
 				<span class="prompt"><span class="pg pg-key">LSHIFT</span><span class="pg-label">Sprint</span></span>
 				<span class="prompt"><span class="pg pg-key">SPACE</span><span class="pg-label">Jump</span></span>
@@ -86,9 +86,9 @@
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Arrows</span><span class="card-class" data-noloc>.pg-key</span></div>
-			<div class="row">
+		<div class="prompts-card">
+			<div class="prompts-card-head"><span class="prompts-card-title" data-loc>Arrows</span><span class="prompts-card-class" data-noloc>.pg-key</span></div>
+			<div class="prompts-row">
 				<span class="prompt"><span class="pg pg-key">UP</span></span>
 				<span class="prompt"><span class="pg pg-key">DOWN</span></span>
 				<span class="prompt"><span class="pg pg-key">LEFT</span></span>
@@ -96,9 +96,9 @@
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Mouse</span><span class="card-class" data-noloc>.pg-mouse</span></div>
-			<div class="row">
+		<div class="prompts-card">
+			<div class="prompts-card-head"><span class="prompts-card-title" data-loc>Mouse</span><span class="prompts-card-class" data-noloc>.pg-mouse</span></div>
+			<div class="prompts-row">
 				<span class="prompt"><span class="pg pg-mouse left"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Fire</span></span>
 				<span class="prompt"><span class="pg pg-mouse right"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Aim</span></span>
 				<span class="prompt"><span class="pg pg-mouse middle"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Melee</span></span>
@@ -106,9 +106,9 @@
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>PlayStation faces</span><span class="card-class" data-noloc>.pg-face .pg-cross</span></div>
-			<div class="row">
+		<div class="prompts-card">
+			<div class="prompts-card-head"><span class="prompts-card-title" data-loc>PlayStation faces</span><span class="prompts-card-class" data-noloc>.pg-face .pg-cross</span></div>
+			<div class="prompts-row">
 				<span class="prompt"><span class="pg pg-face pg-cross"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Confirm</span></span>
 				<span class="prompt"><span class="pg pg-face pg-circle"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Back</span></span>
 				<span class="prompt"><span class="pg pg-face pg-square"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Reload</span></span>
@@ -116,9 +116,9 @@
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Lettered pads</span><span class="card-class" data-noloc>.pg-face .pg-bumper .pg-trigger</span></div>
-			<div class="row">
+		<div class="prompts-card">
+			<div class="prompts-card-head"><span class="prompts-card-title" data-loc>Lettered pads</span><span class="prompts-card-class" data-noloc>.pg-face .pg-bumper .pg-trigger</span></div>
+			<div class="prompts-row">
 				<span class="prompt"><span class="pg pg-face">A</span></span>
 				<span class="prompt"><span class="pg pg-face">B</span></span>
 				<span class="prompt"><span class="pg pg-face">X</span></span>
@@ -130,9 +130,9 @@
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Sticks and d-pad</span><span class="card-class" data-noloc>.pg-stick .pg-dpad</span></div>
-			<div class="row">
+		<div class="prompts-card">
+			<div class="prompts-card-head"><span class="prompts-card-title" data-loc>Sticks and d-pad</span><span class="prompts-card-class" data-noloc>.pg-stick .pg-dpad</span></div>
+			<div class="prompts-row">
 				<span class="prompt"><span class="pg pg-stick"><span class="base"/><span class="top"/></span><span class="pg-label">Move</span></span>
 				<span class="prompt"><span class="pg pg-stick up"><span class="base"/><span class="top"/></span><span class="pg-label">Up</span></span>
 				<span class="prompt"><span class="pg pg-stick pressed"><span class="base"/><span class="top"/></span><span class="pg-label">Crouch</span></span>

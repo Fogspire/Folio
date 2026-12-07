@@ -18,7 +18,7 @@
 
 	<style>
 		/* Heavier on the panel side, so the game stays readable on the right. */
-		.shade
+		.pause-shade
 		{
 			position: absolute;
 			left: 0dp;
@@ -28,7 +28,7 @@
 			decorator: horizontal-gradient(#0a0a0ed9 #0a0a0e59);
 		}
 
-		.stage
+		.pause-stage
 		{
 			position: absolute;
 			left: 96dp;
@@ -64,7 +64,7 @@
 			line-height: 1.0;
 		}
 
-		.title-rule
+		.pause-title-rule
 		{
 			width: 56dp;
 			height: 4dp;
@@ -75,8 +75,8 @@
 		.pause .menu { padding: 0dp 40dp 36dp 0dp; }
 		.pause .menu-item { padding-left: 36dp; }
 
-		.menu-item.quiet { margin-top: 20dp; }
-		.menu-item.quiet .menu-item-label { font-size: 1.1rem; font-weight: normal; }
+		.pause .pause-quiet { margin-top: 20dp; }
+		.pause .pause-quiet .menu-item-label { font-size: 1.1rem; font-weight: normal; }
 
 		.pause-foot
 		{
@@ -90,10 +90,10 @@
 			border-bottom-right-radius: 12dp;
 		}
 
-		.prompt { cursor: pointer; }
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-kbm { display: none; }
+		.pause-foot .prompt { cursor: pointer; }
+		.pause-pad { display: none; }
+		body.folio-input-gamepad .pause-pad { display: inline-block; }
+		body.folio-input-gamepad .pause-kbm { display: none; }
 
 		@media (theme: reduced-motion)
 		{
@@ -102,19 +102,19 @@
 
 		@media (theme: high-contrast)
 		{
-			.shade { decorator: none; background-color: #000000d0; }
+			.pause-shade { decorator: none; background-color: #000000d0; }
 		}
 	</style>
 </head>
 
 <body class="screen">
-	<div class="shade" folio-hidden/>
+	<div class="pause-shade" folio-hidden/>
 
-	<div class="stage">
+	<div class="pause-stage">
 		<div class="pause panel panel-lit">
 			<div class="pause-head">
 				<h1 class="pause-title c-text" data-loc="pause_title">Paused</h1>
-				<div class="title-rule c-fill-accent" folio-hidden/>
+				<div class="pause-title-rule c-fill-accent" folio-hidden/>
 			</div>
 
 			<div class="menu">
@@ -130,7 +130,7 @@
 					<div class="menu-marker"/>
 					<span class="menu-item-label" data-loc="pause_restart">Restart Checkpoint</span>
 				</div>
-				<div class="menu-item focusable quiet" id="quit">
+				<div class="menu-item focusable pause-quiet" id="quit">
 					<div class="menu-marker"/>
 					<span class="menu-item-label" data-loc="pause_quit">Quit to Menu</span>
 				</div>
@@ -138,13 +138,13 @@
 
 			<div class="pause-foot c-sunken c-line">
 				<span class="prompt">
-					<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
-					<span class="pg pg-face pg-pad" data-noloc>A</span>
+					<span class="pg pg-key pause-kbm" data-noloc>Enter</span>
+					<span class="pg pg-face pause-pad" data-noloc>A</span>
 					<span class="pg-label" data-loc="pause_select">Select</span>
 				</span>
 				<span class="prompt" id="back">
-					<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
-					<span class="pg pg-face pg-pad" data-noloc>B</span>
+					<span class="pg pg-key pause-kbm" data-noloc>Esc</span>
+					<span class="pg pg-face pause-pad" data-noloc>B</span>
 					<span class="pg-label" data-loc="pause_back">Resume</span>
 				</span>
 			</div>

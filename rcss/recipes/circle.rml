@@ -32,12 +32,12 @@
 			decorator: vertical-gradient(#1b1b24 #0e0e13);
 		}
 
-		.sheet-title { font-size: 2.2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
-		.sheet-sub { margin-top: 6dp; font-size: 1rem; color: #a8a8b8; }
+		.circle-title { font-size: 2.2rem; font-weight: bold; line-height: 1.15; color: #ffffff; }
+		.circle-sub { margin-top: 6dp; font-size: 1rem; color: #a8a8b8; }
 
-		.cards { display: flex; flex-direction: row; gap: 24dp; margin-top: 36dp; }
+		.circle-cards { display: flex; flex-direction: row; gap: 24dp; margin-top: 36dp; }
 
-		.card {
+		.circle-card {
 			flex: 1 1 0;
 			padding: 28dp 32dp 32dp 32dp;
 			border-radius: 16dp;
@@ -45,11 +45,11 @@
 			decorator: vertical-gradient(#262632 #1b1b24);
 		}
 
-		.card-head { display: flex; flex-direction: row; align-items: center; gap: 12dp; }
-		.card-title { font-size: 1.15rem; font-weight: bold; }
+		.circle-card-head { display: flex; flex-direction: row; align-items: center; gap: 12dp; }
+		.circle-card-title { font-size: 1.15rem; font-weight: bold; }
 
 		/* Right and wrong carry a word and a shape as well as a colour. */
-		.verdict {
+		.circle-verdict {
 			padding: 2dp 10dp;
 			border-radius: 6dp;
 			font-size: 0.8rem;
@@ -57,19 +57,19 @@
 			letter-spacing: 1dp;
 			text-transform: uppercase;
 		}
-		.verdict.right { background-color: #98c379; color: #14141a; }
-		.verdict.wrong { background-color: #00000000; border: 2dp #e06c75; color: #f0a0a6; }
+		.circle-verdict.circle-right { background-color: #98c379; color: #14141a; }
+		.circle-verdict.circle-wrong { background-color: #00000000; border: 2dp #e06c75; color: #f0a0a6; }
 
-		.note { margin-top: 10dp; font-size: 1rem; line-height: 1.45; color: #b8b8c6; }
+		.circle-note { margin-top: 10dp; font-size: 1rem; line-height: 1.45; color: #b8b8c6; }
 
-		.samples { display: flex; flex-direction: row; align-items: flex-end; gap: 32dp; margin-top: 28dp; }
-		.sample { display: flex; flex-direction: column; align-items: center; }
-		.sample-name { margin-top: 12dp; font-family: Roboto Mono; font-size: 0.8rem; color: #f0c674; }
+		.circle-samples { display: flex; flex-direction: row; align-items: flex-end; gap: 32dp; margin-top: 28dp; }
+		.circle-sample { display: flex; flex-direction: column; align-items: center; }
+		.circle-sample-name { margin-top: 12dp; font-family: Roboto Mono; font-size: 0.8rem; color: #f0c674; }
 
 		/* --- Circles ---------------------------------------------------------------- */
 
 		/* Square, radius past half, nothing touching the size. */
-		.disc {
+		.circle-disc {
 			width: 96dp;
 			height: 96dp;
 			background-color: #e8e8f0;
@@ -77,11 +77,11 @@
 		}
 
 		/* A shadow follows the same radii, so a hard offset under a circle is a circle. */
-		.disc.dropped { box-shadow: #0000008c 0dp 6dp 0dp; }
+		.circle-disc.circle-dropped { box-shadow: #0000008c 0dp 6dp 0dp; }
 
 		/* A border makes it a ring. `box-sizing: border-box` keeps the border inside the 96dp, so
 		   the shape does not grow when the outline gets thicker. */
-		.ring {
+		.circle-ring {
 			width: 96dp;
 			height: 96dp;
 			box-sizing: border-box;
@@ -91,7 +91,7 @@
 
 		/* Filled, outlined, and with a glyph centred by line-height rather than by padding. The
 		   line box is the inner height: 96 - 2 * 4. */
-		.button {
+		.circle-button {
 			width: 96dp;
 			height: 96dp;
 			box-sizing: border-box;
@@ -109,7 +109,7 @@
 
 		/* Padding. The box is 96 + 32 wide and 96 tall, so the radius clamps to 48 and the long
 		   sides stay straight: a capsule, whether or not one was wanted. */
-		.padded {
+		.circle-padded {
 			width: 96dp;
 			height: 96dp;
 			padding: 0dp 16dp;
@@ -118,7 +118,7 @@
 		}
 
 		/* An automatic width, which is the same mistake arriving from the content instead. */
-		.auto {
+		.circle-auto {
 			width: auto;
 			min-width: 96dp;
 			height: 96dp;
@@ -135,7 +135,7 @@
 
 		/* A capsule is the same rule with a width on it: the radius clamps to half the height and
 		   every pixel of the long sides is straight because there is nothing left to curve. */
-		.capsule {
+		.circle-capsule {
 			width: 200dp;
 			height: 56dp;
 			background-color: #e8e8f0;
@@ -149,7 +149,7 @@
 
 		/* Clipping a child to the curve needs `overflow` on the round element itself, and the child
 		   has to be in flow: overflow does not clip an absolutely positioned one. */
-		.masked {
+		.circle-masked {
 			width: 96dp;
 			height: 96dp;
 			border-radius: 200dp;
@@ -157,49 +157,49 @@
 			background-color: #0c0c12;
 		}
 
-		.masked .art { display: block; width: 96dp; height: 96dp; decorator: linear-gradient(135deg, #a6e39a, #4f9f58); }
+		.circle-masked .circle-art { display: block; width: 96dp; height: 96dp; decorator: linear-gradient(135deg, #a6e39a, #4f9f58); }
 
 		@media (theme: high-contrast)
 		{
 			body { decorator: none; background-color: #000000; }
-			.card { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
-			.sheet-sub, .note { color: #ffffff; }
-			.sample-name { color: #ffd98a; }
-			.verdict.wrong { color: #ffc0c4; border-color: #ff9aa2; }
+			.circle-card { decorator: none; background-color: #0c0c12; border: 2dp #7a7a8a; }
+			.circle-sub, .circle-note { color: #ffffff; }
+			.circle-sample-name { color: #ffd98a; }
+			.circle-verdict.circle-wrong { color: #ffc0c4; border-color: #ff9aa2; }
 		}
 	</style>
 </head>
 <body>
-	<h1 class="sheet-title" data-loc>Round shapes</h1>
-	<div class="sheet-sub" data-loc>A circle is a square box with a radius of at least half its width.</div>
+	<h1 class="circle-title" data-loc>Round shapes</h1>
+	<div class="circle-sub" data-loc>A circle is a square box with a radius of at least half its width.</div>
 
-	<div class="cards">
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Circle, ring, button</span><span class="verdict right" data-loc>Right</span></div>
-			<div class="note" data-loc>Square box, radius past half.</div>
-			<div class="samples">
-				<div class="sample"><div class="disc"/><span class="sample-name" data-noloc>.disc</span></div>
-				<div class="sample"><div class="disc dropped"/><span class="sample-name" data-noloc>+ shadow</span></div>
-				<div class="sample"><div class="ring"/><span class="sample-name" data-noloc>.ring</span></div>
-				<div class="sample"><div class="button" data-noloc>A</div><span class="sample-name" data-noloc>.button</span></div>
+	<div class="circle-cards">
+		<div class="circle-card">
+			<div class="circle-card-head"><span class="circle-card-title" data-loc>Circle, ring, button</span><span class="circle-verdict circle-right" data-loc>Right</span></div>
+			<div class="circle-note" data-loc>Square box, radius past half.</div>
+			<div class="circle-samples">
+				<div class="circle-sample"><div class="circle-disc"/><span class="circle-sample-name" data-noloc>.disc</span></div>
+				<div class="circle-sample"><div class="circle-disc circle-dropped"/><span class="circle-sample-name" data-noloc>+ shadow</span></div>
+				<div class="circle-sample"><div class="circle-ring"/><span class="circle-sample-name" data-noloc>.ring</span></div>
+				<div class="circle-sample"><div class="circle-button" data-noloc>A</div><span class="circle-sample-name" data-noloc>.button</span></div>
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Not circles</span><span class="verdict wrong" data-loc>Wrong</span></div>
-			<div class="note" data-loc>Padding and an automatic width both make the box wider than it is tall.</div>
-			<div class="samples">
-				<div class="sample"><div class="padded"/><span class="sample-name" data-noloc>padding</span></div>
-				<div class="sample"><div class="auto" data-noloc>SPACE BAR</div><span class="sample-name" data-noloc>width: auto</span></div>
+		<div class="circle-card">
+			<div class="circle-card-head"><span class="circle-card-title" data-loc>Not circles</span><span class="circle-verdict circle-wrong" data-loc>Wrong</span></div>
+			<div class="circle-note" data-loc>Padding and an automatic width both make the box wider than it is tall.</div>
+			<div class="circle-samples">
+				<div class="circle-sample"><div class="circle-padded"/><span class="circle-sample-name" data-noloc>padding</span></div>
+				<div class="circle-sample"><div class="circle-auto" data-noloc>SPACE BAR</div><span class="circle-sample-name" data-noloc>width: auto</span></div>
 			</div>
 		</div>
 
-		<div class="card">
-			<div class="card-head"><span class="card-title" data-loc>Capsule and mask</span><span class="verdict right" data-loc>Right</span></div>
-			<div class="note" data-loc>Same rule. Clipping needs overflow on the round element.</div>
-			<div class="samples">
-				<div class="sample"><div class="capsule" data-loc>Capsule</div><span class="sample-name" data-noloc>.capsule</span></div>
-				<div class="sample"><div class="masked"><div class="art"/></div><span class="sample-name" data-noloc>.masked</span></div>
+		<div class="circle-card">
+			<div class="circle-card-head"><span class="circle-card-title" data-loc>Capsule and mask</span><span class="circle-verdict circle-right" data-loc>Right</span></div>
+			<div class="circle-note" data-loc>Same rule. Clipping needs overflow on the round element.</div>
+			<div class="circle-samples">
+				<div class="circle-sample"><div class="circle-capsule" data-loc>Capsule</div><span class="circle-sample-name" data-noloc>.capsule</span></div>
+				<div class="circle-sample"><div class="circle-masked"><div class="circle-art"/></div><span class="circle-sample-name" data-noloc>.masked</span></div>
 			</div>
 		</div>
 	</div>

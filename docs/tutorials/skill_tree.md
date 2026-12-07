@@ -218,8 +218,8 @@ Switch the canvas to **Play** and press the arrow keys. Focus moves to the skill
 ## Making it yours
 
 - **Your own icons:** declare them in a spritesheet, link it in place of `skill_tree.rcss`, and set `Icon` to their names. White icons work best, because the node tints them. See **[images](../images.md)**.
-- **More than five ranks:** copy a `pip` span in the node and raise the number it compares against.
-- **A bigger tree:** add 300dp to `.tree`'s `width` per column and 260dp to its `height` per row.
+- **More than five ranks:** copy a `skill-tree-pip` span in the node and raise the number it compares against.
+- **A bigger tree:** add 300dp to `.skill-tree-grid`'s `width` per column and 260dp to its `height` per row.
 - **Cost per rank:** set each node's `Cost` from its `Rank` at the top of `Refresh`.
 
 ## Where to go next

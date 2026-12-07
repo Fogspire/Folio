@@ -31,13 +31,13 @@ Document->LoadDocument(TEXT("UI/screens/controls.rml"));
 ## 2. The list
 
 ```html
-<div class="bind" data-for="row : Bindings">
-    <div class="col-action">
+<div class="bindings-bind" data-for="row : Bindings">
+    <div class="bindings-col-action">
         <div class="t-body c-text">{{ row.Action }}</div>
         <div class="t-small c-muted">{{ row.Category }}</div>
     </div>
 
-    <div class="col-key slot c-sunken focusable"
+    <div class="bindings-col-key bindings-slot c-sunken focusable"
         data-attr-folio-label="row.Action + ', primary'"
         data-event-click="Rebind(row.Mapping, row.PrimarySlot)">
         <span class="pg pg-key" data-if="row.PrimaryKey != ''">{{ row.PrimaryKey }}</span>
@@ -45,8 +45,8 @@ Document->LoadDocument(TEXT("UI/screens/controls.rml"));
     </div>
     <!-- the secondary slot is the same with SecondaryKey and SecondarySlot -->
 
-    <div class="col-reset">
-        <button class="reset btn btn-ghost btn-small focusable" data-if="row.bCustomised"
+    <div class="bindings-col-reset">
+        <button class="bindings-reset btn btn-ghost btn-small focusable" data-if="row.bCustomised"
             data-event-click="ResetBinding(row.Mapping)">Reset</button>
     </div>
 </div>
@@ -67,8 +67,8 @@ Document->LoadDocument(TEXT("UI/screens/controls.rml"));
 While it waits, `bListening` is true and `Listening` names the action:
 
 ```html
-<div class="over modal-scrim" data-class-on="bListening">
-    <div class="modal modal-narrow listen">
+<div class="bindings-over modal-scrim" data-class-bindings-on="bListening">
+    <div class="modal modal-narrow bindings-listen">
         <div class="t-caption c-muted">Press a key for</div>
         <div class="t-title c-text">{{ Listening }}</div>
     </div>
@@ -86,7 +86,7 @@ Escape or the pad's view button cancels, because a player who has changed their 
 A key already on another action is not taken silently. The player confirms with `ConfirmConflict`:
 
 ```html
-<div class="over modal-scrim" data-class-on="bConflict">
+<div class="bindings-over modal-scrim" data-class-bindings-on="bConflict">
     <div class="modal modal-narrow">
         <div class="modal-title">{{ ConflictKey }} is already in use</div>
         <div class="modal-body">Bound to {{ ConflictWith }}</div>

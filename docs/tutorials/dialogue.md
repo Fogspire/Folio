@@ -22,11 +22,11 @@ Getting it backwards is the one mistake to avoid: `{{ Line }}` in a binding prin
 ## 2. The document
 
 ```html
-<text id="line" class="line" data-noloc>Placeholder, for Studio.</text>
+<text id="line" class="dialogue-line" data-noloc>Placeholder, for Studio.</text>
 ```
 
 ```css
-.line { reveal: typewriter; reveal-rate: 50; reveal-punctuation: 0.16; }
+.dialogue-line { reveal: typewriter; reveal-rate: 50; reveal-punctuation: 0.16; }
 ```
 
 In a game the line is `data-noloc`, because it is game text, translated with the asset it came from. Author a placeholder anyway. The game overwrites it, and without it the screen cannot be previewed. The recipe's line has a `data-loc` key instead, because it is an authored sample.
@@ -34,7 +34,7 @@ In a game the line is `data-noloc`, because it is game text, translated with the
 Each reply has an id so focus can name one. A locked reply is `disabled`, so navigation skips it.
 
 ```html
-<div class="reply" autofocus data-for="r : Replies" data-attr-id="'reply-' + it_index"
+<div class="dialogue-reply" autofocus data-for="r : Replies" data-attr-id="'reply-' + it_index"
 	data-attrif-disabled="r.bLocked" data-event-click="Select(it_index)">{{ r.Text }}</div>
 ```
 
@@ -43,7 +43,7 @@ The recipe's model is `Speaker` and `Replies`, each reply with `Text`, `bSeen`, 
 A continue prompt needs no code, because `<text>` sets a class on itself when the line has finished.
 
 ```css
-.line.is-revealed ~ .foot .continue { opacity: 1; }
+.dialogue-line.is-revealed ~ .dialogue-foot .dialogue-continue { opacity: 1; }
 ```
 
 ## 3. The terms

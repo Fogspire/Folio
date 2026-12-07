@@ -67,7 +67,7 @@
 		   itself: run dry holds the brighter red instead of throbbing. */
 		@media (theme: reduced-motion)
 		{
-			.glow { animation: none; }
+			.stamina-wheel-glow { animation: none; }
 		}
 	</style>
 </head>

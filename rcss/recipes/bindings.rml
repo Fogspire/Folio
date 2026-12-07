@@ -27,7 +27,7 @@
 		 */
 		body { justify-content: center; align-items: center; }
 
-		.controls
+		.bindings
 		{
 			width: 1040dp;
 			max-width: 94%;
@@ -35,7 +35,7 @@
 			flex-direction: column;
 		}
 
-		.head
+		.bindings-head
 		{
 			display: flex;
 			flex-direction: row;
@@ -43,14 +43,14 @@
 			padding: 28dp 36dp 20dp 36dp;
 		}
 
-		.head .t-title { flex: 1 1 0; }
+		.bindings-head .t-title { flex: 1 1 0; }
 
 		/*
 		 * The key columns are fixed widths and the action takes the rest, so every key in a column
 		 * starts at the same x: the spatial navigation then moves straight down a column rather than
 		 * jumping to whichever cap happens to be closest.
 		 */
-		.cols, .bind
+		.bindings-cols, .bindings-bind
 		{
 			display: flex;
 			flex-direction: row;
@@ -59,22 +59,22 @@
 			padding: 0dp 36dp;
 		}
 
-		.cols { padding-bottom: 10dp; border-bottom-width: 1dp; }
+		.bindings-cols { padding-bottom: 10dp; border-bottom-width: 1dp; }
 
-		.col-action { flex: 1 1 0; }
-		.col-key    { flex: 0 0 auto; width: 176dp; }
-		.col-reset  { flex: 0 0 auto; width: 120dp; text-align: right; }
-		.cols .col-key { text-align: center; }
+		.bindings-col-action { flex: 1 1 0; }
+		.bindings-col-key    { flex: 0 0 auto; width: 176dp; }
+		.bindings-col-reset  { flex: 0 0 auto; width: 120dp; text-align: right; }
+		.bindings-cols .bindings-col-key { text-align: center; }
 
-		.rows { padding: 8dp 0dp; }
+		.bindings-rows { padding: 8dp 0dp; }
 
-		.bind { min-height: 72dp; padding-top: 6dp; padding-bottom: 6dp; box-sizing: border-box; }
-		.bind:hover { background-color: #ffffff08; }
+		.bindings-bind { min-height: 72dp; padding-top: 6dp; padding-bottom: 6dp; box-sizing: border-box; }
+		.bindings-bind:hover { background-color: #ffffff08; }
 
-		.action-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.bindings-action-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 		/* The whole cell is the control, so the target is large and focus has room to show. */
-		.slot
+		.bindings-slot
 		{
 			display: flex;
 			flex-direction: row;
@@ -85,18 +85,18 @@
 			nav: auto;
 		}
 
-		.slot .pg { font-size: 0.95rem; }
+		.bindings-slot .pg { font-size: 0.95rem; }
 
-		.slot:hover         { background-color: #24242e; }
-		.slot:focus-visible { background-color: #2b2b36; }
+		.bindings-slot:hover         { background-color: #24242e; }
+		.bindings-slot:focus-visible { background-color: #2b2b36; }
 
-		.slot:focus-visible { transform: scale(1.04); }
-		.slot:active, .slot:focus-visible:active { transform: scale(0.97); }
+		.bindings-slot:focus-visible { transform: scale(1.04); }
+		.bindings-slot:active, .bindings-slot:focus-visible:active { transform: scale(0.97); }
 
 		/* Sideways only: most rows have no reset, so down from one would skip to the next row that does. */
-		.reset { min-width: 0dp; width: 100%; nav: horizontal; }
+		.bindings-reset { min-width: 0dp; width: 100%; nav: horizontal; }
 
-		.foot
+		.bindings-foot
 		{
 			display: flex;
 			flex-direction: row;
@@ -108,23 +108,23 @@
 			border-bottom-right-radius: 16dp;
 		}
 
-		.foot .spacer { flex: 1 1 0; }
-		.foot .btn { nav: auto; }
+		.bindings-foot .bindings-spacer { flex: 1 1 0; }
+		.bindings-foot .btn { nav: auto; }
 
-		.pg-pad { display: none; }
-		body.folio-input-gamepad .pg-pad { display: inline-block; }
-		body.folio-input-gamepad .pg-kbm { display: none; }
+		.bindings-pad { display: none; }
+		body.folio-input-gamepad .bindings-pad { display: inline-block; }
+		body.folio-input-gamepad .bindings-kbm { display: none; }
 
 		/* --- Listening and conflict --------------------------------------------------------------- */
 
 		/* Both sit over the list rather than replacing it, so the row being changed stays in view. */
-		.over { display: none; }
-		.over.on { display: flex; }
+		.bindings-over { display: none; }
+		.bindings-over.bindings-on { display: flex; }
 
-		.listen { align-items: center; text-align: center; padding: 40dp 32dp 32dp 32dp; }
+		.bindings-listen { align-items: center; text-align: center; padding: 40dp 32dp 32dp 32dp; }
 
 		/* A ring that breathes while the game waits for a key. */
-		.wait
+		.bindings-wait
 		{
 			width: 72dp;
 			height: 72dp;
@@ -135,7 +135,7 @@
 		}
 
 		/* Only while the panel is up, or the screen never idles. */
-		.over.on .wait { animation: 1.4s sine-in-out infinite alternate wait-pulse; }
+		.bindings-over.bindings-on .bindings-wait { animation: 1.4s sine-in-out infinite alternate wait-pulse; }
 
 		@keyframes wait-pulse
 		{
@@ -143,106 +143,106 @@
 			to   { transform: scale(1.0); }
 		}
 
-		.listen-action { margin: 4dp 0dp 12dp 0dp; }
+		.bindings-listen-action { margin: 4dp 0dp 12dp 0dp; }
 
-		.over .modal-actions .btn { nav: horizontal; }
+		.bindings-over .modal-actions .btn { nav: horizontal; }
 
 		/* A row with a gap, because the space between two inline spans is dropped here. */
-		.taken { display: flex; flex-direction: row; align-items: center; gap: 12dp; }
-		.taken .pg { font-size: 1.1rem; }
-		.modal-body .taken { gap: 6dp; margin-bottom: 4dp; }
+		.bindings-taken { display: flex; flex-direction: row; align-items: center; gap: 12dp; }
+		.bindings-taken .pg { font-size: 1.1rem; }
+		.modal-body .bindings-taken { gap: 6dp; margin-bottom: 4dp; }
 
 		@media (theme: reduced-motion)
 		{
-			.over.on .wait { animation: none; }
+			.bindings-over.bindings-on .bindings-wait { animation: none; }
 		}
 
 		@media (theme: high-contrast)
 		{
-			.bind:hover { background-color: #ffffff14; }
-			.wait { border-color: #ffffff; }
+			.bindings-bind:hover { background-color: #ffffff14; }
+			.bindings-wait { border-color: #ffffff; }
 		}
 	</style>
 </head>
 <body class="screen c-scrim" data-model="bindings">
 
-<div class="controls c-surface c-line r-l e-3" data-class-is-inert="bListening || bConflict">
-	<div class="head">
+<div class="bindings c-surface c-line r-l e-3" data-class-is-inert="bListening || bConflict">
+	<div class="bindings-head">
 		<h1 class="t-title c-text" data-loc="bindings_title">Controls</h1>
 	</div>
 
-	<div class="cols c-line t-caption c-muted">
-		<span class="col-action" data-loc="bindings_col_action">Action</span>
-		<span class="col-key" data-loc="bindings_col_primary">Primary</span>
-		<span class="col-key" data-loc="bindings_col_secondary">Secondary</span>
-		<span class="col-reset"></span>
+	<div class="bindings-cols c-line t-caption c-muted">
+		<span class="bindings-col-action" data-loc="bindings_col_action">Action</span>
+		<span class="bindings-col-key" data-loc="bindings_col_primary">Primary</span>
+		<span class="bindings-col-key" data-loc="bindings_col_secondary">Secondary</span>
+		<span class="bindings-col-reset"></span>
 	</div>
 
-	<div class="rows">
-		<div class="bind" data-for="row : Bindings">
-			<div class="col-action">
-				<div class="action-name t-body c-text" data-noloc>{{ row.Action }}</div>
+	<div class="bindings-rows">
+		<div class="bindings-bind" data-for="row : Bindings">
+			<div class="bindings-col-action">
+				<div class="bindings-action-name t-body c-text" data-noloc>{{ row.Action }}</div>
 				<div class="t-small c-muted" data-noloc>{{ row.Category }}</div>
 			</div>
 
-			<div class="col-key slot c-sunken focusable" autofocus
+			<div class="bindings-col-key bindings-slot c-sunken focusable" autofocus
 				data-attr-folio-label="row.Action + ', primary'"
 				data-event-click="Rebind(row.Mapping, row.PrimarySlot)">
 				<span class="pg pg-key" data-if="row.PrimaryKey != ''" data-noloc>{{ row.PrimaryKey }}</span>
 				<span class="pg pg-unbound" data-if="row.PrimaryKey == ''" data-noloc>&#8212;</span>
 			</div>
-			<div class="col-key slot c-sunken focusable"
+			<div class="bindings-col-key bindings-slot c-sunken focusable"
 				data-attr-folio-label="row.Action + ', secondary'"
 				data-event-click="Rebind(row.Mapping, row.SecondarySlot)">
 				<span class="pg pg-key" data-if="row.SecondaryKey != ''" data-noloc>{{ row.SecondaryKey }}</span>
 				<span class="pg pg-unbound" data-if="row.SecondaryKey == ''" data-noloc>&#8212;</span>
 			</div>
 
-			<div class="col-reset">
-				<button class="reset btn btn-ghost btn-small focusable" data-if="row.bCustomised"
+			<div class="bindings-col-reset">
+				<button class="bindings-reset btn btn-ghost btn-small focusable" data-if="row.bCustomised"
 					data-attr-folio-label="'Reset ' + row.Action"
 					data-event-click="ResetBinding(row.Mapping)" data-loc="bindings_reset">Reset</button>
 			</div>
 		</div>
 	</div>
 
-	<div class="foot c-sunken c-line">
+	<div class="bindings-foot c-sunken c-line">
 		<span class="prompt">
-			<span class="pg pg-key pg-kbm" data-noloc>Enter</span>
-			<span class="pg pg-face pg-pad" data-noloc>A</span>
+			<span class="pg pg-key bindings-kbm" data-noloc>Enter</span>
+			<span class="pg pg-face bindings-pad" data-noloc>A</span>
 			<span class="pg-label" data-loc="bindings_change">Change</span>
 		</span>
 		<span class="prompt">
-			<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
-			<span class="pg pg-face pg-pad" data-noloc>B</span>
+			<span class="pg pg-key bindings-kbm" data-noloc>Esc</span>
+			<span class="pg pg-face bindings-pad" data-noloc>B</span>
 			<span class="pg-label" data-loc="bindings_back">Back</span>
 		</span>
-		<span class="spacer"/>
+		<span class="bindings-spacer"/>
 		<button class="btn btn-ghost focusable" data-event-click="ResetAll" data-loc="bindings_reset_all">Reset all</button>
 	</div>
 </div>
 
-<div class="over modal-scrim" data-class-on="bListening">
-	<div class="modal modal-narrow listen">
-		<div class="wait c-line-accent" folio-hidden/>
+<div class="bindings-over modal-scrim" data-class-bindings-on="bListening">
+	<div class="modal modal-narrow bindings-listen">
+		<div class="bindings-wait c-line-accent" folio-hidden/>
 		<div class="t-caption c-muted" data-loc="bindings_press">Press a key for</div>
-		<div class="listen-action t-title c-text" data-noloc>{{ Listening }}</div>
+		<div class="bindings-listen-action t-title c-text" data-noloc>{{ Listening }}</div>
 		<div class="prompt">
-			<span class="pg pg-key pg-kbm" data-noloc>Esc</span>
-			<span class="pg pg-bumper pg-pad" data-noloc>View</span>
+			<span class="pg pg-key bindings-kbm" data-noloc>Esc</span>
+			<span class="pg pg-bumper bindings-pad" data-noloc>View</span>
 			<span class="pg-label" data-loc="bindings_cancel_hint">Cancel</span>
 		</div>
 	</div>
 </div>
 
-<div class="over modal-scrim" data-class-on="bConflict">
+<div class="bindings-over modal-scrim" data-class-bindings-on="bConflict">
 	<div class="modal modal-narrow">
-		<div class="modal-title c-text taken">
+		<div class="modal-title c-text bindings-taken">
 			<span class="pg pg-key" data-noloc>{{ ConflictKey }}</span>
 			<span data-loc="bindings_taken">is already in use</span>
 		</div>
 		<div class="modal-body">
-			<div class="taken">
+			<div class="bindings-taken">
 				<span data-loc="bindings_taken_by">Bound to</span>
 				<span class="c-text" data-noloc>{{ ConflictWith }}</span>
 			</div>

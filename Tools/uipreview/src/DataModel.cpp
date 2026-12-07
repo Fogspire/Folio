@@ -259,10 +259,15 @@ bool JsonDataModel::Reload()
 	if (json_path.empty())
 		return false;
 
-	std::ifstream file(json_path);
+	return AssignFrom(json_path);
+}
+
+bool JsonDataModel::AssignFrom(const std::string& path)
+{
+	std::ifstream file(path);
 	if (!file)
 	{
-		diagnostics.Report(Severity::Warning, "W-DATA-REREAD", "could not reopen " + json_path);
+		diagnostics.Report(Severity::Warning, "W-DATA-REREAD", "could not open " + path);
 		return false;
 	}
 
@@ -273,7 +278,7 @@ bool JsonDataModel::Reload()
 	}
 	catch (const std::exception& e)
 	{
-		diagnostics.Report(Severity::Error, "E-DATA-PARSE", std::string("could not parse ") + json_path + ": " + e.what());
+		diagnostics.Report(Severity::Error, "E-DATA-PARSE", std::string("could not parse ") + path + ": " + e.what());
 		return false;
 	}
 

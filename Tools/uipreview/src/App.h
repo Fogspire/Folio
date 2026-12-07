@@ -61,6 +61,8 @@ public:
 	Rml::Context* GetContext() const { return context; }
 	PreviewRenderInterface* GetRenderInterface() const { return render_interface; }
 	Rml::ElementDocument* GetDocument() const { return document; }
+	/** Assigns the primary data model from a JSON file, resolved against the document's directory. */
+	bool AssignData(const std::string& path);
 
 	/** Reads the resolved framebuffer and writes it as a PNG. */
 	bool CaptureTo(const std::string& path);

@@ -93,6 +93,8 @@ void PrintUsage(std::FILE* stream)
 		"                        up down left right confirm back tab shift+tab space\n"
 		"                        pageup pagedown home end a-z 0-9 wait[:N]\n"
 		"                        click:<selector> text:<string>\n"
+		"                        data:<file.json> assigns the data model; hide, show\n"
+		"                        the document\n"
 		"                        Letters win over gamepad face button names: use confirm/back\n"
 		"  --dump-tree           Print the element tree with focus and nav attributes\n"
 		"\n"

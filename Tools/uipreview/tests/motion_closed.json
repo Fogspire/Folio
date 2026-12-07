@@ -1,0 +1,8 @@
+{
+  "right": true,
+  "health": 20,
+  "x": 320,
+  "y": 90,
+  "open": false,
+  "items": [1, 2, 3]
+}

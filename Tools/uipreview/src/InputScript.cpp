@@ -99,6 +99,19 @@ bool ParseInputScript(const std::string& text, std::vector<InputStep>& out_steps
 			out_steps.push_back(step);
 			continue;
 		}
+		if (lowered.rfind("data:", 0) == 0)
+		{
+			step.kind = InputStep::Kind::Data;
+			step.argument = token.substr(5);
+			out_steps.push_back(step);
+			continue;
+		}
+		if (lowered == "hide" || lowered == "show")
+		{
+			step.kind = (lowered == "hide" ? InputStep::Kind::Hide : InputStep::Kind::Show);
+			out_steps.push_back(step);
+			continue;
+		}
 		if (lowered == "wait" || lowered.rfind("wait:", 0) == 0)
 		{
 			step.kind = InputStep::Kind::Wait;
@@ -242,6 +255,9 @@ std::vector<FocusReport> RunInputScript(App& app, const std::vector<InputStep>& 
 			}
 			break;
 
+		case InputStep::Kind::Data: app.AssignData(step.argument); break;
+		case InputStep::Kind::Hide: document->Hide(); break;
+		case InputStep::Kind::Show: document->Show(); break;
 		case InputStep::Kind::Wait: break;
 		}
 
@@ -255,6 +271,7 @@ std::vector<FocusReport> RunInputScript(App& app, const std::vector<InputStep>& 
 		report.focus = ComputeElementPath(after);
 		report.description = DescribeElement(after);
 		report.screenshot = capture(index, step.token);
+		report.next_update = context->GetNextUpdateDelay();
 		reports.push_back(report);
 
 		// A directional key that leaves focus where it was is exactly the failure a static

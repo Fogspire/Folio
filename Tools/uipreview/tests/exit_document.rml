@@ -1,0 +1,25 @@
+<rml>
+<head>
+	<title>exit document</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			A document hiding, for --keys "hide,..." with --shot-each. The menu items leave last first, the panel fades
+			once they have gone, and the document hides when the last exit has played.
+		*/
+		body { background-color: #16161c; width: 100%; height: 100%; font-family: Roboto; font-size: 14dp; color: #e8e8ee; }
+		.menu { position: absolute; left: 20dp; top: 20dp; width: 180dp; padding: 10dp; background-color: #26262e; exit-animation: 0.2s cubic-in 0.2s fade-out; }
+		.item { height: 28dp; margin-bottom: 6dp; background-color: #6cb6ff; exit-animation: 0.2s cubic-in slide-out; animation-stagger: 0.05s; }
+		@keyframes slide-out { to { transform: translateX(-200dp); opacity: 0; } }
+		@keyframes fade-out { to { opacity: 0; } }
+	</style>
+</head>
+<body>
+	<div class="menu">
+		<div class="item"></div>
+		<div class="item"></div>
+		<div class="item"></div>
+		<div class="item"></div>
+	</div>
+</body>
+</rml>

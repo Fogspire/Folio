@@ -1,0 +1,28 @@
+<rml>
+<head>
+	<title>exit</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			exit-animation, for --keys with --shot-each and data:<file> steps. The panel leaves by data-if, the card by a
+			class that sets display: none, and the rows by data-for shrinking, last first. A hide step plays them all.
+		*/
+		body { background-color: #16161c; width: 100%; height: 100%; font-family: Roboto; font-size: 14dp; color: #e8e8ee; }
+		.panel, .card { position: absolute; top: 20dp; width: 110dp; height: 60dp; exit-animation: 0.3s cubic-in leave; }
+		.panel { left: 20dp; background-color: #6cb6ff; }
+		.card { left: 145dp; background-color: #7ee787; }
+		.card.gone { display: none; }
+		.list { position: absolute; top: 20dp; left: 270dp; width: 110dp; }
+		.row { height: 24dp; margin-bottom: 6dp; background-color: #f0883e; exit-animation: 0.25s cubic-in slide-out; animation-stagger: 0.06s; }
+		@keyframes leave { to { transform: translateY(40dp) scale(0.6); opacity: 0; } }
+		@keyframes slide-out { to { transform: translateX(140dp); } }
+	</style>
+</head>
+<body data-model="motion">
+	<div class="panel" data-if="open">data-if</div>
+	<div class="card" data-class-gone="!open">class</div>
+	<div class="list">
+		<div class="row" data-for="item : items"></div>
+	</div>
+</body>
+</rml>

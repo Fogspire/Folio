@@ -44,6 +44,8 @@ public:
 
 	/** Re-reads the file into the existing slots. */
 	bool Reload();
+	/** Reads another file into the existing slots, as a game changing its state would. */
+	bool AssignFrom(const std::string& path);
 
 	/** Applies a transform to every string value, used by pseudo-localization. */
 	void TransformStrings(const std::function<std::string(const std::string&)>& transform);

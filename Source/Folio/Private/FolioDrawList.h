@@ -107,6 +107,9 @@ public:
 	bool ShouldDecodeSrgb() const { return bDecodeSrgb; }
 
 	void Reset() { Draws.Reset(); }
+
+	/** Draws from a recording nobody reads any more, whose arrays the next draws reuse instead of allocating. */
+	void Recycle(TArray<FFolioDraw>&& Old);
 	bool IsEmpty() const { return Draws.IsEmpty(); }
 	int32 Num() const { return Draws.Num(); }
 
@@ -124,5 +127,9 @@ private:
 	FIntRect Scissor = FIntRect(0, 0, 0, 0);
 
 	TArray<FFolioDraw> Draws;
+	TArray<FFolioDraw> Spare;
 	bool bDecodeSrgb = true;
+
+	/** A new draw at the end of the list, recycled when there is one to recycle. */
+	FFolioDraw& StartDraw();
 };

@@ -983,6 +983,7 @@ bool SFolioCanvas::PaintSingleElement(const FGeometry& Paint, const FSlateRect& 
 	{
 		FFolioDrawList List;
 		List.SetDecodeSrgb(false);
+		List.Recycle(Folio::TakeRecycledDraws());
 		Renderer->BeginRecording(List, InContextSize, /*bQuiet*/ true);
 		Renderer->TakeAnimatedFilterDrawn();
 		Context->Render();
@@ -1004,7 +1005,7 @@ bool SFolioCanvas::PaintSingleElement(const FGeometry& Paint, const FSlateRect& 
 		ScreenLossyCount = 0;
 
 		ScreenElement = MakeShared<Folio::FScreenElement, ESPMode::ThreadSafe>(
-			TArray<Folio::FScreenDrawsPtr>{ MakeShared<const TArray<FFolioDraw>, ESPMode::ThreadSafe>(MoveTemp(List.GetDraws())) },
+			TArray<Folio::FScreenDrawsPtr>{ MakeShared<TArray<FFolioDraw>, ESPMode::ThreadSafe>(MoveTemp(List.GetDraws())) },
 			FVector2f(A, D), FVector2f(ToWindow.GetTranslation()), CullingRect);
 		ScreenRevision = Revision;
 		ScreenSize = InContextSize;
@@ -1012,7 +1013,7 @@ bool SFolioCanvas::PaintSingleElement(const FGeometry& Paint, const FSlateRect& 
 		ScreenTransform = ToWindow;
 	}
 
-	Folio::HoldScreenElement(ScreenElement);
+	Folio::HoldScreenElement(StaticCastSharedPtr<Folio::FScreenElement>(ScreenElement));
 	FSlateDrawElement::MakeCustom(OutDrawElements, LayerId, ScreenElement);
 	return true;
 }

@@ -6,7 +6,7 @@
 
 namespace Folio
 {
-	using FScreenDrawsPtr = TSharedPtr<const TArray<FFolioDraw>, ESPMode::ThreadSafe>;
+	using FScreenDrawsPtr = TSharedPtr<TArray<FFolioDraw>, ESPMode::ThreadSafe>;
 
 	/**
 	 * Recorded documents drawn into Slate's output on the render thread, as one Slate element. Positions are
@@ -18,6 +18,9 @@ namespace Folio
 		FScreenElement(TArray<FScreenDrawsPtr>&& InLists, FVector2f InScale, FVector2f InOffset, const FSlateRect& InClip);
 
 		virtual void Draw_RenderThread(FRDGBuilder& GraphBuilder, const FDrawPassInputs& Inputs) override;
+
+		/** Hands the draws nothing else holds to the recycling pool. Game thread, once the render thread is done. */
+		void ReleaseDraws();
 
 	private:
 		TArray<FScreenDrawsPtr> Lists;
@@ -33,7 +36,10 @@ namespace Folio
 	 * element is kept here, on the game thread, for a few frames after its last use: its draws hold texture
 	 * references that have to be released on the game thread, and whoever made it may be gone by then.
 	 */
-	void HoldScreenElement(const TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>& Element);
+	void HoldScreenElement(const TSharedPtr<FScreenElement, ESPMode::ThreadSafe>& Element);
+
+	/** Draws from a released recording, for FFolioDrawList::Recycle. Empty when there are none. */
+	TArray<FFolioDraw> TakeRecycledDraws();
 
 	/** folio.Paint.SingleElement, unless the output is HDR, which the replay does not encode for. */
 	bool IsSingleElementEnabled();

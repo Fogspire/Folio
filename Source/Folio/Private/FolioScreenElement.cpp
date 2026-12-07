@@ -10,7 +10,11 @@
 
 namespace
 {
-	TArray<TPair<uint64, TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>>> HeldScreenElements;
+	TArray<TPair<uint64, TSharedPtr<Folio::FScreenElement, ESPMode::ThreadSafe>>> HeldScreenElements;
+
+	/** Released recordings' draws, kept for their arrays' capacity. A few are enough: one per busy document a frame. */
+	TArray<TArray<FFolioDraw>> RecycledDraws;
+	constexpr int32 MaxRecycledDraws = 16;
 
 	TAutoConsoleVariable<bool> CVarPaintSingleElement(
 		TEXT("folio.Paint.SingleElement"), true,
@@ -84,11 +88,42 @@ void Folio::FScreenElement::Draw_RenderThread(FRDGBuilder& GraphBuilder, const F
 		});
 }
 
-void Folio::HoldScreenElement(const TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>& Element)
+void Folio::FScreenElement::ReleaseDraws()
+{
+	for (FScreenDrawsPtr& List : Lists)
+	{
+		// Unique means nothing reads these draws any more: no marker keeps them and the render thread is done.
+		if (List.IsUnique() && RecycledDraws.Num() < MaxRecycledDraws)
+		{
+			RecycledDraws.Add(MoveTemp(*List));
+		}
+	}
+	Lists.Reset();
+	Draws.Reset();
+}
+
+TArray<FFolioDraw> Folio::TakeRecycledDraws()
+{
+	check(IsInGameThread());
+	return RecycledDraws.IsEmpty() ? TArray<FFolioDraw>() : RecycledDraws.Pop(EAllowShrinking::No);
+}
+
+void Folio::HoldScreenElement(const TSharedPtr<FScreenElement, ESPMode::ThreadSafe>& Element)
 {
 	check(IsInGameThread());
 
-	HeldScreenElements.RemoveAll([](const auto& Held) { return GFrameCounter - Held.Key > 3; });
+	HeldScreenElements.RemoveAll([](const auto& Held)
+	{
+		if (GFrameCounter - Held.Key <= 3)
+		{
+			return false;
+		}
+		if (Held.Value.IsUnique())
+		{
+			Held.Value->ReleaseDraws();
+		}
+		return true;
+	});
 	for (auto& Held : HeldScreenElements)
 	{
 		if (Held.Value == Element)

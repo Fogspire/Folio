@@ -195,6 +195,7 @@ bool SFolioMarkerLayer::PaintSingleElement(TConstArrayView<const UFolioMarkerDoc
 		{
 			FFolioDrawList List;
 			List.SetDecodeSrgb(false);
+			List.Recycle(Folio::TakeRecycledDraws());
 			Renderer->BeginRecording(List, ContextSize, /*bQuiet*/ true);
 			Placement->Host->GetContext()->Render();
 			const bool bLossy = Renderer->WasRecordingLossy();
@@ -210,7 +211,7 @@ bool SFolioMarkerLayer::PaintSingleElement(TConstArrayView<const UFolioMarkerDoc
 			Paint.LossyCount = 0;
 
 			Folio::PlaceDraws(List.GetDraws(), FVector2f(A, D), FVector2f(ToWindow.GetTranslation()), Placement->Opacity);
-			Paint.Placed = MakeShared<const TArray<FFolioDraw>, ESPMode::ThreadSafe>(MoveTemp(List.GetDraws()));
+			Paint.Placed = MakeShared<TArray<FFolioDraw>, ESPMode::ThreadSafe>(MoveTemp(List.GetDraws()));
 			Paint.PlacedRevision = Revision;
 			Paint.PlacedSize = ContextSize;
 			Paint.PlacedOpacity = Placement->Opacity;
@@ -225,7 +226,7 @@ bool SFolioMarkerLayer::PaintSingleElement(TConstArrayView<const UFolioMarkerDoc
 		Placement->Paint->Record.bValid = false;
 	}
 
-	TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe> Element = MakeShared<Folio::FScreenElement, ESPMode::ThreadSafe>(
+	TSharedPtr<Folio::FScreenElement, ESPMode::ThreadSafe> Element = MakeShared<Folio::FScreenElement, ESPMode::ThreadSafe>(
 		MoveTemp(Lists), FVector2f(1.0f, 1.0f), FVector2f::ZeroVector, CullingRect);
 	Folio::HoldScreenElement(Element);
 	FSlateDrawElement::MakeCustom(OutDrawElements, LayerId, Element);

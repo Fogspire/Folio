@@ -73,6 +73,34 @@ void FFolioDrawList::Convert(const TArray<FSlateVertex>& Vertices, const TArray<
 	}
 }
 
+FFolioDraw& FFolioDrawList::StartDraw()
+{
+	if (Spare.IsEmpty())
+	{
+		return Draws.AddDefaulted_GetRef();
+	}
+
+	// A recycled draw keeps the capacity of its vertex and index arrays, which is the point of recycling it.
+	FFolioDraw& Draw = Draws.Add_GetRef(Spare.Pop(EAllowShrinking::No));
+	Draw.Kind = FFolioDraw::EKind::Geometry;
+	Draw.Vertices.Reset();
+	Draw.Indices.Reset();
+	Draw.Texture.Reset();
+	Draw.bMasked = false;
+	Draw.bMaskInverted = false;
+	Draw.bTiles = false;
+	Draw.bStraightAlpha = false;
+	Draw.Field = FVector4f::Zero();
+	Draw.Effect = FVector4f::Zero();
+	Draw.Scissor = FIntRect(0, 0, 0, 0);
+	return Draw;
+}
+
+void FFolioDrawList::Recycle(TArray<FFolioDraw>&& Old)
+{
+	Spare = MoveTemp(Old);
+}
+
 void FFolioDrawList::AddTriangles(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
 	UTexture* Texture, const FVector2f Offset, const bool bMasked, const bool bMaskInverted,
 	const bool bTiles, const bool bStraightAlpha)
@@ -84,7 +112,7 @@ void FFolioDrawList::AddTriangles(const TArray<FSlateVertex>& Vertices, const TA
 		return;
 	}
 
-	FFolioDraw Draw;
+	FFolioDraw& Draw = StartDraw();
 	Draw.Kind = FFolioDraw::EKind::Geometry;
 	Draw.Texture.Reset(Texture);
 	Draw.bMasked = bMasked;
@@ -94,7 +122,6 @@ void FFolioDrawList::AddTriangles(const TArray<FSlateVertex>& Vertices, const TA
 	Convert(Vertices, Indices, Offset, /*bUnpremultiply*/ false, bDecodeSrgb, Draw);
 
 	Draw.Scissor = Scissor;
-	Draws.Add(MoveTemp(Draw));
 }
 
 void FFolioDrawList::AddField(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
@@ -115,7 +142,7 @@ void FFolioDrawList::AddFieldAt(const TArray<FSlateVertex>& Vertices, const TArr
 		return;
 	}
 
-	FFolioDraw Draw;
+	FFolioDraw& Draw = StartDraw();
 	Draw.Kind = FFolioDraw::EKind::Field;
 	Draw.Texture.Reset(Texture);
 	Draw.bMasked = bMasked;
@@ -125,7 +152,6 @@ void FFolioDrawList::AddFieldAt(const TArray<FSlateVertex>& Vertices, const TArr
 	Convert(Vertices, Indices, Offset, /*bUnpremultiply*/ true, bDecodeSrgb, Draw);
 
 	Draw.Scissor = InScissor;
-	Draws.Add(MoveTemp(Draw));
 }
 
 void FFolioDrawList::AddClipMask(const Rml::ClipMaskOperation Operation,
@@ -138,7 +164,7 @@ void FFolioDrawList::AddClipMask(const Rml::ClipMaskOperation Operation,
 		return;
 	}
 
-	FFolioDraw Draw;
+	FFolioDraw& Draw = StartDraw();
 	switch (Operation)
 	{
 	case Rml::ClipMaskOperation::Set:
@@ -158,7 +184,6 @@ void FFolioDrawList::AddClipMask(const Rml::ClipMaskOperation Operation,
 
 	Convert(Vertices, Indices, Offset, /*bUnpremultiply*/ false, bDecodeSrgb, Draw);
 	Draw.Scissor = Scissor;
-	Draws.Add(MoveTemp(Draw));
 }
 
 int32 FFolioDrawList::CountTriangles() const

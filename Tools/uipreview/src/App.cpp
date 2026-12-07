@@ -30,6 +30,7 @@
 #include "FolioCore/FolioFilters.h"
 #include "FolioCore/FolioFontEffects.h"
 #include "FolioCore/FolioFontEngine.h"
+#include "FolioCore/FolioRegistration.h"
 #include "FolioCore/FolioInputState.h"
 #include "FolioCore/FolioTerms.h"
 #include "FolioCore/FolioTextElement.h"
@@ -80,15 +81,7 @@ App::~App()
 	if (render_interface)
 		render_interface->ReleaseImages();
 
-	// RmlUi holds raw pointers to the instancers, so they only go once it has shut down.
-	Folio::ReleaseFolioFontEffects();
-	Folio::ReleaseFolioDecorators();
-	Folio::ReleaseFolioLineGraph();
-	Folio::ReleaseFolioPath();
-	Folio::ReleaseFolioScale();
-	Folio::ReleaseFolioFlipbook();
-	Folio::ReleaseFolioFilters();
-	Folio::Text::ReleaseFolioText();
+	Folio::ReleaseCore();
 
 	// Before the backend, which owns the render interface the atlases release their pages
 	// through. Left to member order the engine would outlive its own sink and read a freed
@@ -240,17 +233,7 @@ bool App::Initialise()
 	}
 	rml_initialised = true;
 
-	// After Initialise, because registering over a name replaces an instancer the factory only
-	// creates during it. Markup is unchanged; the effects stop being baked into glyph textures and
-	// start being resolved from the field.
-	Folio::RegisterFolioFontEffects();
-	Folio::RegisterFolioFilters();
-	Folio::RegisterFolioDecorators();
-	Folio::RegisterFolioLineGraph();
-	Folio::RegisterFolioPath();
-	Folio::RegisterFolioScale();
-	Folio::RegisterFolioFlipbook();
-	Folio::Text::RegisterFolioText();
+	Folio::RegisterCore();
 
 	context = Rml::CreateContext("main", Rml::Vector2i(framebuffer_width, framebuffer_height));
 

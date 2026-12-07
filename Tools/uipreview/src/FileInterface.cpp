@@ -1,5 +1,7 @@
 #include "FileInterface.h"
 
+#include "FolioCore/FolioHost.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -69,11 +71,8 @@ std::string RootedFileInterface::Resolve(const std::string& path) const
 
 	// Whatever Folio itself ships resolves against the plugin, not the content root, so a
 	// document can import the base stylesheet without knowing where it was launched from.
-	if (!folio_root.empty() && normalised.rfind("folio/examples/", 0) == 0)
-		return folio_root + "/examples/" + normalised.substr(15);
-
-	if (!folio_root.empty() && normalised.rfind("folio/", 0) == 0)
-		return folio_root + "/rcss/" + normalised.substr(6);
+	if (const std::string mounted = Folio::MapFolioMount(normalised); !folio_root.empty() && !mounted.empty())
+		return folio_root + "/" + mounted;
 
 	return root + "/" + normalised;
 }

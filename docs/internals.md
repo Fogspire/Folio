@@ -92,6 +92,31 @@ Three real bugs had to be fixed along the way and none moved that number: gamma,
 
 Gamma: the target is sRGB and the shader's output is encoded on write, so vertex colours are decoded going in. `pow(2.2)` is not close enough: it lands `#1f1f28` on `(22,22,34)`, because the real sRGB curve has a linear toe and UI colours are dark, exactly where the two disagree. `FLinearColor::FromSRGBColor` gives `(28,28,38)`. The remaining 3/255 is the 8-bit round trip through the target.
 
+## What a host implements
+
+Three hosts embed the core: the Unreal module, `uipreview` (and Studio, which is `uipreview` compiled to WebAssembly), and a Godot proof outside the repository that [other engines](other_engines.md) walks through. A fourth implements these, in this order at startup:
+
+| Seam | What it does | Where the existing hosts do it |
+|---|---|---|
+| `Rml::SystemInterface` | Time and RmlUi's log. | `FolioSystemInterface`, `SystemInterface.cpp` |
+| `Rml::FileInterface` | Opens what documents name. Check `Folio::MapFolioMount` before the content root, so `/folio/folio.rcss` reaches the plugin's `rcss/`. | `FolioFileInterface`, `FileInterface.cpp` |
+| `Folio::IFolioHost` | `ReadFile`, `LogError`, `LogWarning` for the core, installed with `Folio::SetHost` before any face loads. Usually a wrapper over the file interface. | `FolioCoreHost`, `CoreHost.cpp` |
+| `Rml::RenderInterface` and `Folio::IMsdfTextureSink` | One object. RmlUi draws through the first; the font engine makes atlas pages through the second and hands RmlUi their handles. | `FolioRenderInterface`, `RenderInterface.cpp` |
+| `Folio::FFolioFontEngine` | Built over the sink and installed with `Rml::SetFontEngineInterface` before `Rml::Initialise`, which fails without one. | `FFolioModule::StartupModule`, `App::Initialise` |
+| `Folio::RegisterCore` | After `Rml::Initialise`. `Folio::ReleaseCore` after `Rml::Shutdown`. | both |
+
+What the render interface owes the core:
+
+- **A page is a distance field, not colour.** RGBA8, never sRGB, bilinear, clamped, not premultiplied (see [texture formats](#texture-formats)). A draw whose texture handle is a page or an effect alias resolves coverage with `Shaders/Private/FolioMsdf.ush`, fed by `Folio::MakeMsdfShaderParams`. Translate the shader; do not re-derive the numbers.
+- **Gradients can be textures.** With no shader seam, `CompileShader` keeps `Folio::ParseGradient`'s result and `RenderShader` draws `Folio::RasterizeGradient`'s pixels, with UVs divided by the largest texture coordinate in the geometry.
+- **Layers, filters and clip masks are optional, and each one missing has a visible cost** (table under [which advanced rendering features Folio implements](#which-advanced-rendering-features-folio-implements)). An outer `box-shadow` goes through `SaveLayerAsTexture`, so a renderer that returns 0 there draws the element's background as an untextured white box.
+
+Optional: `Folio::Trace::SetHooks` for profiling scopes, and `FFolioFontEngine::SetCacheStore` to keep generated fields between runs.
+
+The frame is `Context::Update`, then `Context::Render` between the renderer's own begin and end. Input goes to `Context::ProcessMouseMove`, `ProcessMouseButtonDown`/`Up`, `ProcessMouseWheel`, `ProcessKeyDown` and `ProcessTextInput`.
+
+Building: `add_subdirectory` on the plugin root with `FOLIO_BUILD_TOOLS=OFF` and link `folio_core`. It brings RmlUi with Folio's patches and its dependencies at the pins in `cmake/Pins.cmake`, and skips GLFW and the tools. Everything else in `Source/Folio` (the accessibility tree, speech, world documents, view models, input glyphs) is Unreal's, and a new host goes without it or writes its own.
+
 ## Rendering
 
 - **Colors and textures are premultiplied alpha** in RmlUi 6.x (straight alpha in 5.x). Blend func must be `glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)`.

@@ -12,6 +12,7 @@
 #include "FolioCore/FolioFilters.h"
 #include "FolioCore/FolioFontEffects.h"
 #include "FolioCore/FolioFontEngine.h"
+#include "FolioCore/FolioRegistration.h"
 #include "FolioTerms.h"
 #include "FolioCore/FolioTerms.h"
 #include "FolioCore/FolioTextElement.h"
@@ -108,18 +109,8 @@ void FFolioModule::StartupModule()
 		return;
 	}
 
-	// After Initialise, because registering over a name replaces an instancer the factory only
-	// creates during it. Markup is unchanged; the effects stop being baked into glyph textures and
-	// start being resolved from the field.
-	Folio::RegisterFolioFontEffects();
-	Folio::RegisterFolioFilters();
-	Folio::RegisterFolioDecorators();
-	Folio::RegisterFolioLineGraph();
-	Folio::RegisterFolioPath();
-	Folio::RegisterFolioScale();
-	Folio::RegisterFolioFlipbook();
+	Folio::RegisterCore();
 	FFolioWebElement::Register();
-	Folio::Text::RegisterFolioText();
 
 	// Folio owns no sound assets, so a revealed character is reported and nothing is played. The
 	// callback is a plain function pointer, which is what keeps the element free of Unreal.
@@ -197,16 +188,9 @@ void FFolioModule::ShutdownModule()
 	// RmlUi holds raw pointers to the instancers, so they only go once it has shut down.
 	Folio::Text::SetSoundCallback(nullptr);
 	Folio::Text::SetCompleteCallback(nullptr);
-	Folio::Text::ReleaseFolioText();
 	Folio::FTermTables::Get().Clear();
-	Folio::ReleaseFolioFontEffects();
-	Folio::ReleaseFolioDecorators();
-	Folio::ReleaseFolioLineGraph();
-	Folio::ReleaseFolioPath();
-	Folio::ReleaseFolioScale();
-	Folio::ReleaseFolioFlipbook();
+	Folio::ReleaseCore();
 	FFolioWebElement::ReleaseInstancer();
-	Folio::ReleaseFolioFilters();
 
 	// The font engine's atlases release their pages into the render interface, so it goes first.
 	FontEngine.Reset();

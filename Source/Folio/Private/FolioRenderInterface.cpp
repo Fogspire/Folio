@@ -2205,10 +2205,11 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture
 		TRACE_CPUPROFILER_EVENT_SCOPE(Folio_BakeGradient);
 		SCOPE_CYCLE_COUNTER(STAT_FolioBakeDecorator);
 
-		TArray<uint8> Bgra;
-		Folio::RasterizeGradient(Shader.Gradient, BoxSize, TextureSize, Bgra);
+		std::vector<unsigned char> Bgra;
+		Folio::RasterizeGradient(Shader.Gradient, Rml::Vector2f(BoxSize.X, BoxSize.Y), TextureSize.X,
+			TextureSize.Y, Folio::EGradientPixels::Bgra, Bgra);
 
-		Bake.Texture = RegisterPixels(Bgra.GetData(), TextureSize, TakeSpareBake(TextureSize));
+		Bake.Texture = RegisterPixels(Bgra.data(), TextureSize, TakeSpareBake(TextureSize));
 		if (Bake.Texture == 0)
 		{
 			BakedGradients.Remove(Key);
@@ -2236,18 +2237,19 @@ uint64 FFolioRenderInterface::GradientKey(const Folio::FGradient& Gradient, cons
 	{
 		Bytes.Append(static_cast<const uint8*>(Data), Size);
 	};
-	const int32 Stops[2] = { Gradient.StopColours.Num(), Gradient.StopPositions.Num() };
+	const int32 Stops[2] = { static_cast<int32>(Gradient.StopColours.size()),
+		static_cast<int32>(Gradient.StopPositions.size()) };
 	Add(&Gradient.Type, sizeof(Gradient.Type));
 	Add(&Gradient.bRepeating, sizeof(Gradient.bRepeating));
-	Add(&Gradient.P0, sizeof(FVector2f));
-	Add(&Gradient.P1, sizeof(FVector2f));
-	Add(&Gradient.Centre, sizeof(FVector2f));
-	Add(&Gradient.Radius, sizeof(FVector2f));
+	Add(&Gradient.P0, sizeof(Rml::Vector2f));
+	Add(&Gradient.P1, sizeof(Rml::Vector2f));
+	Add(&Gradient.Centre, sizeof(Rml::Vector2f));
+	Add(&Gradient.Radius, sizeof(Rml::Vector2f));
 	Add(&Gradient.Length, sizeof(float));
 	Add(&Gradient.Angle, sizeof(float));
 	Add(Stops, sizeof(Stops));
-	Add(Gradient.StopColours.GetData(), Stops[0] * sizeof(FColor));
-	Add(Gradient.StopPositions.GetData(), Stops[1] * sizeof(float));
+	Add(Gradient.StopColours.data(), Stops[0] * sizeof(Rml::ColourbPremultiplied));
+	Add(Gradient.StopPositions.data(), Stops[1] * sizeof(float));
 	Add(&BoxSize, sizeof(BoxSize));
 	Add(&TextureSize, sizeof(TextureSize));
 	return CityHash64(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num());
@@ -2718,21 +2720,11 @@ void FFolioRenderInterface::PackMsdfParameters(const FMsdfBinding& Binding, FVec
 	FVector4f& OutEffect)
 {
 	const UTexture2D* Texture = Binding.Page->Texture.Get();
-	const float Range = static_cast<float>(Binding.Page->Params.PxRange);
+	const Folio::FMsdfShaderParams Params = Folio::MakeMsdfShaderParams(Binding.Page->Params,
+		Folio::FMsdfPoint{ Texture->GetSizeX(), Texture->GetSizeY() }, Binding.Effect);
 
-	// Unhalved: FolioMsdf.ush applies the half itself. Halving it here as well doubles the
-	// coverage ramp and text goes soft.
-	OutField = FVector4f(
-		Range / static_cast<float>(Texture->GetSizeX()),
-		Range / static_cast<float>(Texture->GetSizeY()),
-		0.5f,
-		1.0f);
-
-	OutEffect = FVector4f(
-		static_cast<float>(static_cast<int32>(Binding.Effect.Effect)),
-		Binding.Effect.OffsetEm,
-		Binding.Effect.SoftnessEm,
-		0.0f);
+	OutField = FVector4f(Params.UnitRangeX, Params.UnitRangeY, Params.Threshold, 1.0f);
+	OutEffect = FVector4f(Params.Mode, Params.OffsetEm, Params.SoftnessEm, 0.0f);
 }
 
 FFolioRenderInterface::FMsdfBinding* FFolioRenderInterface::ResolveMsdfBinding(const Rml::TextureHandle Handle)

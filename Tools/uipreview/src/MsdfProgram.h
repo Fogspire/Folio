@@ -29,7 +29,7 @@ public:
 
 	/** fill is a GL texture the coverage is multiplied by, or zero for a flat colour. */
 	void Bind(const Rml::Matrix4f& transform, Rml::Vector2f translation, unsigned int texture,
-		Rml::Vector2f unit_range, const Folio::FMsdfEffectParams& effect, float sharpen,
+		const Folio::FMsdfShaderParams& params, const Folio::FMsdfEffectParams& effect, float sharpen,
 		unsigned int fill, float viewport_height);
 
 	unsigned int program = 0;

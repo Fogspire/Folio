@@ -1,6 +1,6 @@
 #pragma once
 
-#include "FolioGradient.h"
+#include "FolioCore/FolioGradient.h"
 
 #include "FolioCore/FolioShaderEffects.h"
 #include "FolioColourShader.h"

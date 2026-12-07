@@ -617,7 +617,8 @@ Folio::FMsdfHandle PreviewRenderInterface::CreateCoveragePage(Folio::FMsdfPoint 
 	const Rml::TextureHandle handle = next_msdf_handle++;
 	MsdfBinding& binding = msdf_bindings[handle];
 	binding.texture = texture;
-	binding.unit_range = Rml::Vector2f(1.0f / float(size.X), 1.0f / float(size.Y));
+	binding.params.PxRange = 1;
+	binding.size = size;
 	binding.effect.Effect = Folio::EMsdfEffect::Coverage;
 
 	return Folio::FMsdfHandle(handle);

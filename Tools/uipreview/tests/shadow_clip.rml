@@ -1,0 +1,37 @@
+<rml>
+<head>
+	<title>Shadows and clips</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		body { width: 100%; height: 100%; background-color: #d8dce4; }
+		.card { position: absolute; width: 140dp; height: 90dp; background-color: #f4f4f4; border-radius: 16dp; }
+		/* An outer shadow must never darken its own element. */
+		.blur { left: 30dp; top: 30dp; box-shadow: 0dp 6dp 24dp #000000c0; }
+		.spread { left: 210dp; top: 30dp; box-shadow: 0dp 0dp 10dp 12dp #2040a0d0; }
+		.offset { left: 390dp; top: 30dp; box-shadow: 18dp 18dp 6dp 4dp #a02020e0; }
+		/* An inset shadow follows the radius, evenly on every side its offset allows. */
+		.inset { left: 30dp; top: 170dp; box-shadow: 0dp 0dp 14dp 2dp #000000c0 inset; }
+		.inset-offset { left: 210dp; top: 170dp; box-shadow: 8dp 8dp 10dp #102060e0 inset; }
+		.inset-square { left: 390dp; top: 170dp; border-radius: 0dp; box-shadow: 0dp 0dp 20dp #000000a0 inset; }
+		/* A rounded clip follows the curve, under a transform and without one. */
+		.clip { position: absolute; top: 310dp; width: 140dp; height: 90dp; border-radius: 30dp; overflow: hidden; background-color: #304050; }
+		.clip div { width: 200dp; height: 200dp; margin: -20dp; background-color: #f0a040; }
+		.r1 { left: 30dp; transform: rotate(12deg); }
+		.r2 { left: 210dp; transform: skewX(-18deg); }
+		.r3 { left: 390dp; transform: scale(0.8); }
+		.r0 { left: 30dp; top: 430dp; }
+	</style>
+</head>
+<body>
+	<div class="card blur"/>
+	<div class="card spread"/>
+	<div class="card offset"/>
+	<div class="card inset"/>
+	<div class="card inset-offset"/>
+	<div class="card inset-square"/>
+	<div class="clip r1"><div/></div>
+	<div class="clip r2"><div/></div>
+	<div class="clip r3"><div/></div>
+	<div class="clip r0"><div/></div>
+</body>
+</rml>

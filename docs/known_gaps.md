@@ -10,7 +10,13 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **A layer costs about 3/255 of brightness.** The 8-bit sRGB round trip through the render target lands it slightly darker than the same colour drawn directly, visible only side by side. Nothing to do; it is not worth a wider target format.
 
-**A slanted edge steps.** A background antialiases its edge across one pixel, so a shallow diagonal such as a skewed panel shows steps. Draw such shapes as art, a vector sprite or a PNG baked with more than one sample; [supersampling](supersampling.md#reach-for-art-first) is the last resort.
+**A decorator's edge steps under a skew or a scale.** `background-color` and a border of one colour keep a one pixel edge under any `transform`, but a gradient or image decorator on the same element antialiases in the element's own space, so a skewed gradient panel steps and a scaled one blurs. Draw such shapes as art, a vector sprite or a PNG baked with more than one sample; [supersampling](supersampling.md#reach-for-art-first) is the last resort.
+
+**A border of mixed colours has a hard outer edge.** A border whose sides differ in colour, or that leaves a side out, is drawn without the antialiased edge a single-colour border has. Untransformed, a border's inner edge is hard too. Both show only on a curve or under a rotation. Use one border colour there.
+
+**On screen in the engine, a rounded clip without a transform has square corners.** `overflow: hidden` with `border-radius` clips children to the element's bounding rectangle there, while `uipreview`, world documents and any transformed element follow the curve. Give the children their own `border-radius`, or check the corners in the engine.
+
+**A rounded corner scaled up shows facets.** A corner is a polygon sized for the radius before `transform`, so `scale(3)` on a small radius shows its straight pieces. Give the element its real size and radius instead of scaling it up.
 
 **Colour in the preview never matches a screenshot of the game.** The preview does no sRGB conversion, where Slate linearises vertex colour and applies display gamma. Judge colour in the engine and trust the preview for everything else.
 
@@ -48,11 +54,9 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 ## Paths
 
-**A path is one flat colour per stroke and fill.** No gradients. For shaded art, use a vector sprite or a PNG.
+**A path gradient is laid out over the content box only.** SVG's `gradientUnits` and `gradientTransform` have no equivalent. Size the box to the shape, or shade with a vector sprite.
 
-**A crossing translucent stroke darkens where it overlaps itself.** Each pass over the same pixels blends again, unlike SVG, which composites the stroke once. Opaque strokes are unaffected, and a fill is drawn once wherever it overlaps itself.
-
-**A hairpin turn shows faint light specks inside the stroke.** Where the two sides of a sharp turn overlap, their antialiased edges brighten each other slightly. Nothing to do; it is under a tenth of the stroke's brightness.
+**A translucent path rebuilds more slowly than an opaque one.** Its stroke is unioned before it is drawn, which takes around 0.1 to 1 ms each time `d` or a property changes on a long, curvy path. One gauge updating every frame is fine, but dozens of translucent paths changing at once are not. `opacity` below 1 counts as translucent. Use an opaque colour on paths that change often. Its antialiased edge also has a few pixels slightly brighter than the rest, where pieces of the stroke meet at its outline.
 
 ## Accessibility
 

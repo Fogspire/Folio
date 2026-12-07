@@ -897,3 +897,31 @@ A document ending with a full-screen sheen, scrim or vignette keeps all its text
 **Scope inside the render-thread lambdas.** A layer is replayed, blurred, masked and resolved on the render thread, and a scope on the game-thread function that queued it ends at the enqueue, so milliseconds report as microseconds. Every render-thread lambda carries its own scope and cycle counter, and the graph builder a GPU stat scope. Measured at 4x on one screen: about 1 ms of GPU for the whole UI against a 20 ms scene, with the layer pool holding 316 MB at a 1915x1270 context.
 
 **An unchanged frame reuses the target.** The layout reports whether it updated, and the held-back runs are kept from the last render rather than dropped, so a still screen composites the existing target and draws only its text.
+
+## A background's skirt is placed per draw under a transform
+
+Patch 0001's skirt is a ring of transparent vertices one pixel out from a background or border, in the element's own space. A transform that does more than translate scales or shears that ramp: under `skewX(-60deg)` a slanted edge gets a fraction of a pixel of ramp and steps, and under `scale(3)` it blurs across three.
+
+Patch 0030 marks each skirt vertex with the angles of the two edge normals meeting at it, in its texture coordinates offset by `MeshUtilities::BackgroundSkirtMarker`, with its colour fully transparent. `FolioCore/FolioEdgeSkirt.h` decodes them when the geometry is compiled. When RmlUi's transform distorts, it places each one so every edge's ramp is the antialias width on screen, using the Jacobian of the full projection at the ring point. The UE render interface does this in `WidenSkirt` before projection. The preview does it in `RenderWidenedSkirt`, which compiles a throwaway geometry per draw. Untransformed and translated geometry is drawn as generated, so axis-aligned output is unchanged and costs nothing extra.
+
+A single-colour border also gets a skirt of no width on its inner edge, marked with the marker negated. It draws nothing until a transform opens it.
+
+Shader and textured geometry is not widened. A gradient decorator overwrites the texture coordinates with its own, so its skirt cannot be found.
+
+## A clip mask is render state, not a layer's
+
+RmlUi's GL3 renderer shares one stencil between every layer, and RmlUi relies on it. A box-shadow sets its mask while the blur layer is on top, then composites the blurred layer into the one below and expects the mask to clip that composite. That is what keeps an outer shadow off its own element and an inset one inside the rounded padding box. `FFolioLayerStack` kept the mask per layer, so the composite was unmasked, a soft shadow painted over its element, and an inset shadow drew square corners.
+
+The stack now keeps the current mask's operations in document space and a version number. A layer that is drawn or composited into under a mask its stencil does not hold replays the operations first (`SyncMask`).
+
+On Slate's path a mask is a clipping quad. Under a transform that turns or shears it, that clips to the wrong shape, so `RenderToClipMask` opens a layer instead (`OpenClipLayer`) and the mask becomes a stencil in it. The layer composites to Slate when the mask is turned off. An untransformed rounded clip still clips to its square bounds on Slate's path.
+
+## An inset shadow's blur reads past the padding box
+
+RmlUi drew an inset shadow by filling the padding box outside the shadow's shape and blurring that. CSS blurs everything outside the shape, so at the padding edge the blur should read shadow and read nothing: the shadow faded toward its darkest edge, one with no spread vanished, and an offset one showed on one side. Patch 0032 extends the shadow texture by the blur and fills all of it outside the shape; the composite is still clipped to the padding box.
+
+## A translucent stroke is unioned before it is drawn
+
+The stroker builds a path's stroke as overlapping pieces (segments, joins and caps). Opaque, they composite as one; translucent, they darken where they overlap. A translucent stroke is built into a scratch mesh instead, its solid triangles are taken out wound alike, and `Detail::AddFill` fills their union by the nonzero rule with one feather round the outside.
+
+The slab filler needed four changes to fill a soup of triangles cleanly. Coincident edges are merged with their windings summed, so the edges neighbouring triangles share cancel; that took the test document's translucent strokes from 4.7 ms to 0.7 ms a build. Every vertex is snapped onto the slab boundary its height merged into, and a slab thinner than 0.05 px draws no flat feather. Near-horizontal interior edges otherwise left slivers whose spans disagreed with their neighbours, and the flat feather turned each into a line a pixel tall. A sliver still becomes what the next slab is compared against, or a slanted edge reads as having moved sideways across it and gets a flat feather of its own, a bright speck where it overlaps the side feather. Side feathers that carry one edge of the shape from slab to slab share their outer corner at the mitre, so the feather is one band.

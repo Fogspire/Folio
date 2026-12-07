@@ -205,6 +205,12 @@ void FFolioRenderInterface::EndSurface()
 
 void FFolioRenderInterface::EndFrame()
 {
+	if (bClipLayerOpen && Layers.Num() == 1)
+	{
+		CloseClipLayer();
+	}
+	bClipLayerOpen = false;
+
 	// A document that leaves clipping enabled would otherwise leak its clip zone into
 	// whatever Slate draws after it.
 	if (bClipPushed && ElementList)
@@ -1474,6 +1480,10 @@ void FFolioRenderInterface::EnableClipMask(const bool bEnable)
 	if (!Layers.IsEmpty())
 	{
 		Layers.EnableClipMask(bEnable);
+		if (!bEnable && bClipLayerOpen && Layers.Num() == 1)
+		{
+			CloseClipLayer();
+		}
 		return;
 	}
 
@@ -1481,6 +1491,33 @@ void FFolioRenderInterface::EnableClipMask(const bool bEnable)
 	{
 		ClipMaskRect.Reset();
 	}
+}
+
+void FFolioRenderInterface::OpenClipLayer()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_OpenClipLayer);
+
+	FIntPoint Size = ContextSize;
+	FIntPoint Origin = FIntPoint::ZeroValue;
+	if (bScissorEnabled && ScissorRegion.Width() > 0 && ScissorRegion.Height() > 0)
+	{
+		Size = FIntPoint(ScissorRegion.Width(), ScissorRegion.Height());
+		Origin = FIntPoint(ScissorRegion.Left(), ScissorRegion.Top());
+	}
+
+	LayerOrigin = Origin;
+	bClipLayerOpen = Layers.Push(Size, Origin);
+}
+
+void FFolioRenderInterface::CloseClipLayer()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_CloseClipLayer);
+
+	bClipLayerOpen = false;
+	ClipMaskRect.Reset();
+	CompositeLayerToSlate(0.0f);
+	Layers.Pop();
+	LayerOrigin = Layers.CurrentOrigin();
 }
 
 void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operation,
@@ -1506,15 +1543,23 @@ void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operat
 		At = Rml::Vector2f(0.0f, 0.0f);
 	}
 
-	// Inside a layer the mask is a real stencil, so the shape is exact and SetInverse works.
+	// A quad cannot follow a mask that a transform has turned or sheared, so it gets a layer and a stencil.
+	if (Layers.IsEmpty() && ElementList && (bDistorting || bProjective))
+	{
+		OpenClipLayer();
+	}
+
+	// Inside a layer the mask is a real stencil, so the shape is exact and SetInverse works. Its geometry is
+	// placed as a draw's is, transform included.
 	if (!Layers.IsEmpty())
 	{
-		Layers.SetClipMask(Operation, Shape->Vertices, Shape->Indices,
-			FVector2f(At.x - LayerOrigin.X, At.y - LayerOrigin.Y));
+		FVector2f Offset;
+		const TArray<FSlateVertex>& Vertices = PositionedVertices(*Shape, At, Offset);
+		Layers.SetClipMask(Operation, Vertices, Shape->Indices, Offset - FVector2f(LayerOrigin.X, LayerOrigin.Y));
 		return;
 	}
 
-	// Outside one, Slate clips with a quad, so the mask becomes the bounds of the geometry
+	// Otherwise Slate clips with a quad, so the mask becomes the bounds of the geometry
 	// that drew it. Exact for a rectangle; a rounded rectangle clips to its square corners.
 	FVector2f Minimum(Shape->Vertices[0].Position);
 	FVector2f Maximum = Minimum;

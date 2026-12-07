@@ -112,7 +112,14 @@ public:
 		UTexture* Texture, FVector2f Offset, FVector4f Field, FVector4f Effect, const FIntRect& Scissor,
 		int32 DepthFromTop = 0);
 
-	/** Records a clip mask operation, which every later draw in this layer tests against. */
+	/**
+	 * Records a clip mask operation, which every later draw tests against, in whichever layer it lands.
+	 *
+	 * RmlUi's clip mask is render state, not a layer's: its GL3 renderer shares one stencil between every
+	 * layer. A box-shadow sets the mask while its blur layer is on top and relies on the blurred composite
+	 * into the layer below being clipped by it, so a layer that draws or composites under a mask it does not
+	 * hold yet has the mask replayed into its own stencil first.
+	 */
 	void SetClipMask(Rml::ClipMaskOperation Operation, const TArray<FSlateVertex>& Vertices,
 		const TArray<SlateIndex>& Indices, FVector2f Offset);
 
@@ -134,7 +141,7 @@ public:
 	FSlateRect CurrentContentRect() const;
 
 	/** Whether draws recorded into the top layer are testing a stencil. */
-	bool CurrentHasClipMask() const { return !Stack.IsEmpty() && Stack.Last().bClipMaskEnabled; }
+	bool CurrentHasClipMask() const { return !Stack.IsEmpty() && bMaskEnabled; }
 
 	/** Resolves the current layer and composites it into the one below. */
 	void CompositeDown(bool bBlend, float BlurSigma,
@@ -194,6 +201,9 @@ private:
 		bool bClipMaskEnabled = false;
 		bool bClipMaskInverted = false;
 
+		/** Which of the stack's masks this layer's stencil holds; zero for none. */
+		uint32 MaskVersion = 0;
+
 		/** Set for a target the caller owns, which Pop resolves but does not pool. */
 		bool bCallerOwned = false;
 
@@ -231,6 +241,22 @@ private:
 
 	/** Maps a source's target pixels to a mask's UVs, for masks and sources that no longer share a space. */
 	FVector4f MaskTransformFor(const FIntRect& Source, float SourceScale, UTextureRenderTarget2D* Mask) const;
+
+	/** One operation of the current clip mask, its offset in document space so any layer can replay it. */
+	struct FMaskOperation
+	{
+		Rml::ClipMaskOperation Operation = Rml::ClipMaskOperation::Set;
+		TArray<FSlateVertex> Vertices;
+		TArray<SlateIndex> Indices;
+		FVector2f Offset = FVector2f::ZeroVector;
+	};
+	TArray<FMaskOperation> MaskOperations;
+	bool bMaskEnabled = false;
+	bool bMaskInverted = false;
+	uint32 MaskVersion = 0;
+
+	/** Brings a layer's stencil and mask flags up to the current clip mask before something draws into it. */
+	void SyncMask(FLayer& Layer);
 
 	/** Gives a layer the place and size of a finished result it is being replaced by. */
 	void TakeRectOf(FLayer& Layer, UTextureRenderTarget2D* Result) const;

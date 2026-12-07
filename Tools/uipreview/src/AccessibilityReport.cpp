@@ -283,7 +283,8 @@ bool IsClipped(Rml::Element* element, float& out_over_x, float& out_over_y)
 
 	const bool clips_x = computed.overflow_x() == Rml::Style::Overflow::Hidden;
 	const bool clips_y = computed.overflow_y() == Rml::Style::Overflow::Hidden;
-	if (!clips_x && !clips_y)
+	// A window onto something larger on purpose, such as a compass tape or a ticker.
+	if ((!clips_x && !clips_y) || element->HasAttribute("folio-intended-clip"))
 		return false;
 
 	out_over_x = clips_x ? element->GetScrollWidth() - element->GetClientWidth() : 0.0f;

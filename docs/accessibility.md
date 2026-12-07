@@ -48,7 +48,7 @@ A control the checker calls named is one a screen reader reads a name for. Readi
 | `W-A11Y-UNREACHABLE` | A control only a pointer can reach, on a screen that otherwise navigates. |
 | `W-A11Y-COVERED` | Something the player cannot move is on top of a control and takes the click. |
 | `W-A11Y-FLASH` | Under `--flash-check`, more than three general or red flashes in one second over a quarter of a ten-degree field. |
-| `W-A11Y-CLIPPED` | Something is bigger than the box it is in, and the box hides what does not fit. |
+| `W-A11Y-CLIPPED` | Something is bigger than the box it is in, and the box hides what does not fit. Put `folio-intended-clip` on a box that is meant to show part of something larger, such as a compass tape. |
 | `W-A11Y-CVD` | Under `--simulate`, text that only passes contrast because of a hue difference that vision does not have. |
 | `I-A11Y-NOBACKDROP` | Some text has no opaque background above it, so its contrast is unknowable. Informational. |
 | `I-A11Y-FIXEDTEXT` | Under `--text-scale`, text the setting could not move. Informational: some text is right not to move. |

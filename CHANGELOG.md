@@ -24,6 +24,7 @@
 * `SetHighContrast`, `SetScreenEffects` and `SetTheme` do nothing when the value hasn't changed
 * Announcements are queued and spaced, so two close together both reach a screen reader. `folio-announce` also reaches platform readers
 * Speech for the game's own screen reader on macOS (AVSpeechSynthesizer) and Linux (speech-dispatcher). Neither has been run on those platforms yet
+* `folio-intended-clip` on a box tells `--a11y` that it shows part of something larger on purpose, so `W-A11Y-CLIPPED` skips it. The compass recipe uses it, and its text is 12dp
 * `uipreview --flash-check` judges flashes by area, as WCAG defines them, and names the region and time
 * Recipe class names start with the recipe's file name, and `check_recipes.sh` fails a recipe whose classes could collide with the library
 * [Other engines](docs/other_engines.md): an unsupported starting point for hosting Folio's core outside Unreal, with Godot as the worked example

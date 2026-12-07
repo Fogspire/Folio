@@ -11,7 +11,7 @@
 			background-color: transparent;
 			font-family: Inter;
 			color: #e8e8f0;
-			font-size: 0.95rem;
+			font-size: 1rem;
 			width: 100%;
 			height: 100%;
 		}
@@ -68,7 +68,7 @@
 </head>
 
 <body data-model="compass">
-	<div class="compass">
+	<div class="compass" folio-intended-clip>
 		<!-- The lap twice, so the window never runs off the end. -1290dp centres the second lap's N at Heading 0. -->
 		<div class="compass-tape" data-style-transform="'translateX(' + (-1290 - Heading * 4) + 'dp)'">
 			<span class="compass-cell compass-major">N</span><span class="compass-cell">15</span><span class="compass-cell">30</span><span class="compass-cell compass-inter">NE</span><span class="compass-cell">60</span><span class="compass-cell">75</span><span class="compass-cell compass-major">E</span><span class="compass-cell">105</span><span class="compass-cell">120</span><span class="compass-cell compass-inter">SE</span><span class="compass-cell">150</span><span class="compass-cell">165</span><span class="compass-cell compass-major">S</span><span class="compass-cell">195</span><span class="compass-cell">210</span><span class="compass-cell compass-inter">SW</span><span class="compass-cell">240</span><span class="compass-cell">255</span><span class="compass-cell compass-major">W</span><span class="compass-cell">285</span><span class="compass-cell">300</span><span class="compass-cell compass-inter">NW</span><span class="compass-cell">330</span><span class="compass-cell">345</span>

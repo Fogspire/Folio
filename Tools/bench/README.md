@@ -18,13 +18,13 @@ Run part of it with `--steps` and fewer runs with `--runs`:
 ./scripts/bench.sh --host X:/FolioHosts/FolioBench --no-build --runs 1 --steps capture,analyze,report
 ```
 
-The steps are `capture`, `shots`, `load`, `memory`, `uipreview`, `analyze` and `report`. `analyze` starts `UnrealInsights.exe -NoUI -Mcp` if nothing is listening on port 8010.
+The steps are `capture`, `shots`, `load`, `memory`, `uipreview`, `analyze` and `report`. `analyze` exports each trace with `UnrealInsights.exe` run headless, eight at a time, and writes the exports beside the traces.
 
 ## If something goes wrong
 
 - **A run times out, or `results.json` lacks a resolution.** Open `<host>/Saved/Logs/<label>.log`, for example `1080_r2.log`. The bench logs `FOLIOBENCH begin <case>` and `FOLIOBENCH end <case>` around each measurement, and `FOLIOBENCH done` at the end.
 - **The party frames show no members.** The model's properties have to be `BlueprintReadOnly`, or Folio's reflection cannot see them, and the log says `Could not find variable name 'Members'`.
-- **`analyze` fails to connect.** Another Insights instance may own port 8010. Close it, or start `UnrealInsights.exe -NoUI -Mcp` yourself and rerun with `--steps analyze,report`.
+- **A case has no Insights numbers in `results.json`.** Its export failed. The four CSV files are in a folder named after the trace, beside it; an empty one means Insights found no `FolioBenchMeasure` region, usually because the run was cut short.
 - **Numbers jump between runs.** Something else was using the CPU or GPU. Compare the `empty` case across runs in `results.json`. It is the same scene with no UI, and it should barely move.
 
 ## What it measures

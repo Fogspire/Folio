@@ -7,7 +7,7 @@ Steps, in order (pick with --steps):
   load       bench.Load in fresh processes: load and first layout of every recipe
   memory     bench.Memory: heap per live document for every recipe
   uipreview  load, update and render timings for every recipe in uipreview, outside Unreal
-  analyze    reduces the captures to results.json (needs UnrealInsights -NoUI -Mcp)
+  analyze    reduces the captures to results.json, exporting each trace with headless UnrealInsights
   report     tables and charts from results.json
 """
 
@@ -19,11 +19,9 @@ import os
 import pathlib
 import re
 import shutil
-import socket
 import statistics
 import subprocess
 import sys
-import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -34,7 +32,7 @@ CASES = [
     "folio_party", "folio_party_gi", "folio_party_still", "folio_party_still_gi", "folio_party_worker",
     "umg_party", "umg_party_gi",
     "markers_idle_1", "markers_idle_10", "markers_idle_50", "markers_idle_100",
-    "markers_busy_1", "markers_busy_10", "markers_busy_50", "markers_busy_100",
+    "markers_busy_1", "markers_busy_10", "markers_busy_50", "markers_busy_100", "markers_busy_100_worker",
 ]
 RESOLUTIONS = {"1080": (1920, 1080), "2160": (3840, 2160)}
 # A dial of the speedometer recipe, in 1080p pixels.
@@ -137,18 +135,8 @@ def uipreview(out: pathlib.Path, runs: int) -> None:
 
 
 def ensure_insights(engine: pathlib.Path) -> None:
+    """analyze.py exports with this, headless, one process per trace."""
     os.environ["FOLIO_INSIGHTS_EXE"] = str(engine / "Binaries/Win64/UnrealInsights.exe")
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", 8010)) == 0:
-            return
-    subprocess.Popen([str(engine / "Binaries/Win64/UnrealInsights.exe"), "-NoUI", "-Mcp"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(120):
-        time.sleep(1)
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", 8010)) == 0:
-                return
-    raise RuntimeError("Unreal Insights' MCP server did not come up on port 8010")
 
 
 def main() -> int:

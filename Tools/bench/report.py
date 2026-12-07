@@ -77,6 +77,11 @@ def marker_table(median: dict, resolution: str) -> str:
         lines.append("| {} | {} | {} | {} | {} | {} |".format(
             count, fmt(idle.get("ins_ui_gt_delta")), fmt(idle.get("ins_ui_gt_delta", 0) / count, 4),
             fmt(busy.get("ins_ui_gt_delta")), fmt(busy.get("ins_ui_gt_delta", 0) / count, 4), fmt(busy.get("csv_slate_draws"), 0)))
+    worker = cases.get("markers_busy_100_worker")
+    if worker:
+        lines.append("| 100, Update Thread Worker | | | {} (+{} on the worker) | {} | {} |".format(
+            fmt(worker.get("ins_ui_gt_delta")), fmt(worker.get("ins_folio_worker")),
+            fmt(worker.get("ins_ui_gt_delta", 0) / 100, 4), fmt(worker.get("csv_slate_draws"), 0)))
     return "\n".join(lines)
 
 

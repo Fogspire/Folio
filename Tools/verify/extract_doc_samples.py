@@ -5,12 +5,13 @@ A sample naming a function that has since been renamed is worse than no sample: 
 wrong, and the reader trusts it. Compiling them is the only way to know. Doing this the first time
 found three - two calls missing their arguments and one whole function that did not exist.
 
-Two kinds of block are not compiled, and both are listed explicitly rather than guessed at:
+Three kinds of block are not compiled, and each is listed explicitly rather than guessed at:
 
   * one declaring a `UCLASS`, which needs UnrealHeaderTool to have generated its reflection - that
     cannot happen for text lifted out of a document;
   * one that is a member of a class the reader is expected to own, like `void AEnemy::BeginPlay()`.
-    A stub elaborate enough to compile that stops resembling what anyone would write.
+    A stub elaborate enough to compile that stops resembling what anyone would write;
+  * one in a page about another engine, which is that engine's code.
 
 Neither is the half that rots. A signature change breaks a *call*, and every call is compiled here.
 
@@ -24,6 +25,11 @@ import argparse
 import pathlib
 import re
 import sys
+
+# Documents whose samples are another engine's code, so they cannot compile against Unreal.
+NOT_UNREAL = {
+    "docs/other_engines.md",
+}
 
 # Blocks that are a member of a class the reader owns. Listed by document and index, so nothing about
 # the scaffolding leaks into the prose a reader sees.
@@ -199,7 +205,8 @@ def emit(samples: list[tuple[str, str]]) -> tuple[str, int, int]:
     skipped = 0
 
     for name, body in samples:
-        if REFLECTED.search(body) or READERS_TYPE.search(body) or name in MEMBER_OF_READERS_CLASS:
+        if (REFLECTED.search(body) or READERS_TYPE.search(body) or name in MEMBER_OF_READERS_CLASS
+                or name.split("#")[0] in NOT_UNREAL):
             skipped += 1
             continue
 

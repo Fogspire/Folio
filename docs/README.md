@@ -112,4 +112,5 @@ Two habits cover it:
 | **[AGENTS.md](../AGENTS.md)** | The cold-start brief to hand an agent building UI in a project it has not seen. |
 | **[What Folio does not do yet](known_gaps.md)** | Every known limit, in one place. Read it before designing around something. |
 | **[Internals](internals.md)** | Build and engine-integration hazards. Not for authoring. |
+| **[Other engines](other_engines.md)** | Unsupported. A starting point for hosting Folio's core in another engine, with Godot as the worked example. |
 | **[Building Folio](building.md)** | Building the tools, the verification harness, and where everything is in the repository. For changing Folio itself. |

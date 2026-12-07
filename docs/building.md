@@ -23,6 +23,8 @@ Every configuration writes to the same `bin/<platform>`, so an `--asan` build re
 
 ### Linux (cloud sessions, CI)
 
+These steps are not checked between releases, and the tools have no macOS steps yet. Report a failure as an [issue](https://github.com/Fogspire/Folio/issues).
+
 GLFW needs the X11 headers, and with no display the preview runs under Xvfb.
 
 ```bash

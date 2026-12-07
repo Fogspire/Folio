@@ -37,6 +37,7 @@
 		.arabic { font-size: 22dp; }
 		.start { text-align: start; }
 		.end { text-align: end; }
+		.clip { width: 300dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	</style>
 </head>
 <body>
@@ -61,6 +62,13 @@
 		<p class="start" dir="rtl">התחלה</p>
 		<p class="end" dir="rtl">סוף</p>
 		<p class="end">end</p>
+
+		<h2>An ellipsis at the end the paragraph reads towards</h2>
+		<p id="clip-rtl" class="clip" dir="rtl">שלום עולם, זו שורה ארוכה מדי שנחתכת בסוף שלה.</p>
+		<p id="clip-ltr" class="clip">A long line that ends in Hebrew שלום עולם רב.</p>
+
+		<h2>An Arabic word split between elements still joins</h2>
+		<p id="split" class="arabic" dir="rtl">كت<b>ا</b>ب مدرسة</p>
 	</div>
 
 	<div class="column">

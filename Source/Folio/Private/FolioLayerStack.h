@@ -42,6 +42,9 @@ namespace Folio
 	void DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, const TArray<FFolioDraw>& Draws,
 		const FIntRect& Viewport, FVector2f ScissorScale, FVector2f ScissorOffset, const FIntRect& ScissorBounds,
 		bool bAlwaysScissor, bool bSequentialMasks = false, bool bSlateGamma = false);
+	void DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, TConstArrayView<const FFolioDraw*> Draws,
+		const FIntRect& Viewport, FVector2f ScissorScale, FVector2f ScissorOffset, const FIntRect& ScissorBounds,
+		bool bAlwaysScissor, bool bSequentialMasks = false, bool bSlateGamma = false);
 }
 
 class FFolioLayerStack

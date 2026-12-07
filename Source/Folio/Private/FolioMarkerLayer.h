@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FolioMarkerDocument.h"
 #include "Widgets/SLeafWidget.h"
 
 class UWorld;
@@ -33,6 +34,10 @@ public:
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
 
 private:
+	/** folio.Paint.SingleElement: every marker in one Slate element. False leaves the frame to the per-draw path. */
+	bool PaintSingleElement(TConstArrayView<const UFolioMarkerDocument::FPlacement*> Visible, const FGeometry& AllottedGeometry,
+		const FSlateRect& CullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, bool bReplay) const;
+
 	TWeakObjectPtr<UWorld> World;
 };
 

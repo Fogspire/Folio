@@ -1304,7 +1304,7 @@ void FFolioLayerStack::Resolve(FLayer& Layer)
 		});
 }
 
-void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, const TArray<FFolioDraw>& Draws,
+void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, const TConstArrayView<const FFolioDraw*> Draws,
 	const FIntRect& Viewport, const FVector2f ScissorScale, const FVector2f ScissorOffset, const FIntRect& ScissorBounds,
 	const bool bAlwaysScissor, const bool bSequentialMasks, const bool bSlateGamma)
 {
@@ -1337,8 +1337,9 @@ void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& 
 		BaseVertex.Reserve(Draws.Num());
 		FirstIndex.Reserve(Draws.Num());
 
-		for (const FFolioDraw& Draw : Draws)
+		for (const FFolioDraw* Each : Draws)
 		{
+			const FFolioDraw& Draw = *Each;
 			BaseVertex.Add(TotalVertices);
 			FirstIndex.Add(TotalIndices);
 			TotalVertices += Draw.Vertices.Num();
@@ -1364,8 +1365,9 @@ void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& 
 			uint8* IndexData = (uint8*)RHICmdList.LockBuffer(IndexBuffer, 0, IndexBytes,
 				RLM_WriteOnly);
 
-			for (const FFolioDraw& Draw : Draws)
+			for (const FFolioDraw* Each : Draws)
 			{
+				const FFolioDraw& Draw = *Each;
 				const uint32 Vertices = Draw.Vertices.Num() * sizeof(FFolioUIVertex);
 				FMemory::Memcpy(VertexData, Draw.Vertices.GetData(), Vertices);
 				VertexData += Vertices;
@@ -1393,7 +1395,7 @@ void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& 
 
 	for (int32 DrawIndex = 0; DrawIndex < Draws.Num(); ++DrawIndex)
 	{
-		const FFolioDraw& Draw = Draws[DrawIndex];
+		const FFolioDraw& Draw = *Draws[DrawIndex];
 		const bool bField = Draw.Kind == FFolioDraw::EKind::Field;
 		const bool bMaskPass = Draw.Kind != FFolioDraw::EKind::Geometry && !bField;
 
@@ -1531,4 +1533,18 @@ void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& 
 		RHICmdList.DrawIndexedPrimitive(IndexBuffer, BaseVertex[DrawIndex], 0,
 			Draw.Vertices.Num(), FirstIndex[DrawIndex], Draw.Indices.Num() / 3, 1);
 	}
+}
+
+void Folio::DrawRecorded(FRHICommandList& RHICmdList, const FFolioUIParameters& Parameters, const TArray<FFolioDraw>& Draws,
+	const FIntRect& Viewport, const FVector2f ScissorScale, const FVector2f ScissorOffset, const FIntRect& ScissorBounds,
+	const bool bAlwaysScissor, const bool bSequentialMasks, const bool bSlateGamma)
+{
+	TArray<const FFolioDraw*> Pointers;
+	Pointers.Reserve(Draws.Num());
+	for (const FFolioDraw& Draw : Draws)
+	{
+		Pointers.Add(&Draw);
+	}
+	DrawRecorded(RHICmdList, Parameters, Pointers, Viewport, ScissorScale, ScissorOffset, ScissorBounds, bAlwaysScissor,
+		bSequentialMasks, bSlateGamma);
 }

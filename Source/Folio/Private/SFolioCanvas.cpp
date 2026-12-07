@@ -7,10 +7,7 @@
 
 #include "FolioModule.h"
 #include "FolioRenderInterface.h"
-#include "FolioLayerStack.h"
-#include "RenderGraphBuilder.h"
-#include "RenderUtils.h"
-#include "RHIStaticStates.h"
+#include "FolioScreenElement.h"
 #include "FolioInvalidation.h"
 #include "FolioResolveShader.h"
 #include "FolioInput.h"
@@ -54,97 +51,6 @@ namespace
 		TEXT("Experimental. Records a screen document's draws and hands Slate one element that draws them on the "
 			"render thread, instead of one element per draw."),
 		ECVF_Default);
-
-	/**
-	 * Slate keeps only a weak pointer to a custom element, and the render thread draws up to a frame behind. So
-	 * every element handed over is kept here, on the game thread, for a few frames after its last use: its draws
-	 * hold texture references that have to be released on the game thread, and the canvas may be gone by then.
-	 */
-	TArray<TPair<uint64, TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>>> HeldScreenElements;
-
-	void HoldScreenElement(const TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>& Element)
-	{
-		HeldScreenElements.RemoveAll([](const auto& Held) { return GFrameCounter - Held.Key > 3; });
-		for (auto& Held : HeldScreenElements)
-		{
-			if (Held.Value == Element)
-			{
-				Held.Key = GFrameCounter;
-				return;
-			}
-		}
-		HeldScreenElements.Emplace(GFrameCounter, Element);
-	}
-
-	/** A recorded document, drawn into Slate's output where the widget is. */
-	class FFolioScreenElement : public ICustomSlateElement
-	{
-	public:
-		FFolioScreenElement(TArray<FFolioDraw>&& InDraws, const FVector2f InScale, const FVector2f InOffset,
-			const FSlateRect& InClip)
-			: Draws(MoveTemp(InDraws)), Scale(InScale), Offset(InOffset), Clip(InClip)
-		{
-			for (const FFolioDraw& Draw : Draws)
-			{
-				bNeedsStencil = bNeedsStencil || Draw.bMasked
-					|| (Draw.Kind != FFolioDraw::EKind::Geometry && Draw.Kind != FFolioDraw::EKind::Field);
-			}
-		}
-
-		virtual void Draw_RenderThread(FRDGBuilder& GraphBuilder, const FDrawPassInputs& Inputs) override
-		{
-			TRACE_CPUPROFILER_EVENT_SCOPE(Folio_ScreenElement);
-
-			FRDGTextureRef Output = Inputs.OutputTexture;
-			if (!Output || Draws.IsEmpty())
-			{
-				return;
-			}
-
-			const FIntPoint Size = Output->Desc.Extent;
-			const FVector2f At = Offset + Inputs.ElementsOffset;
-			FIntRect Bounds(FMath::FloorToInt(Clip.Left + Inputs.ElementsOffset.X),
-				FMath::FloorToInt(Clip.Top + Inputs.ElementsOffset.Y),
-				FMath::CeilToInt(Clip.Right + Inputs.ElementsOffset.X),
-				FMath::CeilToInt(Clip.Bottom + Inputs.ElementsOffset.Y));
-			Bounds.Clip(FIntRect(FIntPoint::ZeroValue, Size));
-			if (Bounds.Area() <= 0)
-			{
-				return;
-			}
-
-			FFolioUIParameters* Parameters = GraphBuilder.AllocParameters<FFolioUIParameters>();
-			Parameters->UISampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-			Parameters->UITexture = GWhiteTexture->TextureRHI;
-			Parameters->ClipTransform = FVector4f(2.0f * Scale.X / Size.X, -2.0f * Scale.Y / Size.Y,
-				2.0f * At.X / Size.X - 1.0f, 1.0f - 2.0f * At.Y / Size.Y);
-			Parameters->RenderTargets[0] = FRenderTargetBinding(Output, ERenderTargetLoadAction::ELoad);
-			if (bNeedsStencil)
-			{
-				const FRDGTextureDesc StencilDesc = FRDGTextureDesc::Create2D(Size, PF_DepthStencil,
-					FClearValueBinding::DepthZero, TexCreate_DepthStencilTargetable);
-				FRDGTextureRef Stencil = GraphBuilder.CreateTexture(StencilDesc, TEXT("FolioScreenStencil"));
-				Parameters->RenderTargets.DepthStencil = FDepthStencilBinding(Stencil,
-					ERenderTargetLoadAction::ENoAction, ERenderTargetLoadAction::EClear,
-					FExclusiveDepthStencil::DepthNop_StencilWrite);
-			}
-
-			GraphBuilder.AddPass(RDG_EVENT_NAME("FolioScreen"), Parameters, ERDGPassFlags::Raster | ERDGPassFlags::NeverCull,
-				[Parameters, Size, At, Bounds, Scale = Scale, Draws = &Draws](FRHICommandList& RHICmdList)
-				{
-					Folio::DrawRecorded(RHICmdList, *Parameters, *Draws, FIntRect(FIntPoint::ZeroValue, Size), Scale, At,
-						Bounds, /*bAlwaysScissor*/ true, /*bSequentialMasks*/ true,
-						/*bSlateGamma*/ true);
-				});
-		}
-
-		/** Read by the render thread while HeldScreenElements keeps the element alive. */
-		TArray<FFolioDraw> Draws;
-		FVector2f Scale;
-		FVector2f Offset;
-		FSlateRect Clip;
-		bool bNeedsStencil = false;
-	};
 
 	TAutoConsoleVariable<int32> CVarNativeText(
 		TEXT("folio.Supersample.NativeText"), 1,
@@ -1103,15 +1009,16 @@ bool SFolioCanvas::PaintSingleElement(const FGeometry& Paint, const FSlateRect& 
 		}
 		ScreenLossyCount = 0;
 
-		ScreenElement = MakeShared<FFolioScreenElement, ESPMode::ThreadSafe>(MoveTemp(List.GetDraws()), FVector2f(A, D),
-			FVector2f(ToWindow.GetTranslation()), CullingRect);
+		ScreenElement = MakeShared<Folio::FScreenElement, ESPMode::ThreadSafe>(
+			TArray<Folio::FScreenDrawsPtr>{ MakeShared<const TArray<FFolioDraw>, ESPMode::ThreadSafe>(MoveTemp(List.GetDraws())) },
+			FVector2f(A, D), FVector2f(ToWindow.GetTranslation()), CullingRect);
 		ScreenRevision = Revision;
 		ScreenSize = InContextSize;
 		ScreenClip = CullingRect;
 		ScreenTransform = ToWindow;
 	}
 
-	HoldScreenElement(ScreenElement);
+	Folio::HoldScreenElement(ScreenElement);
 	FSlateDrawElement::MakeCustom(OutDrawElements, LayerId, ScreenElement);
 	return true;
 }

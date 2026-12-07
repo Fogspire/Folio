@@ -33,6 +33,9 @@ SCREEN_CASES = [
     ("folio_party_worker", "Party frames, Folio, update on a worker"),
     ("umg_party", "Party frames, UMG"),
     ("umg_party_gi", "Party frames, UMG, global invalidation"),
+    ("folio_pause_single", "Pause menu, Folio, folio.Paint.SingleElement"),
+    ("folio_party_single", "Party frames, Folio, folio.Paint.SingleElement"),
+    ("folio_party_single_gi", "Party frames, Folio, folio.Paint.SingleElement, global invalidation"),
 ]
 COUNTS = (1, 10, 50, 100)
 
@@ -80,6 +83,12 @@ def marker_table(median: dict, resolution: str) -> str:
         lines.append("| {} | {} | {} | {} | {} | {} |".format(
             count, fmt(idle.get("ins_ui_gt_delta")), per_marker(idle, count),
             fmt(busy.get("ins_ui_gt_delta")), per_marker(busy, count), fmt(busy.get("csv_slate_draws"), 0)))
+    idle_single = cases.get("markers_idle_100_single", {})
+    busy_single = cases.get("markers_busy_100_single", {})
+    if idle_single or busy_single:
+        lines.append("| 100, folio.Paint.SingleElement | {} | {} | {} | {} | {} |".format(
+            fmt(idle_single.get("ins_ui_gt_delta")), per_marker(idle_single, 100), fmt(busy_single.get("ins_ui_gt_delta")),
+            per_marker(busy_single, 100), fmt(busy_single.get("csv_slate_draws"), 0)))
     worker = cases.get("markers_busy_100_worker")
     if worker:
         lines.append("| 100, Update Thread Worker | | | {} (+{} on the worker) | {} | {} |".format(

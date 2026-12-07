@@ -8,6 +8,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture.h"
 #include "Engine/World.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace
 {
@@ -184,7 +185,8 @@ FString Folio::ShapeFor(const FKey& Key)
 	if (Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right
 		|| Key == EKeys::Gamepad_FaceButton_Left || Key == EKeys::Gamepad_FaceButton_Top)
 	{
-		return TEXT("face");
+		const FString Mark = MarkFor(Key);
+		return Mark.IsEmpty() ? FString(TEXT("face")) : TEXT("face pg-") + Mark;
 	}
 	if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder) { return TEXT("bumper"); }
 	if (Key == EKeys::Gamepad_LeftTrigger || Key == EKeys::Gamepad_RightTrigger
@@ -207,8 +209,24 @@ FString Folio::ShapeFor(const FKey& Key)
 	return TEXT("key");
 }
 
+FString Folio::MarkFor(const FKey& Key)
+{
+	if (GPadScheme != EFolioPadScheme::PlayStation)
+	{
+		return FString();
+	}
+
+	if (Key == EKeys::Gamepad_FaceButton_Bottom) { return TEXT("cross"); }
+	if (Key == EKeys::Gamepad_FaceButton_Right)  { return TEXT("circle"); }
+	if (Key == EKeys::Gamepad_FaceButton_Left)   { return TEXT("square"); }
+	if (Key == EKeys::Gamepad_FaceButton_Top)    { return TEXT("triangle"); }
+	return FString();
+}
+
 FFolioGlyph Folio::ResolveGlyph(const FKey& Key, const ULocalPlayer* LocalPlayer)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioInputGlyphs::ResolveGlyph);
+
 	FFolioGlyph Glyph;
 	if (!Key.IsValid())
 	{
@@ -220,6 +238,7 @@ FFolioGlyph Folio::ResolveGlyph(const FKey& Key, const ULocalPlayer* LocalPlayer
 	Glyph.Kind = TEXT("drawn");
 	Glyph.Cap = LabelFor(Key).ToString();
 	Glyph.Shape = ShapeFor(Key);
+	Glyph.Mark = MarkFor(Key);
 
 	// Escape stops Play In Editor, so there the game's Escape is pressed as Shift+Escape.
 	const UWorld* World = LocalPlayer ? LocalPlayer->GetWorld() : nullptr;

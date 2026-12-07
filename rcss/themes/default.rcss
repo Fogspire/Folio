@@ -1009,11 +1009,14 @@ web:focus-visible         { box-shadow: #f0c67459 0dp 0dp 12dp; }
 
 .pg-face .mark u { background-color: #14141c; border-color: #14141c; }
 
-/* PlayStation's marks carry their own colours; a platform that does not want them restates these. */
-.pg-cross .mark u    { background-color: #7aa7ff; }
-.pg-circle .mark u   { border-color: #ff6f6f; }
-.pg-square .mark u   { border-color: #f08cd0; }
-.pg-triangle .mark u { background-color: #56d6a0; }
+/*
+ * PlayStation's marks each have a colour; a platform that does not want them restates these. Dark enough for 3:1
+ * against the light pad, the bar for a symbol that carries meaning. The ring and the square are outlines.
+ */
+.pg-cross .mark u    { background-color: #2f5fd0; }
+.pg-circle .mark u   { background-color: #00000000; border-color: #c62828; }
+.pg-square .mark u   { background-color: #00000000; border-color: #b4368f; }
+.pg-triangle .mark u { background-color: #12825a; }
 
 .pg-stick .base { background-color: #e8e8f0; border-color: #0c0c12; }
 .pg-stick .top  { background-color: #8d8da0; }

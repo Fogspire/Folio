@@ -51,13 +51,15 @@ namespace Folio
 	FOLIOCORE_API bool ParseGradient(const Rml::String& Name, const Rml::Dictionary& Parameters, FGradient& OutGradient);
 
 	/**
-	 * Evaluates the gradient over a box of the given size into premultiplied pixels.
+	 * Evaluates the gradient over a box of the given size, its corner at BoxOrigin in the gradient's own
+	 * space, into premultiplied pixels.
 	 *
 	 * The size is the resolution of the generated texture, not the element: a gradient is
 	 * smooth, so a modest texture stretched over a large box is indistinguishable from one
 	 * evaluated per pixel, and it keeps a full-screen background from allocating a
 	 * full-screen texture.
 	 */
-	FOLIOCORE_API void RasterizeGradient(const FGradient& Gradient, Rml::Vector2f BoxSize, int TextureWidth,
+	FOLIOCORE_API void RasterizeGradient(const FGradient& Gradient, Rml::Vector2f BoxOrigin, Rml::Vector2f BoxSize,
+		int TextureWidth,
 		int TextureHeight, EGradientPixels Order, std::vector<unsigned char>& OutPixels);
 }

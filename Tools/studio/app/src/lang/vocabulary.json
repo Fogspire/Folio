@@ -993,7 +993,8 @@
 			"inherited": false,
 			"keywords": [],
 			"parsers": [
-				"color"
+				"color",
+				"decorator"
 			]
 		},
 		"path-join": {
@@ -1005,6 +1006,14 @@
 				"bevel"
 			],
 			"parsers": []
+		},
+		"path-stroke": {
+			"default": "none",
+			"inherited": false,
+			"keywords": [],
+			"parsers": [
+				"decorator"
+			]
 		},
 		"path-width": {
 			"default": "1dp",

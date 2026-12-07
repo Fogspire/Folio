@@ -1,0 +1,36 @@
+<rml>
+<head>
+	<title>Box edges under a transform</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		body { width: 100%; height: 100%; background-color: #101418; }
+		div { position: absolute; width: 160dp; height: 70dp; background-color: #e8e4d8; }
+		.skew { left: 40dp; top: 40dp; transform: skewX(-20deg); }
+		.skew-steep { left: 260dp; top: 40dp; transform: skewX(-60deg); width: 100dp; }
+		.skew-y { left: 480dp; top: 40dp; transform: skewY(6deg); }
+		.rotate { left: 40dp; top: 170dp; transform: rotate(3deg); }
+		.rotate-round { left: 260dp; top: 170dp; transform: rotate(-9deg); border-radius: 22dp; }
+		.rotate-border { left: 480dp; top: 170dp; transform: rotate(14deg); border-radius: 14dp; border: 4dp #f0a040; background-color: #304050; }
+		.small { left: 40dp; top: 300dp; transform: scale(0.35) rotate(4deg); transform-origin: 0 0; }
+		.big { left: 160dp; top: 290dp; width: 40dp; height: 20dp; transform: scale(3) rotate(5deg); transform-origin: 0 0; border-radius: 6dp; }
+		.flat { left: 480dp; top: 300dp; border-radius: 18dp; }
+		.flat-border { left: 480dp; top: 400dp; border: 3dp #f0a040; background-color: #304050; height: 40dp; }
+		.persp { left: 300dp; top: 420dp; transform: perspective(300dp) rotateY(40deg); background-color: #80c0ff; border-radius: 12dp; height: 50dp; }
+		.mixed { left: 40dp; top: 420dp; transform: skewX(-25deg); border-width: 3dp; border-color: #f04040 #40f040 #4040f0 #f0f040; background-color: #304050; height: 50dp; width: 150dp; }
+	</style>
+</head>
+<body>
+	<div class="skew"/>
+	<div class="skew-steep"/>
+	<div class="skew-y"/>
+	<div class="rotate"/>
+	<div class="rotate-round"/>
+	<div class="rotate-border"/>
+	<div class="small"/>
+	<div class="big"/>
+	<div class="flat"/>
+	<div class="flat-border"/>
+	<div class="persp"/>
+	<div class="mixed"/>
+</body>
+</rml>

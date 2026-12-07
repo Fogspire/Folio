@@ -3,10 +3,13 @@
 #include "FolioCore/FolioCoreAPI.h"
 #include "FolioCore/FolioTrace.h"
 
+#include <RmlUi/Core/CompiledFilterShader.h>
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/DataTypeRegister.h>
+#include <RmlUi/Core/DecorationTypes.h>
+#include <RmlUi/Core/Decorator.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Factory.h>
@@ -18,6 +21,7 @@
 #include <RmlUi/Core/PropertyDefinition.h>
 #include <RmlUi/Core/RenderManager.h>
 #include <RmlUi/Core/StyleSheetSpecification.h>
+#include <RmlUi/Core/StyleSheetTypes.h>
 
 #include <algorithm>
 #include <cctype>
@@ -27,6 +31,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <tuple>
 #include <vector>
 
 namespace Folio
@@ -42,6 +47,17 @@ namespace Folio
 			Rml::PropertyId Cap = Rml::PropertyId::Invalid;
 			Rml::PropertyId Dash = Rml::PropertyId::Invalid;
 			Rml::PropertyId DashOffset = Rml::PropertyId::Invalid;
+			Rml::PropertyId Stroke = Rml::PropertyId::Invalid;
+		};
+
+		/// What a fill or a stroke is painted with: a flat colour, or a gradient decorator's shader.
+		struct FPathPaint
+		{
+			/// Straight alpha. White when a gradient paints, so the vertex colour carries only opacity.
+			Rml::Colourb Colour = Rml::Colourb(0, 0, 0, 0);
+			Rml::SharedPtr<Rml::Decorator> Gradient;
+			/// No pixel of it is translucent, so overlapping pieces of a stroke draw the same as one.
+			bool bOpaque = false;
 		};
 
 		inline FPathProperties& PathProperties()
@@ -425,8 +441,26 @@ namespace Folio
 					return Span > 0.0f ? Top.x + (Bottom.x - Top.x) * ((Y - Top.y) / Span) : Top.x;
 				}
 			};
-			std::vector<FEdge> Edges;
+			// Heights closer than this are one slab boundary.
+			constexpr float Merge = 1e-3f;
 			std::vector<float> Breaks;
+			for (const std::vector<Rml::Vector2f>& Points : Contours)
+			{
+				if (Points.size() >= 3)
+				{
+					for (const Rml::Vector2f& Point : Points)
+					{
+						Breaks.push_back(Point.y);
+					}
+				}
+			}
+			std::sort(Breaks.begin(), Breaks.end());
+			Breaks.erase(std::unique(Breaks.begin(), Breaks.end(), [](float A, float B) { return B - A < Merge; }), Breaks.end());
+			// Every vertex moves onto the boundary its height merged into, so each edge starts and ends exactly on one
+			// and no slab holds an edge that ends inside it.
+			const auto SnapY = [&Breaks](float Y) { return *(std::upper_bound(Breaks.begin(), Breaks.end(), Y) - 1); };
+
+			std::vector<FEdge> Edges;
 			for (const std::vector<Rml::Vector2f>& Points : Contours)
 			{
 				const int Count = int(Points.size());
@@ -436,21 +470,41 @@ namespace Folio
 				}
 				for (int Index = 0; Index < Count; ++Index)
 				{
-					const Rml::Vector2f A = Points[Index];
-					const Rml::Vector2f B = Points[(Index + 1) % Count];
-					Breaks.push_back(A.y);
-					if (std::abs(A.y - B.y) < 1e-6f)
+					const Rml::Vector2f A(Points[Index].x, SnapY(Points[Index].y));
+					const Rml::Vector2f B(Points[(Index + 1) % Count].x, SnapY(Points[(Index + 1) % Count].y));
+					if (A.y != B.y)
 					{
-						continue;
+						Edges.push_back(A.y < B.y ? FEdge{ A, B, 1 } : FEdge{ B, A, -1 });
 					}
-					Edges.push_back(A.y < B.y ? FEdge{ A, B, 1 } : FEdge{ B, A, -1 });
 				}
 			}
+			// Top first, as the sweep needs them. Edges that coincide then sit together and add their windings, so an edge
+			// two shapes share in opposite directions, as in a mesh of triangles, cancels rather than bounding anything.
+			std::sort(Edges.begin(), Edges.end(), [](const FEdge& A, const FEdge& B)
+			{
+				return std::tie(A.Top.y, A.Top.x, A.Bottom.y, A.Bottom.x) < std::tie(B.Top.y, B.Top.x, B.Bottom.y, B.Bottom.x);
+			});
+			size_t Kept = 0;
+			for (size_t Index = 0; Index < Edges.size();)
+			{
+				FEdge Merged = Edges[Index];
+				size_t Next = Index + 1;
+				for (; Next < Edges.size() && Edges[Next].Top == Merged.Top && Edges[Next].Bottom == Merged.Bottom; ++Next)
+				{
+					Merged.Winding += Edges[Next].Winding;
+				}
+				if (Merged.Winding != 0)
+				{
+					Edges[Kept++] = Merged;
+				}
+				Index = Next;
+			}
+			Edges.resize(Kept);
 			if (Edges.empty())
 			{
 				return;
 			}
-			std::sort(Edges.begin(), Edges.end(), [](const FEdge& A, const FEdge& B) { return A.Top.y < B.Top.y; });
+			std::vector<float> Crossings;
 
 			for (size_t First = 0; First < Edges.size(); ++First)
 			{
@@ -468,12 +522,24 @@ namespace Folio
 					const float DifferenceLower = A.XAt(Lower) - B.XAt(Lower);
 					if ((DifferenceUpper < 0.0f && DifferenceLower > 0.0f) || (DifferenceUpper > 0.0f && DifferenceLower < 0.0f))
 					{
-						Breaks.push_back(Upper + (Lower - Upper) * (DifferenceUpper / (DifferenceUpper - DifferenceLower)));
+						Crossings.push_back(Upper + (Lower - Upper) * (DifferenceUpper / (DifferenceUpper - DifferenceLower)));
 					}
 				}
 			}
+			// A crossing that close to a vertex's boundary is left to it: vertices are where edges start and end.
+			const size_t VertexBreaks = Breaks.size();
+			for (const float Y : Crossings)
+			{
+				const auto Next = std::lower_bound(Breaks.begin(), Breaks.begin() + VertexBreaks, Y);
+				const bool bNearNext = Next != Breaks.begin() + VertexBreaks && *Next - Y < Merge;
+				const bool bNearPrevious = Next != Breaks.begin() && Y - *(Next - 1) < Merge;
+				if (!bNearNext && !bNearPrevious)
+				{
+					Breaks.push_back(Y);
+				}
+			}
 			std::sort(Breaks.begin(), Breaks.end());
-			Breaks.erase(std::unique(Breaks.begin(), Breaks.end(), [](float A, float B) { return B - A < 1e-3f; }), Breaks.end());
+			Breaks.erase(std::unique(Breaks.begin(), Breaks.end(), [](float A, float B) { return B - A < Merge; }), Breaks.end());
 
 			const Rml::ColourbPremultiplied Clear(0, 0, 0, 0);
 			const auto Vertex = [&Mesh](Rml::Vector2f Position, Rml::ColourbPremultiplied Colour)
@@ -488,6 +554,19 @@ namespace Folio
 			const auto Quad = [&Mesh](int A, int B, int C, int D) { Mesh.indices.insert(Mesh.indices.end(), { A, B, C, A, C, D }); };
 
 			// A feather outward from the edge A to B, on the side whose x has the sign of Side.
+			// Where a side feather's lower end was left, so the slab below can carry the same edge of the shape on.
+			struct FFeatherEnd
+			{
+				float X;
+				float Side;
+				int Outer;
+				Rml::Vector2f Normal;
+			};
+			std::vector<FFeatherEnd> EndsAbove;
+			std::vector<FFeatherEnd> EndsBelow;
+			// A feather outward from the edge A to B, on the side whose x has the sign of Side. Where the edge carries
+			// on from the slab above, the two share their outer corner at the mitre, so the feather is one band:
+			// feathers that overlapped where the edge bends would blend twice there.
 			const auto SideFeather = [&](Rml::Vector2f A, Rml::Vector2f B, float Side)
 			{
 				const Rml::Vector2f Direction = (B - A).Normalise();
@@ -496,7 +575,28 @@ namespace Folio
 				{
 					Normal = -Normal;
 				}
-				Quad(Vertex(A, Solid), Vertex(B, Solid), Vertex(B + Normal * Feather, Clear), Vertex(A + Normal * Feather, Clear));
+				int TopOuter = -1;
+				for (const FFeatherEnd& End : EndsAbove)
+				{
+					if (End.Side == Side && std::abs(End.X - A.x) < 1e-3f)
+					{
+						const Rml::Vector2f Sum = End.Normal + Normal;
+						const float Along = Sum.x * Normal.x + Sum.y * Normal.y;
+						if (Along > 0.5f)
+						{
+							Mesh.vertices[size_t(End.Outer)].position = A + Sum * (Feather / Along);
+							TopOuter = End.Outer;
+						}
+						break;
+					}
+				}
+				if (TopOuter < 0)
+				{
+					TopOuter = Vertex(A + Normal * Feather, Clear);
+				}
+				const int BottomOuter = Vertex(B + Normal * Feather, Clear);
+				Quad(Vertex(A, Solid), Vertex(B, Solid), BottomOuter, TopOuter);
+				EndsBelow.push_back(FFeatherEnd{ B.x, Side, BottomOuter, Normal });
 			};
 			// A feather up (Direction -1) or down (+1) from a horizontal stretch of edge, rounding off its ends.
 			const auto FlatFeather = [&](float Left, float Right, float Y, float Direction)
@@ -538,7 +638,7 @@ namespace Folio
 					}
 				}
 				Out.erase(std::remove_if(Out.begin(), Out.end(),
-					[](const std::pair<float, float>& Span) { return Span.second - Span.first < 1e-3f; }), Out.end());
+					[](const std::pair<float, float>& Span) { return Span.second - Span.first < 0.05f; }), Out.end());
 				return Out;
 			};
 
@@ -549,30 +649,31 @@ namespace Folio
 				float Lower;
 			};
 			std::vector<FActive> Active;
+			std::vector<std::pair<const FActive*, const FActive*>> Filled;
+			// Edges that have started, less those that have ended, so a slab looks only at its neighbours.
+			std::vector<const FEdge*> Live;
+			size_t NextEdge = 0;
 			FSpans Above;
 			for (size_t Slab = 0; Slab + 1 < Breaks.size(); ++Slab)
 			{
 				const float Y0 = Breaks[Slab];
 				const float Y1 = Breaks[Slab + 1];
-				Active.clear();
-				for (const FEdge& Edge : Edges)
+				for (; NextEdge < Edges.size() && Edges[NextEdge].Top.y <= Y0; ++NextEdge)
 				{
-					if (Edge.Top.y > Y0 + 1e-4f)
-					{
-						break;
-					}
-					if (Edge.Bottom.y >= Y1 - 1e-4f)
-					{
-						Active.push_back(FActive{ &Edge, Edge.XAt(Y0), Edge.XAt(Y1) });
-					}
+					Live.push_back(&Edges[NextEdge]);
+				}
+				Live.erase(std::remove_if(Live.begin(), Live.end(), [Y0](const FEdge* Edge) { return Edge->Bottom.y <= Y0; }), Live.end());
+				Active.clear();
+				for (const FEdge* Edge : Live)
+				{
+					Active.push_back(FActive{ Edge, Edge->XAt(Y0), Edge->XAt(Y1) });
 				}
 				std::sort(Active.begin(), Active.end(), [](const FActive& A, const FActive& B)
 				{
 					return A.Upper + A.Lower < B.Upper + B.Lower;
 				});
 
-				FSpans Top;
-				FSpans Bottom;
+				Filled.clear();
 				int Winding = 0;
 				const FActive* Start = nullptr;
 				for (const FActive& Edge : Active)
@@ -591,16 +692,40 @@ namespace Folio
 						{
 							continue;
 						}
-						const Rml::Vector2f A(Start->Upper, Y0);
-						const Rml::Vector2f B(Edge.Upper, Y0);
-						const Rml::Vector2f C(Edge.Lower, Y1);
-						const Rml::Vector2f D(Start->Lower, Y1);
-						Quad(Vertex(A, Solid), Vertex(B, Solid), Vertex(C, Solid), Vertex(D, Solid));
-						SideFeather(A, D, -1.0f);
-						SideFeather(B, C, 1.0f);
-						Top.emplace_back(A.x, B.x);
-						Bottom.emplace_back(D.x, C.x);
+						// A span that starts where the last ended is one span: two shapes sharing an edge, which a
+						// feather between them would mark with a line.
+						if (!Filled.empty() && std::abs(Start->Upper - Filled.back().second->Upper) < 1e-3f
+							&& std::abs(Start->Lower - Filled.back().second->Lower) < 1e-3f)
+						{
+							Filled.back().second = &Edge;
+							continue;
+						}
+						Filled.emplace_back(Start, &Edge);
 					}
+				}
+				FSpans Top;
+				FSpans Bottom;
+				EndsBelow.clear();
+				for (const std::pair<const FActive*, const FActive*>& Span : Filled)
+				{
+					const Rml::Vector2f A(Span.first->Upper, Y0);
+					const Rml::Vector2f B(Span.second->Upper, Y0);
+					const Rml::Vector2f C(Span.second->Lower, Y1);
+					const Rml::Vector2f D(Span.first->Lower, Y1);
+					Quad(Vertex(A, Solid), Vertex(B, Solid), Vertex(C, Solid), Vertex(D, Solid));
+					SideFeather(A, D, -1.0f);
+					SideFeather(B, C, 1.0f);
+					Top.emplace_back(A.x, B.x);
+					Bottom.emplace_back(D.x, C.x);
+				}
+				std::swap(EndsAbove, EndsBelow);
+				// A sliver of a slab can order edges crossing inside it either way, and is not worth a feather a pixel
+				// tall, so it draws none. It still becomes what the next slab is compared against, or a slanted edge
+				// would read as having moved sideways across it.
+				if (Y1 - Y0 < 0.05f)
+				{
+					Above = std::move(Bottom);
+					continue;
 				}
 				// Where this slab starts filling or the one above stops, the edge is horizontal.
 				for (const std::pair<float, float>& Span : Subtract(Top, Above))
@@ -627,12 +752,13 @@ namespace Folio
 	///  - `viewbox`: `min-x min-y width height`, the user space fitted into the content box, centred and uniformly
 	///    scaled as SVG's default `xMidYMid meet`. Without it a user unit is 1dp from the content box's corner.
 	///
-	/// The stroke is drawn in `color`. Properties: `path-width`, `path-join` (`miter`, `round`, `bevel`) and `path-cap`
-	/// (`butt`, `round`, `square`). The width is a length and is not scaled by the view box. A mitre longer than four
-	/// times the width bevels, SVG's default limit.
+	/// The stroke is drawn in `color`, or in the gradient `path-stroke` names. Properties: `path-width`, `path-join`
+	/// (`miter`, `round`, `bevel`) and `path-cap` (`butt`, `round`, `square`). The width is a length and is not scaled
+	/// by the view box. A mitre longer than four times the width bevels, SVG's default limit. A translucent stroke is
+	/// composited once, as SVG does, however often it crosses itself.
 	///
-	/// RmlUi allows 128 element properties in all and Folio has nearly used them, so each new `path-*` property has
-	/// to earn its slot.
+	/// RmlUi allows 254 element properties in all (patch 0008) and Folio uses a good share, so each new `path-*`
+	/// property has to earn its slot.
 	class FElementPath : public Rml::Element
 	{
 	public:
@@ -727,13 +853,32 @@ namespace Folio
 			if (bDirty)
 			{
 				bDirty = false;
-				Rml::Mesh Mesh;
-				Build(Mesh);
-				Drawn = Mesh.indices.empty() ? Rml::Geometry() : Manager->MakeGeometry(std::move(Mesh));
+				Rml::Mesh FillMesh;
+				Rml::Mesh StrokeMesh;
+				Detail::FPathPaint FillPaint;
+				Detail::FPathPaint StrokePaint;
+				Build(FillMesh, StrokeMesh, FillPaint, StrokePaint);
+
+				const Rml::Vector2f Size = GetBox().GetSize(Rml::BoxArea::Content);
+				FillShader = PaintShader(FillPaint, FillMesh, Size);
+				StrokeShader = PaintShader(StrokePaint, StrokeMesh, Size);
+				// Flat paint needs no shader, so fill and stroke stay one draw.
+				if (!FillShader && !StrokeShader)
+				{
+					Append(FillMesh, StrokeMesh);
+					StrokeMesh = Rml::Mesh();
+				}
+				FillDrawn = FillMesh.indices.empty() ? Rml::Geometry() : Manager->MakeGeometry(std::move(FillMesh));
+				StrokeDrawn = StrokeMesh.indices.empty() ? Rml::Geometry() : Manager->MakeGeometry(std::move(StrokeMesh));
 			}
-			if (Drawn)
+			const Rml::Vector2f Offset = GetAbsoluteOffset(Rml::BoxArea::Content);
+			if (FillDrawn)
 			{
-				Drawn.Render(GetAbsoluteOffset(Rml::BoxArea::Content));
+				FillDrawn.Render(Offset, {}, FillShader);
+			}
+			if (StrokeDrawn)
+			{
+				StrokeDrawn.Render(Offset, {}, StrokeShader);
 			}
 		}
 
@@ -753,7 +898,10 @@ namespace Folio
 		bool bViewBox = false;
 		bool bEvenOdd = false;
 		bool bDirty = true;
-		Rml::Geometry Drawn;
+		Rml::Geometry FillDrawn;
+		Rml::Geometry StrokeDrawn;
+		Rml::CompiledShader FillShader;
+		Rml::CompiledShader StrokeShader;
 		std::vector<std::vector<Rml::Vector2f>> Flattened;
 		float HitHalfWidth = 0.0f;
 		bool bHitFill = false;
@@ -773,6 +921,123 @@ namespace Folio
 			int Cap;
 			float MiterLimit;
 		};
+
+		/// The paint a `path-fill` or `path-stroke` value names, or Fallback when it names none.
+		Detail::FPathPaint ResolvePaint(const Rml::Property* Value, const char* Name, Rml::Colourb Fallback)
+		{
+			Detail::FPathPaint Paint;
+			Paint.Colour = Fallback;
+			if (Value != nullptr && Value->unit == Rml::Unit::COLOUR)
+			{
+				Paint.Colour = Value->Get<Rml::Colourb>();
+			}
+			else if (Value != nullptr && Value->unit == Rml::Unit::DECORATOR)
+			{
+				const Rml::DecoratorsPtr List = Value->Get<Rml::DecoratorsPtr>();
+				if (List && !List->list.empty())
+				{
+					Paint.Gradient = InstanceGradient(List->list.front(), Name, Paint.bOpaque);
+					Paint.Colour = Paint.Gradient ? Rml::Colourb(255, 255, 255, 255) : Rml::Colourb(0, 0, 0, 0);
+					return Paint;
+				}
+			}
+			Paint.bOpaque = Paint.Colour.alpha == 255;
+			return Paint;
+		}
+
+		/// A gradient decorator from its declaration, or null with a warning for anything that is not one.
+		Rml::SharedPtr<Rml::Decorator> InstanceGradient(const Rml::DecoratorDeclaration& Declaration, const char* Name,
+			bool& bOutOpaque)
+		{
+			static const char* const Gradients[] = { "linear-gradient", "repeating-linear-gradient", "radial-gradient",
+				"repeating-radial-gradient", "conic-gradient", "repeating-conic-gradient" };
+			const bool bGradient = Declaration.instancer != nullptr
+				&& std::find(std::begin(Gradients), std::end(Gradients), Declaration.type) != std::end(Gradients);
+			if (!bGradient)
+			{
+				Rml::Log::Message(Rml::Log::LT_WARNING,
+					"<path> %s takes a colour or a linear, radial or conic gradient written in place, not '%s'. It draws nothing.",
+					Name, Declaration.type.c_str());
+				return nullptr;
+			}
+			Rml::RenderManager* Manager = GetRenderManager();
+			const Rml::StyleSheet* Sheet = GetStyleSheet();
+			if (Manager == nullptr || Sheet == nullptr)
+			{
+				return nullptr;
+			}
+			bOutOpaque = true;
+			for (const auto& Entry : Declaration.properties.GetProperties())
+			{
+				if (Entry.second.unit == Rml::Unit::COLORSTOPLIST)
+				{
+					for (const Rml::ColorStop& Stop : Entry.second.value.GetReference<Rml::ColorStopList>())
+					{
+						bOutOpaque = bOutOpaque && Stop.color.alpha == 255;
+					}
+				}
+			}
+			return Declaration.instancer->InstanceDecorator(Declaration.type, Declaration.properties,
+				Rml::DecoratorInstancerInterface(*Manager, *Sheet, nullptr));
+		}
+
+		/// The gradient's shader over the content box, with Mesh's texture coordinates set to match. A gradient that
+		/// will not compile drops the mesh rather than drawing it white.
+		Rml::CompiledShader PaintShader(const Detail::FPathPaint& Paint, Rml::Mesh& Mesh, Rml::Vector2f Size)
+		{
+			if (!Paint.Gradient || Mesh.indices.empty())
+			{
+				return Rml::CompiledShader();
+			}
+			Rml::CompiledShader Shader = Paint.Gradient->CompileShader(this, Size);
+			if (!Shader)
+			{
+				Mesh = Rml::Mesh();
+				return Shader;
+			}
+			// Positions are relative to the content box, which is the space the gradient is laid out in.
+			for (Rml::Vertex& Vertex : Mesh.vertices)
+			{
+				Vertex.tex_coord = Vertex.position;
+			}
+			return Shader;
+		}
+
+		static void Append(Rml::Mesh& To, const Rml::Mesh& From)
+		{
+			const int Offset = int(To.vertices.size());
+			To.vertices.insert(To.vertices.end(), From.vertices.begin(), From.vertices.end());
+			for (const int Index : From.indices)
+			{
+				To.indices.push_back(Index + Offset);
+			}
+		}
+
+		/// The solid triangles of a stroke built in pieces, wound alike, so the nonzero rule fills their union once.
+		static std::vector<std::vector<Rml::Vector2f>> CoreTriangles(const Rml::Mesh& Pieces)
+		{
+			std::vector<std::vector<Rml::Vector2f>> Out;
+			Out.reserve(Pieces.indices.size() / 3);
+			for (size_t Index = 0; Index + 2 < Pieces.indices.size(); Index += 3)
+			{
+				const Rml::Vertex& A = Pieces.vertices[size_t(Pieces.indices[Index])];
+				const Rml::Vertex& B = Pieces.vertices[size_t(Pieces.indices[Index + 1])];
+				const Rml::Vertex& C = Pieces.vertices[size_t(Pieces.indices[Index + 2])];
+				// A feather has a clear vertex; the union gets a feather of its own.
+				if (A.colour.alpha == 0 || B.colour.alpha == 0 || C.colour.alpha == 0)
+				{
+					continue;
+				}
+				const float Area = Cross(B.position - A.position, C.position - A.position);
+				if (std::abs(Area) < 1e-6f)
+				{
+					continue;
+				}
+				Out.push_back(Area > 0.0f ? std::vector<Rml::Vector2f>{ A.position, B.position, C.position }
+										 : std::vector<Rml::Vector2f>{ A.position, C.position, B.position });
+			}
+			return Out;
+		}
 
 		static float Cross(Rml::Vector2f A, Rml::Vector2f B)
 		{
@@ -1286,7 +1551,7 @@ namespace Folio
 			return Out;
 		}
 
-		void Build(Rml::Mesh& Mesh)
+		void Build(Rml::Mesh& FillMesh, Rml::Mesh& StrokeMesh, Detail::FPathPaint& FillPaint, Detail::FPathPaint& StrokePaint)
 		{
 			FOLIO_TRACE_SCOPE("Folio/Path/Build");
 
@@ -1300,17 +1565,17 @@ namespace Folio
 			}
 
 			const float Opacity = GetComputedValues().opacity();
-			const Rml::Property* FillValue = GetProperty(Ids.Fill);
-			const Rml::Colourb FillColour = FillValue != nullptr ? FillValue->Get<Rml::Colourb>() : Rml::Colourb(0, 0, 0, 0);
-			if (FillColour.alpha > 0)
+			FillPaint = ResolvePaint(GetProperty(Ids.Fill), "path-fill", Rml::Colourb(0, 0, 0, 0));
+			if (FillPaint.Colour.alpha > 0)
 			{
-				Detail::AddFill(Mesh, Flattened, FillColour.ToPremultiplied(Opacity), bEvenOdd, Feather);
+				Detail::AddFill(FillMesh, Flattened, FillPaint.Colour.ToPremultiplied(Opacity), bEvenOdd, Feather);
 				bHitFill = true;
 			}
 
 			const Rml::Property* WidthValue = GetProperty(Ids.Width);
 			float Width = WidthValue != nullptr ? ResolveLength(WidthValue->GetNumericValue()) : 1.0f;
-			const Rml::Colourb StrokeColour = GetComputedValues().color();
+			StrokePaint = ResolvePaint(GetProperty(Ids.Stroke), "path-stroke", GetComputedValues().color());
+			const Rml::Colourb StrokeColour = StrokePaint.Colour;
 			if (Width <= 0.0f || StrokeColour.alpha == 0)
 			{
 				return;
@@ -1325,7 +1590,13 @@ namespace Folio
 			}
 			const Rml::Property* JoinValue = GetProperty(Ids.Join);
 			const Rml::Property* CapValue = GetProperty(Ids.Cap);
-			const FStroke Stroke{ Mesh, Width * 0.5f, StrokeColour.ToPremultiplied(StrokeOpacity),
+			const Rml::ColourbPremultiplied Solid = StrokeColour.ToPremultiplied(StrokeOpacity);
+			// Where pieces of a translucent stroke overlap (joins, crossings, a hairpin) each would blend again, so its
+			// pieces are built apart and their union is filled once. An opaque stroke draws its pieces directly.
+			const bool bOnce = !StrokePaint.bOpaque || Solid.alpha < 255;
+			Rml::Mesh Pieces;
+			const FStroke Stroke{ bOnce ? Pieces : StrokeMesh, Width * 0.5f,
+				bOnce ? Rml::ColourbPremultiplied(255, 255, 255, 255) : Solid,
 				JoinValue != nullptr ? JoinValue->Get<int>() : int(JoinMiter),
 				CapValue != nullptr ? CapValue->Get<int>() : int(CapButt),
 				4.0f };
@@ -1344,6 +1615,12 @@ namespace Folio
 				{
 					AddContour(Stroke, std::move(Piece), false);
 				}
+			}
+			if (bOnce)
+			{
+				FOLIO_TRACE_SCOPE("Folio/Path/StrokeOnce");
+
+				Detail::AddFill(StrokeMesh, CoreTriangles(Pieces), Solid, false, Feather);
 			}
 		}
 
@@ -1523,6 +1800,7 @@ namespace Folio
 
 		Ids.Fill = Rml::StyleSheetSpecification::RegisterProperty("path-fill", "transparent", false, false)
 			.AddParser("color")
+			.AddParser("decorator")
 			.GetId();
 		Ids.Width = Rml::StyleSheetSpecification::RegisterProperty("path-width", "1dp", false, false)
 			.AddParser("length")
@@ -1538,6 +1816,9 @@ namespace Folio
 			.GetId();
 		Ids.DashOffset = Rml::StyleSheetSpecification::RegisterProperty("path-dash-offset", "0dp", false, false)
 			.AddParser("length")
+			.GetId();
+		Ids.Stroke = Rml::StyleSheetSpecification::RegisterProperty("path-stroke", "none", false, false)
+			.AddParser("decorator")
 			.GetId();
 
 		auto Instancer = std::make_unique<Rml::ElementInstancerGeneric<FElementPath>>();

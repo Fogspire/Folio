@@ -108,6 +108,9 @@ void FFolioLayerStack::Reset()
 	PrintsOfResults.Empty();
 	ResultRects.Empty();
 	Scale = 1;
+	MaskOperations.Empty();
+	bMaskEnabled = false;
+	bMaskInverted = false;
 }
 
 FFolioLayerStack::FCacheStats FFolioLayerStack::TakeCacheStats()
@@ -767,6 +770,15 @@ void FFolioLayerStack::Pop()
 	FLayer Layer = Stack.Pop();
 	ResolveAndRecycle(Layer);
 
+	// With no layer open the mask is Slate's clipping quad, which the render interface tracks, and a mask left
+	// here would be replayed into the next unrelated layer.
+	if (Stack.IsEmpty())
+	{
+		MaskOperations.Reset();
+		bMaskEnabled = false;
+		bMaskInverted = false;
+	}
+
 	// A handed-off target belongs to the layer sampling it, which releases it after its own resolve.
 	if (!Layer.bCallerOwned && !Layer.bHandedOff)
 	{
@@ -782,6 +794,7 @@ void FFolioLayerStack::AddDraw(FFolioDraw&& Draw)
 	}
 
 	FLayer& Layer = Stack.Last();
+	SyncMask(Layer);
 	Draw.bMasked = Layer.bClipMaskEnabled;
 	Draw.bMaskInverted = Layer.bClipMaskInverted;
 	Layer.Draws.GetDraws().Add(MoveTemp(Draw));
@@ -796,6 +809,7 @@ void FFolioLayerStack::DrawTriangles(const TArray<FSlateVertex>& Vertices, const
 	}
 
 	FLayer& Layer = Stack.Last();
+	SyncMask(Layer);
 	Layer.Draws.AddTriangles(Vertices, Indices, Texture, Offset,
 		Layer.bClipMaskEnabled, Layer.bClipMaskInverted, bTiles, bStraightAlpha);
 }
@@ -809,6 +823,7 @@ void FFolioLayerStack::DrawField(const TArray<FSlateVertex>& Vertices, const TAr
 	}
 
 	FLayer& Layer = Stack.Last();
+	SyncMask(Layer);
 	Layer.Draws.AddField(Vertices, Indices, Texture, Offset, Field, Effect,
 		Layer.bClipMaskEnabled, Layer.bClipMaskInverted);
 }
@@ -836,19 +851,52 @@ void FFolioLayerStack::SetClipMask(const Rml::ClipMaskOperation Operation, const
 		return;
 	}
 
+	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_SetClipMask);
+
 	FLayer& Layer = Stack.Last();
 
-	// Which side of the stencil later draws test is the layer's state, not the mask's, so it is tracked
-	// here rather than inside the recording.
+	// Which side of the stencil later draws test is state, not the mask's, so it is tracked here rather than
+	// inside the recording.
 	switch (Operation)
 	{
-	case Rml::ClipMaskOperation::Set:        Layer.bClipMaskInverted = false; break;
-	case Rml::ClipMaskOperation::SetInverse: Layer.bClipMaskInverted = true; break;
+	case Rml::ClipMaskOperation::Set:        bMaskInverted = false; MaskOperations.Reset(); break;
+	case Rml::ClipMaskOperation::SetInverse: bMaskInverted = true; MaskOperations.Reset(); break;
 	case Rml::ClipMaskOperation::Intersect:  break;
 	}
 
-	Layer.bClipMaskEnabled = true;
-	Layer.Draws.AddClipMask(Operation, Vertices, Indices, Offset);
+	FMaskOperation& Recorded = MaskOperations.AddDefaulted_GetRef();
+	Recorded.Operation = Operation;
+	Recorded.Vertices = Vertices;
+	Recorded.Indices = Indices;
+	Recorded.Offset = Offset + FVector2f(Layer.Origin);
+
+	bMaskEnabled = true;
+	++MaskVersion;
+
+	// The top layer only needs the new operation; any other layer replays the whole mask when it is next drawn into.
+	const bool bCurrent = Layer.MaskVersion == MaskVersion - 1 || Operation != Rml::ClipMaskOperation::Intersect;
+	if (bCurrent)
+	{
+		Layer.Draws.AddClipMask(Operation, Vertices, Indices, Offset);
+		Layer.MaskVersion = MaskVersion;
+	}
+	SyncMask(Layer);
+}
+
+void FFolioLayerStack::SyncMask(FLayer& Layer)
+{
+	if (bMaskEnabled && Layer.MaskVersion != MaskVersion)
+	{
+		for (const FMaskOperation& Recorded : MaskOperations)
+		{
+			Layer.Draws.AddClipMask(Recorded.Operation, Recorded.Vertices, Recorded.Indices,
+				Recorded.Offset - FVector2f(Layer.Origin));
+		}
+		Layer.MaskVersion = MaskVersion;
+	}
+
+	Layer.bClipMaskEnabled = bMaskEnabled;
+	Layer.bClipMaskInverted = bMaskEnabled && bMaskInverted;
 }
 
 FFolioDrawList* FFolioLayerStack::CurrentDrawList()
@@ -858,12 +906,17 @@ FFolioDrawList* FFolioLayerStack::CurrentDrawList()
 
 void FFolioLayerStack::EnableClipMask(const bool bEnable)
 {
-	if (!Stack.IsEmpty())
+	// RmlUi enables a mask and then renders it, every time, so an enable replays nothing: the operations it is
+	// about to send replace the old ones, and replaying those first would union the old shape into the new.
+	bMaskEnabled = bEnable;
+	if (!bEnable)
 	{
-		Stack.Last().bClipMaskEnabled = bEnable;
-		if (!bEnable)
+		bMaskInverted = false;
+		MaskOperations.Reset();
+		++MaskVersion;
+		if (!Stack.IsEmpty())
 		{
-			Stack.Last().bClipMaskInverted = false;
+			SyncMask(Stack.Last());
 		}
 	}
 }
@@ -1052,7 +1105,9 @@ void FFolioLayerStack::AddCompositeQuad(FLayer& Source, UTextureRenderTarget2D* 
 	FFolioDraw Draw;
 	Draw.Kind = FFolioDraw::EKind::Geometry;
 	Draw.Texture.Reset(Composited);
-	Draw.bMasked = false;
+	SyncMask(Destination);
+	Draw.bMasked = Destination.bClipMaskEnabled;
+	Draw.bMaskInverted = Destination.bClipMaskInverted;
 
 	// The document's pixels, not the target's: this quad is recorded into the layer below, and a
 	// recording is replayed through that layer's own document-to-target transform. Sized from the

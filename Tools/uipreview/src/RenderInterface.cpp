@@ -1,6 +1,7 @@
 #include "RenderInterface.h"
 
 #include <cstdio>
+#include <cstring>
 
 #include "FolioCore/MsdfSidecar.h"
 
@@ -392,6 +393,7 @@ Rml::CompiledGeometryHandle PreviewRenderInterface::CompileGeometry(Rml::Span<co
 		// gone, so they are kept here. GL buffers are only built if a draw actually needs them.
 		shadow.vertices.assign(vertices.begin(), vertices.end());
 		shadow.indices.assign(indices.begin(), indices.end());
+		Folio::EdgeSkirt::Collect(vertices, Folio::EdgeSkirt::CurrentWidth(), shadow.skirt);
 	}
 
 	return handle;
@@ -414,6 +416,12 @@ void PreviewRenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry
 
 	const auto binding = msdf_bindings.find(texture);
 	const auto shadow = shadow_geometry.find(geometry);
+
+	if (distorting_transform && !texture && shadow != shadow_geometry.end() && !shadow->second.skirt.empty())
+	{
+		RenderWidenedSkirt(shadow->second, translation);
+		return;
+	}
 
 	if (binding == msdf_bindings.end() || shadow == shadow_geometry.end())
 	{
@@ -458,11 +466,43 @@ void PreviewRenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry
 	ResetProgram();
 }
 
+void PreviewRenderInterface::RenderWidenedSkirt(ShadowGeometry& shadow, Rml::Vector2f translation)
+{
+	const bool placed = shadow.widened && shadow.widened_translation == translation
+		&& std::memcmp(shadow.widened_matrix.data(), transform_matrix.data(), sizeof(float) * 16) == 0;
+	if (!placed)
+	{
+		if (shadow.widened)
+			RenderInterface_GL3::ReleaseGeometry(shadow.widened);
+
+		skirt_scratch = shadow.vertices;
+		for (const Folio::EdgeSkirt::FVertex& skirt : shadow.skirt)
+			skirt_scratch[skirt.Index].position = Folio::EdgeSkirt::Place(skirt, transform_matrix, translation);
+
+		shadow.widened = RenderInterface_GL3::CompileGeometry(skirt_scratch, shadow.indices);
+		shadow.widened_matrix = transform_matrix;
+		shadow.widened_translation = translation;
+	}
+
+	RenderInterface_GL3::RenderGeometry(shadow.widened, translation, {});
+}
+
+void PreviewRenderInterface::SetTransform(const Rml::Matrix4f* transform)
+{
+	distorting_transform = transform && Folio::EdgeSkirt::Distorts(*transform);
+	if (transform)
+		transform_matrix = *transform;
+
+	RenderInterface_GL3::SetTransform(transform);
+}
+
 void PreviewRenderInterface::ReleaseGeometry(Rml::CompiledGeometryHandle geometry)
 {
 	if (const auto shadow = shadow_geometry.find(geometry); shadow != shadow_geometry.end())
 	{
 		shadow->second.msdf.Release();
+		if (shadow->second.widened)
+			RenderInterface_GL3::ReleaseGeometry(shadow->second.widened);
 		shadow_geometry.erase(shadow);
 	}
 

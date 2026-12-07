@@ -1,0 +1,50 @@
+From: Folio <folio@localhost>
+Subject: [PATCH] Blurred inset box-shadow reads shadow past the padding edge
+
+An inset shadow is drawn by filling the padding box everywhere outside the shadow's shape, blurring, and
+clipping the result to the padding box. CSS blurs the whole area outside the shape, which reaches past the
+padding edge. Filling only the padding box leaves the blur reading transparency there, so the shadow fades out
+toward the edge it should be darkest at, a shadow with no spread draws nothing at all, and one with an offset
+shows only on one side.
+
+With a blur, the fill now covers the whole shadow texture. The clip to the padding box is unchanged, and an
+inset shadow without a blur is drawn as before.
+
+Removable once upstream fills past the padding box.
+
+--- a/Source/Core/GeometryBoxShadow.cpp
++++ b/Source/Core/GeometryBoxShadow.cpp
+@@ -46,6 +46,13 @@
+ 				const Vector2f offset = {shadow.offset_x.number, shadow.offset_y.number};
+ 				extend_min = Math::Min(extend_min, offset - Vector2f(extend));
+ 				extend_max = Math::Max(extend_max, offset + Vector2f(extend));
++			}
++			else if (shadow.blur_radius.number >= 0.5f)
++			{
++				// Room outside the padding box for the shadow a blurred inset reads at its edge.
++				const float extend = 1.5f * shadow.blur_radius.number + Math::Max(Math::Absolute(shadow.offset_x.number), Math::Absolute(shadow.offset_y.number));
++				extend_min = Math::Min(extend_min, Vector2f(-extend));
++				extend_max = Math::Max(extend_max, Vector2f(extend));
+ 			}
+ 		}
+ 
+@@ -211,7 +218,18 @@
+ 
+ 				// @performance: Don't need to copy the mesh if this is the last use of it.
+ 				Geometry geometry_padding = render_manager.MakeGeometry(Mesh(mesh_padding));
+-				geometry_padding.Render(info.element_offset_in_texture);
++				if (blur)
++				{
++					// The shadow is everything outside its shape, past the padding edge too, so the blur reads shadow
++					// there rather than nothing. The composite below is clipped to the padding box.
++					Mesh mesh_outside;
++					MeshUtilities::GenerateQuad(mesh_outside, Vector2f(-1.f), Vector2f(info.texture_dimensions) + Vector2f(2.f), shadow.color);
++					render_manager.MakeGeometry(std::move(mesh_outside)).Render(Vector2f(0.f));
++				}
++				else
++				{
++					geometry_padding.Render(info.element_offset_in_texture);
++				}
+ 
+ 				render_manager.SetClipMask(ClipMaskOperation::Set, &geometry_padding, info.element_offset_in_texture);
+ 			}

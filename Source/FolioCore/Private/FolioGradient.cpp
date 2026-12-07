@@ -1,4 +1,5 @@
 #include "FolioCore/FolioGradient.h"
+#include "FolioCore/FolioTrace.h"
 
 #include <RmlUi/Core/DecorationTypes.h>
 #include <RmlUi/Core/Dictionary.h>
@@ -180,9 +181,11 @@ namespace Folio
 		}
 	}
 
-	void RasterizeGradient(const FGradient& Gradient, const Rml::Vector2f BoxSize, const int TextureWidth,
-		const int TextureHeight, const EGradientPixels Order, std::vector<unsigned char>& OutPixels)
+	void RasterizeGradient(const FGradient& Gradient, const Rml::Vector2f BoxOrigin, const Rml::Vector2f BoxSize,
+		const int TextureWidth, const int TextureHeight, const EGradientPixels Order, std::vector<unsigned char>& OutPixels)
 	{
+		FOLIO_TRACE_SCOPE("Folio::RasterizeGradient");
+
 		OutPixels.resize(size_t(std::max(TextureWidth, 0)) * size_t(std::max(TextureHeight, 0)) * 4);
 
 		const Rml::Vector2f Step(
@@ -196,7 +199,7 @@ namespace Folio
 		{
 			for (int X = 0; X < TextureWidth; ++X)
 			{
-				const Rml::Vector2f Point(float(X) * Step.x, float(Y) * Step.y);
+				const Rml::Vector2f Point = BoxOrigin + Rml::Vector2f(float(X) * Step.x, float(Y) * Step.y);
 				const Rml::ColourbPremultiplied Colour = SampleStops(Gradient, EvaluateT(Gradient, Point));
 
 				const size_t Index = (size_t(Y) * size_t(TextureWidth) + size_t(X)) * 4;

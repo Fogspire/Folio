@@ -1,0 +1,79 @@
+From: Folio
+Subject: [PATCH] Data views: no work for a clean model, no allocation per update
+
+    DataViews::Update ran its whole pass for every model every frame, clean or not, and
+    built and sorted a fresh vector of views each time. A screen of a hundred markers has
+    two hundred models, and paid that two hundred times a frame.
+
+    A model with nothing dirty, nothing to add and nothing to remove returns at once. The
+    list of views to update is kept between calls, and it is only sorted when it holds
+    more than one.
+
+    Removable if upstream makes the same changes.
+
+diff --git a/Source/Core/DataView.cpp b/Source/Core/DataView.cpp
+index 6250991b..e84ae887 100644
+--- a/Source/Core/DataView.cpp
++++ b/Source/Core/DataView.cpp
+@@ -122,6 +122,11 @@ void DataViews::AddDirtyViewsForAddress(const DataAddress& address, Vector<DataV
+ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables, const Vector<DataAddress>& dirty_addresses)
+ {
+ 	RMLUI_ZoneScoped;
++
++	// Most models are clean most frames.
++	if (views_to_add.empty() && views_to_remove.empty() && dirty_variables.empty() && dirty_addresses.empty())
++		return false;
++
+ 	bool result = false;
+ 	size_t num_dirty_variables_prev = 0;
+ 	size_t num_dirty_addresses_prev = 0;
+@@ -138,7 +143,8 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables,
+ 		num_dirty_variables_prev = dirty_variables.size();
+ 		num_dirty_addresses_prev = dirty_addresses.size();
+ 
+-		Vector<DataView*> dirty_views;
++		Vector<DataView*>& dirty_views = dirty_views_scratch;
++		dirty_views.clear();
+ 
+ 		if (!views_to_add.empty())
+ 		{
+@@ -177,14 +183,17 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables,
+ 				AddDirtyViewsForAddress(address, dirty_views);
+ 		}
+ 
+-		// Remove duplicate entries
+-		std::sort(dirty_views.begin(), dirty_views.end());
+-		auto it_remove = std::unique(dirty_views.begin(), dirty_views.end());
+-		dirty_views.erase(it_remove, dirty_views.end());
+-
+-		// Sort by the element's depth in the document tree so that any structural changes due to a changed variable are reflected in the element's
+-		// children. Eg. the 'data-for' view will remove children if any of its data variable array size is reduced.
+-		std::sort(dirty_views.begin(), dirty_views.end(), [](auto&& left, auto&& right) { return left->GetSortOrder() < right->GetSortOrder(); });
++		if (dirty_views.size() > 1)
++		{
++			// Remove duplicate entries
++			std::sort(dirty_views.begin(), dirty_views.end());
++			auto it_remove = std::unique(dirty_views.begin(), dirty_views.end());
++			dirty_views.erase(it_remove, dirty_views.end());
++
++			// Sort by the element's depth in the document tree so that any structural changes due to a changed variable are reflected in the
++			// element's children. Eg. the 'data-for' view will remove children if any of its data variable array size is reduced.
++			std::sort(dirty_views.begin(), dirty_views.end(), [](auto&& left, auto&& right) { return left->GetSortOrder() < right->GetSortOrder(); });
++		}
+ 
+ 		for (DataView* view : dirty_views)
+ 		{
+diff --git a/Source/Core/DataView.h b/Source/Core/DataView.h
+index fc6fcdd7..da8d37de 100644
+--- a/Source/Core/DataView.h
++++ b/Source/Core/DataView.h
+@@ -106,6 +106,9 @@ private:
+ 	// address goes into an array. An address reading the whole variable is keyed by the name alone.
+ 	NameViewMap address_view_map;
+ 	UnorderedMap<const DataView*, Vector<DataAddress>> view_addresses;
++
++	// Reused by every Update, so a frame's view updates do not allocate.
++	Vector<DataView*> dirty_views_scratch;
+ };
+ 
+ } // namespace Rml

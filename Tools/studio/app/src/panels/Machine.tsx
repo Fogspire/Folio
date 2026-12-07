@@ -5,7 +5,7 @@ import {
 } from '../edit/fsm';
 import type { Range } from '../edit/rcss';
 import { basename, extension, relativeTo } from '../paths';
-import { clockWatchers, createFile, engine, getModel, openFile, peekModel, replaceText, resolveSourcePath, select, setHover, store } from '../session';
+import { clockWatchers, createFile, deleteFile, documentsUsingMachine, engine, getModel, openFile, peekModel, replaceText, resolveSourcePath, select, setHover, store } from '../session';
 
 /** How often the panel reads the running machines, often enough to watch a transition land. */
 const POLL_MS = 150;
@@ -615,6 +615,20 @@ export function MachinePanel() {
 					</form>
 				) : (
 					<button className="button" title="Create a state machine in UI/machines" onClick={() => setCreating(true)}>New</button>
+				)}
+				{source && source.index < 0 && !creating && (
+					<button className="button" title="Move this machine's file to the trash" onClick={async () => {
+						const project = store.get().project;
+						const users = await documentsUsingMachine(source.path);
+						const named = users.map((file) => (project ? relativeTo(project.root, file) : basename(file))).join(', ');
+						const detail = users.length
+							? `It is moved to the trash. Still used by ${named}: remove folio-machine from ${users.length === 1 ? 'it' : 'them'}, or they warn that the file is missing.`
+							: 'It is moved to the trash. No document uses it.';
+						if (await deleteFile(source.path, detail)) {
+							setSource(null);
+							setSelection(null);
+						}
+					}}>Delete</button>
 				)}
 				<span className="spacer" />
 				{machine && (

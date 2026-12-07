@@ -108,3 +108,15 @@ await capture(studio.shots + '/studio-machine-state.png');
 // The inline machine is a source too.
 const picker = document.querySelector('.machine-panel .toolbar select');
 expect([...picker.options].some((option) => option.textContent.includes('lamp')), 'a <machine> in the document is listed beside the files');
+
+// Delete moves the file to the trash and names the documents that still use it.
+const fileOption = [...picker.options].findIndex((option) => !option.textContent.includes('lamp'));
+picker.value = String(fileOption);
+picker.dispatchEvent(new Event('change', { bubbles: true }));
+await wait(300);
+const remove = [...document.querySelectorAll('.machine-panel .toolbar button')].find((button) => button.textContent === 'Delete');
+expect(!!remove, 'a file machine has a Delete button');
+remove.click();
+await wait(800);
+expect((await host.readFile(machinePath)) === null, 'Delete moves the file to the trash');
+expect(![...document.querySelector('.machine-panel .toolbar select').options].some((option) => option.textContent.includes(machinePath.split('/').pop())), 'and it leaves the list');

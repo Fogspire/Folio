@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createShortcuts } from './shortcuts';
-import { BUILD_SCRIPTS, checkBuilds } from './builds';
+import { BUILD_SCRIPTS, checkBuilds, staleLibraries } from './builds';
 import { checkForUpdates } from './updates';
 import type { IPty } from '@lydell/node-pty';
 
@@ -567,7 +567,9 @@ function registerIpc() {
 			const checkout = path.resolve(studioDir, '..', '..');
 			if (app.isPackaged || !fs.existsSync(path.join(checkout, 'scripts', 'studio.sh'))) return 'This copy of Folio Studio was not built from a checkout, so there is nothing to rebuild it from.';
 			if (!bash) return `Git Bash was not found. Run scripts/studio.sh build from a bash shell in ${checkout}.`;
-			return spawnTerminal(bash, ['-c', `cd "${forward(checkout)}" && ./scripts/studio.sh build`], checkout, cols, rows, { FOLIO_STUDIO_RUNNING: '1' });
+			// Stale Unreal libraries stop the editor building, so they are rebuilt first when the patches changed.
+			const steps = [...(staleLibraries(checkout) ? ['./' + BUILD_SCRIPTS.libraries] : []), './scripts/studio.sh build'];
+			return spawnTerminal(bash, ['-c', `cd "${forward(checkout)}" && ${steps.join(' && ')}`], checkout, cols, rows, { FOLIO_STUDIO_RUNNING: '1' });
 		}
 		const script = project && BUILD_SCRIPTS[which];
 		if (!project || !script) return 'Nothing to build.';

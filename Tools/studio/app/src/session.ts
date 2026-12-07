@@ -725,6 +725,23 @@ function describeElement(id: string): string {
 	return node.tag + (firstClass ? '.' + firstClass : '');
 }
 
+/** The documents whose folio-machine names this file, by file name. */
+export async function documentsUsingMachine(machine: string): Promise<string[]> {
+	const name = basename(machine).toLowerCase();
+	const found: string[] = [];
+	for (const file of store.get().projectFiles) {
+		if (!/\.rml$/i.test(file)) continue;
+		const text = models.get(key(file))?.getValue() ?? new TextDecoder().decode((await host.readFile(file)) ?? new Uint8Array());
+		for (const attribute of text.matchAll(/\bfolio-machine\s*=\s*["']([^"']*)["']/g)) {
+			if (basename(attribute[1]).toLowerCase() === name) {
+				found.push(file);
+				break;
+			}
+		}
+	}
+	return found;
+}
+
 /** The stylesheets whose @spritesheet takes its image from this file, by file name. */
 async function spritesheetsUsing(image: string): Promise<string[]> {
 	const name = basename(image).toLowerCase();
@@ -1173,10 +1190,10 @@ export function closeFiles(paths: string[]) {
 }
 
 /** Moves a file to the trash, and closes whatever was showing it. */
-export async function deleteFile(path: string): Promise<boolean> {
+export async function deleteFile(path: string, detail = 'It is moved to the trash.'): Promise<boolean> {
 	const { project } = store.get();
 	if (!project) return false;
-	if (await ask('Delete ' + basename(path) + '?', 'It is moved to the trash.', ['Cancel', 'Delete'], 'Delete') !== 'Delete') return false;
+	if (await ask('Delete ' + basename(path) + '?', detail, ['Cancel', 'Delete'], 'Delete') !== 'Delete') return false;
 	if (!(await host.trash(path))) return false;
 
 	forgetFile(path);

@@ -331,6 +331,66 @@ def main() -> int:
             else:
                 harness.fail(f"a click on #{target} should land on #{expected}")
 
+    # --- High contrast -------------------------------------------------------------------------
+
+    # Every library component under the high-contrast theme, held to the 7:1 that theme is for.
+    print("High contrast")
+    components_doc = tests_dir / "components.rml"
+    if not components_doc.is_file():
+        harness.fail("missing components.rml")
+    else:
+        result = harness.run([str(components_doc), "--root", str(repo), "--no-assets-wanted", "--size", "1920x1080",
+                              "--theme", "high-contrast", "--a11y-contrast", "7"])
+        findings = [line for line in result.stderr.splitlines() if "W-A11Y-CONTRAST" in line]
+        if findings:
+            harness.fail(f"{len(findings)} component text(s) under 7:1 in high contrast: {findings[0]}")
+        else:
+            harness.ok("every component's text is 7:1 or better")
+
+    # --- Navigation into a scroll container ---------------------------------------------------
+
+    # From outside, a direction press enters a scroll container on its nearest visible item, rather than skipping it.
+    print("Scroll container navigation")
+    scroll_doc = tests_dir / "nav_scroll.rml"
+    if not scroll_doc.is_file():
+        harness.fail("missing nav_scroll.rml")
+    else:
+        for label, keys, expected in (("down from above enters on the first item", "down", "focus-sequence: #one"),
+                                      ("up from below enters on the nearest visible item", "click:#foot,up",
+                                       "focus-sequence: #foot,#three")):
+            result = harness.run([str(scroll_doc), "--no-assets-wanted", "--keys", keys])
+            if expected in result.stdout:
+                harness.ok(label)
+            else:
+                harness.fail(f"{label}: expected '{expected}'")
+
+    # --- Data written back and confirm presses ----------------------------------------------
+
+    # A two-way binding writes into the mock in the type the mock gave it, and confirm presses on the way
+    # down and clicks on the way up. Both are read off the text the document lays out afterwards.
+    print("Data written back")
+    write_doc = tests_dir / "data_write.rml"
+    if not write_doc.is_file():
+        harness.fail("missing data_write.rml")
+    else:
+        cases = (
+            ("a checkbox writes a bool", "click:#check", "state=on"),
+            ("and unchecks again", "click:#check,click:#check", "state=off"),
+            ("a number stays a number", "click:#add", "sum=3"),
+            ("confirm presses, releases, then clicks", "enter", "log=down up click"),
+        )
+        for index, (label, keys, expected) in enumerate(cases):
+            report = out / f"data_write.{index}.json"
+            result = harness.run([str(write_doc), "--strict", "--no-assets-wanted", "--keys", keys,
+                                  "--metrics-report", str(report)])
+            shown = laid_out_text(report) if report.is_file() else []
+            if result.returncode != 0:
+                harness.fail(f"{label}: exited {result.returncode}")
+            elif expected not in shown:
+                harness.fail(f"{label}: expected '{expected}', laid out {shown}")
+            else:
+                harness.ok(label)
+
     # --- Stylesheets -------------------------------------------------------------------------
 
     # @import, @font-face and :disabled come from RmlUi patches, so a pin moved without them would

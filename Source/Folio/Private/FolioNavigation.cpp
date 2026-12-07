@@ -295,6 +295,11 @@ namespace Folio
 		}
 	}
 
+	bool IsHeldNavigationKey(const Rml::Input::KeyIdentifier Key)
+	{
+		return Key == Rml::Input::KI_RETURN;
+	}
+
 	void FAnalogNavigator::SetAxis(const FKey& Key, const float Value)
 	{
 		if (Key == EKeys::Gamepad_LeftX || Key == EKeys::Gamepad_RightX)

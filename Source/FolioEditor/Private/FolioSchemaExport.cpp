@@ -96,21 +96,59 @@ namespace
 			&& !Property.IsA<FMapProperty>() && !Property.IsA<FSetProperty>();
 	}
 
-	TSharedRef<FJsonObject> DescribeStruct(const UScriptStruct& Struct)
+	void DescribeStruct(const UScriptStruct& Struct, const TSharedRef<FJsonObject>& Structs);
+
+	/** Describes an array, adding the struct its rows hold to Structs, and any struct a list inside those rows holds. */
+	TSharedRef<FJsonObject> DescribeArray(const FArrayProperty& Array, const TSharedRef<FJsonObject>& Structs)
 	{
+		TSharedRef<FJsonObject> Field = MakeShared<FJsonObject>();
+		Field->SetStringField(TEXT("type"), TEXT("array"));
+
+		if (const FStructProperty* Inner = CastField<FStructProperty>(Array.Inner))
+		{
+			Field->SetStringField(TEXT("of"), Inner->Struct->GetStructCPPName());
+			DescribeStruct(*Inner->Struct, Structs);
+		}
+		else
+		{
+			const FString Type = ScalarType(*Array.Inner);
+			Field->SetStringField(TEXT("of"), Type.IsEmpty() ? TEXT("string") : Type);
+		}
+
+		return Field;
+	}
+
+	void DescribeStruct(const UScriptStruct& Struct, const TSharedRef<FJsonObject>& Structs)
+	{
+		const FString Name = Struct.GetStructCPPName();
+		if (Structs->HasField(Name))
+		{
+			return;
+		}
+
+		// Claimed before the members are walked, so a struct whose rows hold more of itself stops here.
+		TSharedRef<FJsonObject> Out = MakeShared<FJsonObject>();
+		Structs->SetObjectField(Name, Out);
+
 		TSharedRef<FJsonObject> Fields = MakeShared<FJsonObject>();
 		for (TFieldIterator<FProperty> It(&Struct); It; ++It)
 		{
-			// A row's members are flat in a document, so a nested container has nothing to bind as.
-			if (!It->IsA<FArrayProperty>() && !It->IsA<FMapProperty>() && !It->IsA<FSetProperty>())
+			// A list inside a row is bound like one on the model. An array of arrays, a map or a set has no shape a document can bind.
+			if (const FArrayProperty* Array = CastField<FArrayProperty>(*It))
+			{
+				if (Array->Inner && !Array->Inner->IsA<FArrayProperty>() && !Array->Inner->IsA<FMapProperty>()
+					&& !Array->Inner->IsA<FSetProperty>())
+				{
+					Fields->SetObjectField(It->GetName(), DescribeArray(*Array, Structs));
+				}
+			}
+			else if (!It->IsA<FMapProperty>() && !It->IsA<FSetProperty>())
 			{
 				Fields->SetObjectField(It->GetName(), DescribeScalar(**It));
 			}
 		}
 
-		TSharedRef<FJsonObject> Out = MakeShared<FJsonObject>();
 		Out->SetObjectField(TEXT("fields"), Fields);
-		return Out;
 	}
 
 	/** A command's parameter as the schema writes it, or empty when a document could not pass it. */
@@ -190,20 +228,7 @@ namespace
 			TSharedPtr<FJsonObject> Field;
 			if (const FArrayProperty* Array = CastField<FArrayProperty>(Property))
 			{
-				Field = MakeShared<FJsonObject>();
-				Field->SetStringField(TEXT("type"), TEXT("array"));
-
-				if (const FStructProperty* Inner = CastField<FStructProperty>(Array->Inner))
-				{
-					const FString StructName = Inner->Struct->GetStructCPPName();
-					Field->SetStringField(TEXT("of"), StructName);
-					Structs->SetObjectField(StructName, DescribeStruct(*Inner->Struct));
-				}
-				else
-				{
-					const FString Type = ScalarType(*Array->Inner);
-					Field->SetStringField(TEXT("of"), Type.IsEmpty() ? TEXT("string") : Type);
-				}
+				Field = DescribeArray(*Array, Structs);
 			}
 			else
 			{

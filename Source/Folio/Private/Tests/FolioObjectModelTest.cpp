@@ -281,6 +281,83 @@ bool FFolioNestedRowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFolioNestedListTest, "Folio.ViewModel.NestedLists",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFolioNestedListTest::RunTest(const FString&)
+{
+	if (!FFolioModule::IsAvailable() || !FFolioModule::Get().IsRmlInitialised())
+	{
+		AddError(TEXT("RmlUi is not initialised, so no data model can be created."));
+		return false;
+	}
+
+	FScopedContext Scope("FolioTest.NestedLists");
+	if (!TestNotNull(TEXT("context"), Scope.Context))
+	{
+		return false;
+	}
+
+	TStrongObjectPtr<UFolioTestPlainModel> Plain(NewObject<UFolioTestPlainModel>());
+	FFolioTestRow& Ripley = Plain->Party.AddDefaulted_GetRef();
+	Ripley.Name = TEXT("Ripley");
+	Ripley.Slots = { { TEXT("A") }, { TEXT("B") } };
+	Ripley.Tags = { TEXT("x") };
+	FFolioTestRow& Hicks = Plain->Party.AddDefaulted_GetRef();
+	Hicks.Name = TEXT("Hicks");
+	Hicks.Slots = { { TEXT("C") } };
+
+	FFolioObjectModel Bridge;
+	if (!TestTrue(TEXT("mount"), Bridge.Mount(Scope.Context, TEXT("party"), Plain.Get(), true)))
+	{
+		return false;
+	}
+
+	Rml::ElementDocument* Document = Scope.Context->LoadDocumentFromMemory(
+		"<rml><body data-model=\"party\">"
+		"<div data-for=\"p : Party\"><span class=\"count\">{{ p.Slots.size }}</span>"
+		"<span class=\"slot\" data-for=\"s : p.Slots\">{{ p.Name }}:{{ s.Cap }}</span>"
+		"<span class=\"tag\" data-for=\"t : p.Tags\">{{ t }}</span></div>"
+		"</body></rml>");
+	if (!TestNotNull(TEXT("document"), Document))
+	{
+		return false;
+	}
+
+	const auto Texts = [&Scope, Document](const char* Class)
+	{
+		Scope.Context->Update();
+		Rml::ElementList Found;
+		Document->GetElementsByClassName(Found, Class);
+		TArray<FString> Out;
+		for (Rml::Element* Element : Found)
+		{
+			// data-for keeps its template in the tree, hidden and empty.
+			const FString Text = UTF8_TO_TCHAR(Element->GetInnerRML().c_str());
+			if (!Text.IsEmpty())
+			{
+				Out.Add(Text);
+			}
+		}
+		return FString::Join(Out, TEXT(" "));
+	};
+
+	TestEqual(TEXT("a list inside a row is iterated, each row its own"), Texts("slot"), TEXT("Ripley:A Ripley:B Hicks:C"));
+	TestEqual(TEXT("a list of scalars inside a row reads as its elements"), Texts("tag"), TEXT("x"));
+	TestEqual(TEXT("and its length is readable"), Texts("count"), TEXT("2 1"));
+
+	Plain->Party[1].Slots.Add({ TEXT("D") });
+	TestTrue(TEXT("a list inside a row growing is a change"), Bridge.Tick());
+	TestEqual(TEXT("and the new element reaches the document"), Texts("slot"), TEXT("Ripley:A Ripley:B Hicks:C Hicks:D"));
+
+	Plain->Party[0].Slots.Reset();
+	TestTrue(TEXT("emptying it is a change"), Bridge.Tick());
+	TestEqual(TEXT("and its elements leave"), Texts("slot"), TEXT("Hicks:C Hicks:D"));
+
+	Document->Close();
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFolioModelLifetimeTest, "Folio.ViewModel.Lifetime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

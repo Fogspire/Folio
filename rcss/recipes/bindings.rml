@@ -13,20 +13,20 @@
 		 * name into the space the keys needed and pushed them off the edge; anchoring says where each
 		 * column is and lets the name have whatever is left.
 		 */
-		.bind {
+		.bindings-bind {
 			position: relative;
 			display: block;
 			height: 46dp;
 			border-bottom: 1dp #2c2c38;
 		}
 
-		.bind:hover { background-color: #1e1e28; }
+		.bindings-bind:hover { background-color: #1e1e28; }
 
 		/* The action takes the slack and everything to its right is a fixed column, or a long name
 		   pushes the keys off the edge. */
 		/* Percentages, so the columns divide the row whatever the row turns out to be. Anchoring to a
 		   right edge in dp put the keys past it. */
-		.action {
+		.bindings-action {
 			position: absolute;
 			left: 2%;
 			right: 42%;
@@ -35,7 +35,7 @@
 			font-size: 0.85rem;
 		}
 
-		.cat {
+		.bindings-cat {
 			position: absolute;
 			left: 60%;
 			width: 16%;
@@ -46,7 +46,7 @@
 
 		/* Width as well as an edge: shrink-to-fit against a right edge alone did not hold the column,
 		   and the keys walked off the row. */
-		.keys {
+		.bindings-keys {
 			position: absolute;
 			left: 70%;
 			width: 26%;
@@ -54,11 +54,11 @@
 			text-align: right;
 		}
 
-		.keys .slot, .keys .reset { display: inline-block; vertical-align: middle; }
+		.bindings-keys .bindings-slot, .bindings-keys .bindings-reset { display: inline-block; vertical-align: middle; }
 
 		/* Not a flex row: a flex item does not shrink-wrap its text here, so a wide cap came out the
 		   width of a narrow one and clipped its own last letter. */
-		.slot {
+		.bindings-slot {
 			display: block;
 			width: 74dp;
 			text-align: right;
@@ -66,10 +66,10 @@
 
 		/* The keycaps are the library's, so a rebind row and a prompt agree about what a key looks
 		   like. Focusable because clicking one is how a rebind starts. */
-		.bind .pg { margin-left: 8dp; }
-		.bind .pg:focus-visible { border-color: #f0c674; }
+		.bindings-bind .pg { margin-left: 8dp; }
+		.bindings-bind .pg:focus-visible { border-color: #f0c674; }
 
-		.reset {
+		.bindings-reset {
 			tab-index: auto;
 			width: 54dp;
 			text-align: center;
@@ -80,11 +80,11 @@
 			font-size: 0.6rem;
 		}
 
-		.reset:focus-visible { border-color: #f0c674; color: #f0c674; }
+		.bindings-reset:focus-visible { border-color: #f0c674; color: #f0c674; }
 
 		/* Both overlays sit over the list rather than replacing it: the row being changed should
 		   stay visible behind the question about it. */
-		.over {
+		.bindings-over {
 			position: absolute;
 			left: 0dp;
 			top: 0dp;
@@ -97,11 +97,11 @@
 			background-color: #0b0b12d0;
 		}
 
-		.over.on { display: flex; }
+		.bindings-over.bindings-on { display: flex; }
 
-		.over .big { font-size: 1.3rem; color: #e8e8f0; margin-bottom: 8dp; }
-		.over .small { font-size: 0.7rem; color: #a8a8b8; }
-		.over .warn { color: #f0c674; }
+		.bindings-over .bindings-big { font-size: 1.3rem; color: #e8e8f0; margin-bottom: 8dp; }
+		.bindings-over .bindings-small { font-size: 0.7rem; color: #a8a8b8; }
+		.bindings-over .bindings-warn { color: #f0c674; }
 
 		/*
 		 * A screen that writes its own colours has to answer the high-contrast setting itself: the
@@ -111,9 +111,9 @@
 		@media (theme: high-contrast)
 		{
 			body { background-color: #000000; }
-			h1, .cat { color: #c6c6d2; }
-			.action, .over .big { color: #ffffff; }
-			.reset, .over .small { color: #d0d0dc; }
+			h1, .bindings-cat { color: #c6c6d2; }
+			.bindings-action, .bindings-over .bindings-big { color: #ffffff; }
+			.bindings-reset, .bindings-over .bindings-small { color: #d0d0dc; }
 		}
 	</style>
 </head>
@@ -121,40 +121,40 @@
 
 <h1>CONTROLS</h1>
 
-<div class="rows">
-	<div class="bind" data-for="row : Bindings">
-		<span class="action">{{ row.Action }}</span>
-		<span class="cat">{{ row.Category }}</span>
+<div class="bindings-rows">
+	<div class="bindings-bind" data-for="row : Bindings">
+		<span class="bindings-action">{{ row.Action }}</span>
+		<span class="bindings-cat">{{ row.Category }}</span>
 
-		<span class="keys">
-			<span class="slot">
+		<span class="bindings-keys">
+			<span class="bindings-slot">
 				<span class="pg pg-key focusable" data-if="row.PrimaryKey != ''"
 					data-event-click="Rebind(row.Mapping, row.PrimarySlot)">{{ row.PrimaryKey }}</span>
 				<span class="pg pg-unbound focusable" data-if="row.PrimaryKey == ''"
 					folio-label="Unbound, primary" data-event-click="Rebind(row.Mapping, row.PrimarySlot)">&#8212;</span>
 			</span>
-			<span class="slot">
+			<span class="bindings-slot">
 				<span class="pg pg-key focusable" data-if="row.SecondaryKey != ''"
 					data-event-click="Rebind(row.Mapping, row.SecondarySlot)">{{ row.SecondaryKey }}</span>
 				<span class="pg pg-unbound focusable" data-if="row.SecondaryKey == ''"
 					folio-label="Unbound, secondary" data-event-click="Rebind(row.Mapping, row.SecondarySlot)">&#8212;</span>
 			</span>
-			<span class="reset focusable" data-if="row.bCustomised"
+			<span class="bindings-reset focusable" data-if="row.bCustomised"
 				data-event-click="ResetBinding(row.Mapping)">reset</span>
 		</span>
 	</div>
 </div>
 
-<div class="over" data-class-on="bListening">
-	<div class="big">PRESS A KEY FOR {{ Listening }}</div>
-	<div class="small">Escape cancels</div>
+<div class="bindings-over" data-class-bindings-on="bListening">
+	<div class="bindings-big">PRESS A KEY FOR {{ Listening }}</div>
+	<div class="bindings-small">Escape cancels</div>
 </div>
 
-<div class="over" data-class-on="bConflict">
-	<div class="big warn">{{ ConflictKey }} IS ALREADY {{ ConflictWith }}</div>
-	<div class="small">
-		<span class="reset focusable" data-event-click="ConfirmConflict">rebind anyway</span>
-		<span class="reset focusable" data-event-click="CancelRebind">cancel</span>
+<div class="bindings-over" data-class-bindings-on="bConflict">
+	<div class="bindings-big bindings-warn">{{ ConflictKey }} IS ALREADY {{ ConflictWith }}</div>
+	<div class="bindings-small">
+		<span class="bindings-reset focusable" data-event-click="ConfirmConflict">rebind anyway</span>
+		<span class="bindings-reset focusable" data-event-click="CancelRebind">cancel</span>
 	</div>
 </div>
 

@@ -194,7 +194,7 @@
 .pg-square .mark u:nth-child(2) { display: none; }
 
 /* Triangle: three bars of the same length, each turned into one side. */
-.pg-triangle .mark u { width: 1em; height: 0.2em; }
+.pg-triangle .mark u { width: 1em; height: 0.2em; border-radius: 0.1em; }
 .pg-triangle .mark u:nth-child(1) { left: 0.366667em; top: 1.053333em; }
 .pg-triangle .mark u:nth-child(2) { left: 0.12em; top: 0.62em; transform: rotate(-60deg); }
 .pg-triangle .mark u:nth-child(3) { left: 0.62em; top: 0.62em; transform: rotate(60deg); }

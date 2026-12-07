@@ -55,7 +55,16 @@ Two lists because the answer usually differs: a drawn keycap beats a picture of 
 <span data-attr-class="'pg pg-' + p.Glyph.Shape">{{ p.Glyph.Cap }}</span>
 ```
 
-The mouse, the stick and the d-pad have children of their own; `rcss/recipes/prompts.rml` shows each.
+Under the PlayStation scheme (`Folio::SetPadScheme(EFolioPadScheme::PlayStation)`) a face button is drawn with its symbol instead of a letter. `Mark` is `cross`, `circle`, `square` or `triangle`, `Shape` adds the mark's class (`face pg-cross`), and the symbol is drawn from three children:
+
+```html
+<span data-attr-class="'pg pg-' + p.Glyph.Shape">
+    <span class="mark" data-if="p.Glyph.Mark != ''"><u/><u/><u/></span>
+    <span data-if="p.Glyph.Mark == ''">{{ p.Glyph.Cap }}</span>
+</span>
+```
+
+`Mark` is empty on every other pad and key, so the same markup shows the letter there. The mouse, the stick and the d-pad have children of their own; `rcss/recipes/prompts.rml` shows each.
 
 `Kind` says which won (`drawn`, `sprite` or `image`), so markup picks a branch instead of testing three fields for emptiness:
 
@@ -72,7 +81,7 @@ The mouse, the stick and the d-pad have children of their own; `rcss/recipes/pro
 If you restyle them:
 
 - **A keycap's minimum width is what holds it open.** An automatic width comes out as one side's padding plus the text, so a cap sized purely by its label runs its last letter under the border.
-- **PlayStation's marks are drawn**: cross from two bars, circle a ring, square an outline, triangle three bars each turned into one side. A letter would be wrong on that platform.
+- **PlayStation's marks are drawn**: cross from two bars, circle a ring, square an outline, triangle three bars with round ends each turned into one side. A letter would be wrong on that platform. Each mark's colour is dark enough for 3:1 against the pad.
 - **A face pad's children position against its padding box**, so a 30dp pad with a 2dp border centres on 13, not 15. Getting this wrong pushes every mark down and right by the border width.
 - **Corners beat joins.** A chevron drawn as two bars leaves a wedge where their outer corners nearly meet; drawn as a square with two borders it cannot fail to meet itself.
 

@@ -84,6 +84,13 @@ struct FFolioTestRow
 
 	UPROPERTY(BlueprintReadWrite, Category = "Folio")
 	FFolioTestGlyph Glyph;
+
+	/** A list inside the row, for the test that iterates one inside another. */
+	UPROPERTY(BlueprintReadWrite, Category = "Folio")
+	TArray<FFolioTestGlyph> Slots;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Folio")
+	TArray<FString> Tags;
 };
 
 /**

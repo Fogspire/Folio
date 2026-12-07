@@ -95,6 +95,7 @@ public:
 	 * A theme in RmlUi is per-context and matched by `@media (theme: name)`, which is the only way a
 	 * stylesheet can carry two looks at once: RCSS has no custom properties, so a theme cannot be a
 	 * swapped value. A game sets one and every document answers, including documents not loaded yet.
+	 * Setting a theme to the state it is already in does nothing.
 	 */
 	static void SetTheme(FName Theme, bool bActive);
 	static bool IsThemeActive(FName Theme);

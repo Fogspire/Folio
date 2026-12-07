@@ -73,7 +73,7 @@ A mock cannot say a string is an `FText`, that a number is an enum, what a row o
 
 | | |
 |---|---|
-| Types | `bool`, `int`, `float`, `string`, `text`, `name`, `enum` (with `enum` naming it), `array` (with `of` naming a struct or a scalar type) |
+| Types | `bool`, `int`, `float`, `string`, `text`, `name`, `enum` (with `enum` naming it), `array` (with `of` naming a struct or a scalar type). A struct's field can be an `array` too, for a list inside a row; the generator declares the inner struct first. |
 | `sample` | What the mock holds, and so what a document previews with |
 | `default` | The C++ initial value, when it should not be the type's zero |
 | `writable` | `true` makes the property `BlueprintReadWrite`, for a `data-value` that writes back |

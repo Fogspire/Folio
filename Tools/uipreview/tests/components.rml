@@ -1,0 +1,103 @@
+<rml>
+<head>
+	<title>every library component</title>
+	<link type="text/template" href="/folio/lib/lib.rml"/>
+	<style>
+		body { width: 1880dp; height: 900dp; padding: 24dp; font-family: Inter; font-size: 20dp; nav: auto; }
+		.col { display: block; float: left; width: 580dp; margin-right: 24dp; }
+		.list { height: 120dp; }
+		.panel-footer { flex-direction: column; align-items: flex-start; gap: 8dp; }
+	</style>
+</head>
+<!-- One of each component, so the contrast checks reach all of them, in the default theme and under high contrast. -->
+<body class="c-text">
+	<div class="col">
+		<div class="panel s-mb-m">
+			<div class="panel-header"><h2 class="panel-title">Panel</h2><span class="panel-subtitle">Subtitle</span></div>
+			<div class="panel-body">
+				<p class="c-text">Text</p>
+				<p class="c-muted">Muted text</p>
+				<p class="c-dim">Dim text</p>
+			</div>
+			<div class="panel-footer">
+				<div class="btn-row">
+					<button class="btn focusable">Cancel</button>
+					<button class="btn btn-primary focusable">Confirm</button>
+				</div>
+				<div class="btn-row">
+					<button class="btn btn-danger focusable">Quit</button>
+					<button class="btn btn-ghost focusable">Skip</button>
+				</div>
+			</div>
+		</div>
+		<div class="menu s-mb-m">
+			<div class="menu-title">Menu</div>
+			<div class="menu-item focusable"><span class="menu-item-label">Continue</span><span class="menu-item-hint">Chapter 3</span></div>
+			<div class="menu-item focusable is-selected"><span class="menu-item-label">Options</span></div>
+		</div>
+		<div class="list">
+			<div class="list-header"><span class="list-cell list-cell-grow">Item</span><span class="list-cell list-cell-num">Count</span></div>
+			<div class="list-row focusable"><span class="list-cell list-cell-grow">Shuriken</span><span class="list-cell list-cell-num">x3</span></div>
+			<div class="list-row focusable is-selected"><span class="list-cell list-cell-grow">Rope</span><span class="list-cell list-cell-muted">none</span></div>
+		</div>
+	</div>
+	<div class="col">
+		<div class="setting">
+			<span class="setting-label">Master volume</span>
+			<input type="range" class="slider focusable" min="0" max="100" step="1" value="70" folio-label="Master volume"/>
+			<span class="setting-value">70</span>
+		</div>
+		<div class="setting">
+			<span class="setting-label">Subtitles</span>
+			<input type="checkbox" class="toggle focusable" checked="" folio-label="Subtitles"/>
+		</div>
+		<div class="setting">
+			<span class="setting-label">Hints</span>
+			<input type="checkbox" class="check focusable" folio-label="Hints"/>
+			<span class="setting-hint">Shown on first use</span>
+		</div>
+		<div class="radio-group">
+			<input type="radio" class="radio focusable" id="q_low" name="quality" value="low" checked=""/>
+			<span class="radio-label">Low</span>
+			<input type="radio" class="radio focusable" id="q_high" name="quality" value="high"/>
+			<span class="radio-label">High</span>
+		</div>
+		<div class="segmented s-mb-m">
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="difficulty" id="d_calm" checked=""/>
+				<span class="segment-text">Calm</span>
+			</div>
+			<div class="segment">
+				<input type="radio" class="segment-hit" name="difficulty" id="d_hard"/>
+				<span class="segment-text">Hard</span>
+			</div>
+		</div>
+		<tabset class="tabs">
+			<tabs>
+				<tab class="tab focusable">Audio</tab>
+				<tab class="tab focusable">Video</tab>
+				<tab class="tab focusable">Controls</tab>
+			</tabs>
+			<panels>
+				<panel class="tab-panel"><p class="c-text">Audio settings</p></panel>
+				<panel class="tab-panel"><p class="c-text">Video settings</p></panel>
+				<panel class="tab-panel"><p class="c-text">Control settings</p></panel>
+			</panels>
+		</tabset>
+	</div>
+	<div class="col">
+		<div class="prompt-row s-mb-m">
+			<span class="prompt"><span class="pg pg-key pg-drawn">E</span><span class="pg-label">Interact</span></span>
+			<span class="prompt"><span class="pg pg-unbound pg-drawn">-</span><span class="pg-label">Unbound</span></span>
+		</div>
+		<div class="modal">
+			<div class="modal-title">Quit to desktop?</div>
+			<div class="modal-body"><p>Unsaved progress is lost.</p></div>
+			<div class="modal-actions">
+				<button class="btn focusable">Cancel</button>
+				<button class="btn btn-danger focusable">Quit</button>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

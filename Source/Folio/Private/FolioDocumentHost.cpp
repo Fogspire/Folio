@@ -104,6 +104,12 @@ void FFolioDocumentHost::SetTheme(const FName Theme, const bool bActive)
 {
 	FOLIO_RML_SCOPE();
 
+	// A settings screen applies every option on every change, and each theme switch restyles and redraws every open document.
+	if (IsThemeActive(Theme) == bActive)
+	{
+		return;
+	}
+
 	if (bActive)
 	{
 		ActiveThemes.Add(Theme);

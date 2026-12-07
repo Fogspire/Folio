@@ -70,6 +70,7 @@ public:
 	};
 
 	struct FLeaf;
+	struct FArrayField;
 
 	/** One bound property, and the copy of it RmlUi holds the address of. */
 	struct FField
@@ -96,7 +97,7 @@ public:
 		TArray<TUniquePtr<FLeaf>> Members;
 	};
 
-	/** One value inside one element of a bound array. Read only: markup cannot write into a TArray. */
+	/** One value inside one element of a bound array, or inside a struct. Read only: markup cannot write into a TArray. */
 	struct FLeaf
 	{
 		FProperty* Property = nullptr;
@@ -108,6 +109,9 @@ public:
 		 * else. The struct as a whole still reads as its exported text.
 		 */
 		TArray<TUniquePtr<FLeaf>> Members;
+
+		/** Set when the member is itself a TArray, so `data-for="item : Row.Items"` iterates it inside a row. */
+		TUniquePtr<FArrayField> List;
 	};
 
 	/** One element of a bound array: a bag of members, or a single value. */
@@ -118,7 +122,7 @@ public:
 	};
 
 	/**
-	 * One bound TArray, mirrored element by element.
+	 * One bound TArray, mirrored element by element: a property of the source, or a member inside a row or struct.
 	 *
 	 * The member list is resolved once from the inner property's type rather than per element, which
 	 * is what makes `{{ Row.Name }}` resolve without a registered struct. For an array of objects that
@@ -136,6 +140,9 @@ public:
 		FValue::EKind ScalarKind = FValue::EKind::String;
 
 		TArray<TUniquePtr<FRow>> Rows;
+
+		/** How deep the rows' members sit, so nested structs and lists stop at the same limit wherever they start. */
+		int32 Depth = 1;
 
 		FDelegateHandle Notification;
 		UE::FieldNotification::FFieldId FieldId;
@@ -176,9 +183,6 @@ private:
 	 * rebuild its children rather than reuse them against stale values.
 	 */
 	bool Refresh(FArrayField& Field);
-
-	/** Builds the mirrors for one element, from the member list the array resolved at mount. */
-	TUniquePtr<FRow> MakeRow(const FArrayField& Field) const;
 
 	/**
 	 * Writes a value from markup back through the property to the source object.

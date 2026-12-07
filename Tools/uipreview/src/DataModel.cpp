@@ -5,6 +5,7 @@
 
 #include <RmlUi/Core/Context.h>
 
+#include <cmath>
 #include <fstream>
 
 using ordered_json = nlohmann::ordered_json;
@@ -16,6 +17,49 @@ namespace {
 class JsonScalarDefinition;
 class JsonArrayDefinition;
 class JsonStructDefinition;
+
+/** Matches MaxLeafDepth in the engine's FolioObjectModel.cpp: how far below a bound property a view model is mirrored. */
+constexpr int kViewModelDepth = 4;
+
+/**
+ * Finds what a mock holds that no view model can: an array directly inside an array, which has no UPROPERTY
+ * form, and members deeper than the engine mirrors. Both render here from the mock and are empty in the game.
+ */
+void FindUnbindable(const ordered_json& node, const std::string& path, int depth, bool in_array, std::vector<std::string>& out)
+{
+	if (out.size() >= 4)
+		return;
+
+	if (node.is_array())
+	{
+		if (in_array)
+		{
+			out.push_back("'" + path + "' is an array inside an array, which a view model cannot hold (TArray<TArray<>> is not a UPROPERTY)");
+			return;
+		}
+
+		// An element sits at its array's depth; its members are one below.
+		if (depth < kViewModelDepth)
+		{
+			for (size_t index = 0; index < node.size(); ++index)
+				FindUnbindable(node[index], path + "[" + std::to_string(index) + "]", depth, true, out);
+			return;
+		}
+	}
+
+	if (depth > kViewModelDepth || (node.is_array() && depth >= kViewModelDepth))
+	{
+		out.push_back("'" + path + "' is nested deeper than the engine binds a view model (" + std::to_string(kViewModelDepth)
+			+ " levels of structs and lists below a property)");
+		return;
+	}
+
+	if (node.is_object())
+	{
+		for (const auto& entry : node.items())
+			FindUnbindable(entry.value(), path.empty() ? entry.key() : path + "." + entry.key(), path.empty() ? 0 : depth + 1, false, out);
+	}
+}
 
 } // namespace
 
@@ -58,8 +102,55 @@ public:
 
 		bool Set(void* ptr, const Rml::Variant& variant) override
 		{
-			*static_cast<ordered_json*>(ptr) = variant.Get<Rml::String>();
+			ordered_json& node = *static_cast<ordered_json*>(ptr);
+			node = Written(node, variant);
 			return true;
+		}
+
+		/**
+		 * The value a write leaves, in the JSON type the mock already gave it.
+		 *
+		 * A checkbox writes a bool and a number field may write text, and stored as text either one comes back
+		 * wrong: a "false" string is truthy, and `+` joins strings rather than adding them. A node with no type
+		 * yet takes the variant's.
+		 */
+		static ordered_json Written(const ordered_json& node, const Rml::Variant& variant)
+		{
+			if (node.is_boolean())
+				return variant.Get<bool>();
+
+			if (node.is_number())
+			{
+				double number = 0.0;
+				// Text that does not read as a number is kept as typed rather than becoming 0.
+				if (variant.GetInto(number))
+					return Number(number);
+				return variant.Get<Rml::String>();
+			}
+
+			if (node.is_string())
+				return variant.Get<Rml::String>();
+
+			switch (variant.GetType())
+			{
+			case Rml::Variant::BOOL: return variant.Get<bool>();
+			case Rml::Variant::BYTE:
+			case Rml::Variant::INT:
+			case Rml::Variant::INT64:
+			case Rml::Variant::UINT:
+			case Rml::Variant::UINT64:
+			case Rml::Variant::FLOAT:
+			case Rml::Variant::DOUBLE: return Number(variant.Get<double>());
+			default: return variant.Get<Rml::String>();
+			}
+		}
+
+		/** A whole number stays an integer, so a count still reads "3" rather than "3.000000". */
+		static ordered_json Number(const double number)
+		{
+			if (std::floor(number) == number && std::fabs(number) < 9.0e15)
+				return (long long)number;
+			return number;
 		}
 	};
 
@@ -193,6 +284,11 @@ bool JsonDataModel::Mount(Rml::Context* context, const std::string& model_name, 
 		return false;
 	}
 	Folio::RegisterPathTransforms(constructor);
+
+	std::vector<std::string> unbindable;
+	FindUnbindable(parsed, "", 0, false, unbindable);
+	for (const std::string& problem : unbindable)
+		diagnostics.Report(Severity::Warning, "W-DATA-SHAPE", problem + ": it shows here from the mock and is empty in the game");
 
 	// Documents are expected to be able to bind run information regardless of what the mock
 	// file happens to contain, and a slot cannot be added once the model is built.

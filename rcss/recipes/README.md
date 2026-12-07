@@ -55,4 +55,5 @@ What they demonstrate, worth keeping when everything visible changes:
 - **Something is focused on arrival.** A fresh document focuses nothing, and the first direction press then finds the first tabbable element in document order, which for a dialog is the content behind it. `autofocus` is what makes a screen reachable on a controller.
 - **The safe action is the focused one.** A player mashing confirm should cancel, not delete.
 - **`data-loc` on every string**, so a screen can be translated.
+- **Its own classes start with its file name.** `stamina_wheel.rml` owns `.stamina-wheel` and `.stamina-wheel-*`, so a copied recipe never shares a class with the component library and neither restyles the other. A library class is restyled only inside one of the recipe's own elements, as in `.bindings-bind .pg`. Keep the prefix when you copy a recipe, or swap it for your screen's. `scripts/check_recipes.sh` fails a recipe that breaks either rule.
 - **No literal colours.** Everything comes from the theme, so a recipe follows `folio.Theme` like the rest of the library.

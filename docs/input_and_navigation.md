@@ -7,7 +7,7 @@ Keyboard, gamepad and mouse all work with no setup. A document never learns what
 | Arrow keys, **WASD**, **IJKL** | up, down, left, right |
 | D-pad, and either stick pushed to its extreme | the same four |
 | Either analog stick, held | repeats: 0.5 deadzone, 0.4s before the first repeat, 0.12s after |
-| `Enter`, numpad `Enter`, `Space`, gamepad **confirm** face button | activate the focused element |
+| `Enter`, numpad `Enter`, `Space`, gamepad **confirm** face button | press the focused element on the way down, click it on the way up |
 | `Escape`, the other face button | back |
 | `Tab`, either shoulder | tab order (focus, not a tabset's tabs: see **[tabsets](form_controls.md#switching-tabs)**) |
 
@@ -41,7 +41,13 @@ Three `tab-index: auto` items inside a `.list { nav: vertical; }` container navi
 
 `<button>` is not a button. Only `body`, `img`, `handle`, the form controls, `progress` and `tabset` are real element types; everything else, including `button`, is a generic element with no focus behaviour until it gets `tab-index: auto`. See **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** §11.
 
-**Enter, numpad Enter and Space on a focused element synthesise a click.** Do not add a separate keydown path for activation.
+**Enter, numpad Enter, Space and the gamepad's confirm button press a focused element like a mouse button.** The element gets `mousedown` and `:active` when the key goes down, then `mouseup` and `click` when it comes up, so `data-event-click` works for every device and a hold works too:
+
+```html
+<button class="btn focusable" data-event-mousedown="StartHold" data-event-mouseup="EndHold" data-event-click="Craft">Craft</button>
+```
+
+A held key's repeats are not more presses. Moving focus away while the key is down cancels the click, like dragging the pointer off a button, but `mouseup` still arrives and the hold ends. Do not add a separate keydown path for activation.
 
 ## `nav` values
 
@@ -60,6 +66,8 @@ Three `tab-index: auto` items inside a `.list { nav: vertical; }` container navi
 ## Two traps worth knowing before you hit them
 
 **Focus will not leave a region.** The spatial search starts from the focused element's **nearest scroll container**, and any element whose `overflow` is not `visible` on either axis is one. An incidental `overflow: hidden` on a layout wrapper confines focus, and it reads as a navigation bug. **Look for `overflow` first.**
+
+**Focus does enter a region.** From outside, a scroll container is one target, measured by its own box. Pressing towards it focuses the nearest focusable element in its visible part, or the first one that way when none is in view, and scrolls it into view. See [scrolling](scrolling.md#entering-and-leaving).
 
 **A modal is only half-trapped by that.** `overflow: hidden` keeps navigation inside the dialog once focus is there, but nothing puts it there. A fresh document has nothing focused, and the first direction press runs the *document's* `nav`, which takes the first tabbable element in document order: the content behind the dialog.
 

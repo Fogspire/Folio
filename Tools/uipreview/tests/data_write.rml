@@ -1,0 +1,22 @@
+<rml>
+<head>
+	<title>data written back</title>
+	<style>
+		body { font-family: Roboto; font-size: 18dp; color: #fff; background-color: #202028; }
+		input, button { display: block; width: 120dp; height: 32dp; tab-index: auto; border-width: 2dp; border-color: #00000000; }
+		input:focus-visible, button:focus-visible { border-color: #f0c674; }
+	</style>
+</head>
+<body data-model="write">
+	<!-- Each write must keep the mock's JSON type: a bool stays a bool, a number stays a number. -->
+	<input type="checkbox" id="check" data-checked="bOn" folio-label="On"/>
+	<p id="state">state={{ bOn ? 'on' : 'off' }}</p>
+	<button id="add" data-event-click="Count = Count + 1" folio-label="Add">Add</button>
+	<p id="sum">sum={{ Count + 1 }}</p>
+	<p id="name">name={{ Name }}</p>
+	<!-- Confirm presses on the way down and clicks on the way up, as a mouse button does. -->
+	<button id="hold" autofocus data-event-mousedown="Log = Log + 'down '" data-event-mouseup="Log = Log + 'up '"
+		data-event-click="Log = Log + 'click'" folio-label="Hold">Hold</button>
+	<p id="log">log={{ Log }}</p>
+</body>
+</rml>

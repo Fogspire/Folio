@@ -207,6 +207,26 @@ def schema_parameter(declaration: str, problems: list[str], command: str) -> str
     return f"{SCHEMA_TYPES[kind][1] if kind in SCHEMA_TYPES else kind} {name}"
 
 
+def struct_order(structs: dict) -> list[str]:
+    """Structs with the ones a row's list holds first, since C++ needs a struct declared before a TArray of it."""
+    ordered: list[str] = []
+    visiting: set[str] = set()
+
+    def visit(name: str) -> None:
+        if name in ordered or name in visiting:
+            return
+        visiting.add(name)
+        for field in structs[name].get("fields", {}).values():
+            if field.get("type") == "array" and field.get("of") in structs:
+                visit(field["of"])
+        visiting.discard(name)
+        ordered.append(name)
+
+    for name in structs:
+        visit(name)
+    return ordered
+
+
 def documented(lines: list[str], doc: str | None, indent: str) -> None:
     if doc:
         lines.append(f"{indent}/** {doc} */")
@@ -235,7 +255,9 @@ def generate_from_schema(schema: dict, schema_name: str, api: str) -> tuple[str,
     out += [f'#include "{include}"' for include in schema.get("includes", [])]
     out += ["", f'#include "{base_name[1:]}.generated.h"', ""]
 
-    for struct_name, struct in schema.get("structs", {}).items():
+    structs = schema.get("structs", {})
+    for struct_name in struct_order(structs):
+        struct = structs[struct_name]
         out += [
             f"/** One row of an array in the '{model}' model. */",
             "USTRUCT(BlueprintType)",

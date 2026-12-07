@@ -78,11 +78,20 @@ struct FFolioGlyph
 
 	/**
 	 * Which drawn shape the key is, as the class after `pg-` that draws it: `key`, `face`, `bumper`,
-	 * `trigger`, `dpad`, `stick`, or `mouse` followed by the button, as in `mouse left`. A drawn prompt
-	 * can then be one element, `data-attr-class="'pg pg-' + p.Glyph.Shape"`, rather than a branch per shape.
+	 * `trigger`, `dpad`, `stick`, or `mouse` followed by the button, as in `mouse left`. A PlayStation face
+	 * button adds its mark's class, as in `face pg-cross`. A drawn prompt can then be one element,
+	 * `data-attr-class="'pg pg-' + p.Glyph.Shape"`, rather than a branch per shape.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Folio")
 	FString Shape;
+
+	/**
+	 * The symbol a face button is drawn with instead of its Cap: `cross`, `circle`, `square` or `triangle`
+	 * under the PlayStation scheme, empty for everything else. The symbol needs the `.mark` children the
+	 * stylesheet draws it from, so markup shows them when this is set and the Cap when it is not.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Folio")
+	FString Mark;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Folio")
 	FString Sprite;
@@ -135,4 +144,7 @@ namespace Folio
 
 	/** Which drawn shape a key is. See FFolioGlyph::Shape. */
 	FOLIO_API FString ShapeFor(const FKey& Key);
+
+	/** The drawn symbol a face button carries under the current pad scheme, or empty. See FFolioGlyph::Mark. */
+	FOLIO_API FString MarkFor(const FKey& Key);
 }

@@ -25,14 +25,14 @@
 			gap: 30dp;
 		}
 
-		.row { display: flex; flex-direction: row; align-items: center; gap: 26dp; }
-		.cap { font-size: 0.75rem; color: #9a9aa8; width: 160dp; }
-		.note { font-size: 0.75rem; color: #9a9aa8; }
+		.circle-row { display: flex; flex-direction: row; align-items: center; gap: 26dp; }
+		.circle-cap { font-size: 0.75rem; color: #9a9aa8; width: 160dp; }
+		.circle-note { font-size: 0.75rem; color: #9a9aa8; }
 
 		/* --- Circles ---------------------------------------------------------------- */
 
 		/* Square, radius past half, nothing touching the size. */
-		.disc {
+		.circle-disc {
 			width: 64dp;
 			height: 64dp;
 			background-color: #e8e8f0;
@@ -40,11 +40,11 @@
 		}
 
 		/* A shadow follows the same radii, so a hard offset under a circle is a circle. */
-		.disc.dropped { box-shadow: #0000008c 0dp 5dp 0dp; }
+		.circle-disc.circle-dropped { box-shadow: #0000008c 0dp 5dp 0dp; }
 
 		/* A border makes it a ring. `box-sizing: border-box` keeps the border inside the 64dp, so
 		   the shape does not grow when the outline gets thicker. */
-		.ring {
+		.circle-ring {
 			width: 64dp;
 			height: 64dp;
 			box-sizing: border-box;
@@ -54,7 +54,7 @@
 
 		/* Filled, outlined, and with a glyph centred by line-height rather than by padding. The
 		   line box is the inner height: 64 - 2 * 3. */
-		.button {
+		.circle-button {
 			width: 64dp;
 			height: 64dp;
 			box-sizing: border-box;
@@ -71,7 +71,7 @@
 
 		/* Padding. The box is 64 + 24 wide and 64 tall, so the radius clamps to 32 and the long
 		   sides stay straight: a capsule, whether or not one was wanted. */
-		.padded {
+		.circle-padded {
 			width: 64dp;
 			height: 64dp;
 			padding: 0dp 12dp;
@@ -80,7 +80,7 @@
 		}
 
 		/* An automatic width, which is the same mistake arriving from the content instead. */
-		.auto {
+		.circle-auto {
 			width: auto;
 			min-width: 64dp;
 			height: 64dp;
@@ -95,7 +95,7 @@
 
 		/* A capsule is the same rule with a width on it: the radius clamps to half the height and
 		   every pixel of the long sides is straight because there is nothing left to curve. */
-		.capsule {
+		.circle-capsule {
 			width: 150dp;
 			height: 40dp;
 			background-color: #e8e8f0;
@@ -108,7 +108,7 @@
 
 		/* Clipping a child to the curve needs `overflow` on the round element itself, and the child
 		   has to be in flow: overflow does not clip an absolutely positioned one. */
-		.masked {
+		.circle-masked {
 			width: 64dp;
 			height: 64dp;
 			border-radius: 200dp;
@@ -116,31 +116,31 @@
 			background-color: #0c0c12;
 		}
 
-		.masked .art { display: block; width: 64dp; height: 64dp; background-color: #7ad97a; }
+		.circle-masked .circle-art { display: block; width: 64dp; height: 64dp; background-color: #7ad97a; }
 	</style>
 </head>
 <body>
-	<div class="row">
-		<span class="cap" data-loc>Circle, ring, button</span>
-		<div class="disc"/>
-		<div class="disc dropped"/>
-		<div class="ring"/>
-		<div class="button" data-noloc>A</div>
-		<span class="note" data-loc>Square box, radius past half.</span>
+	<div class="circle-row">
+		<span class="circle-cap" data-loc>Circle, ring, button</span>
+		<div class="circle-disc"/>
+		<div class="circle-disc circle-dropped"/>
+		<div class="circle-ring"/>
+		<div class="circle-button" data-noloc>A</div>
+		<span class="circle-note" data-loc>Square box, radius past half.</span>
 	</div>
 
-	<div class="row">
-		<span class="cap" data-loc>Not circles</span>
-		<div class="padded"/>
-		<div class="auto" data-noloc>LSHIFT</div>
-		<span class="note" data-loc>Padding and an automatic width both make the box wider than it is tall.</span>
+	<div class="circle-row">
+		<span class="circle-cap" data-loc>Not circles</span>
+		<div class="circle-padded"/>
+		<div class="circle-auto" data-noloc>LSHIFT</div>
+		<span class="circle-note" data-loc>Padding and an automatic width both make the box wider than it is tall.</span>
 	</div>
 
-	<div class="row">
-		<span class="cap" data-loc>Capsule and mask</span>
-		<div class="capsule" data-loc>Capsule</div>
-		<div class="masked"><div class="art"/></div>
-		<span class="note" data-loc>Same rule. Clipping needs overflow on the round element.</span>
+	<div class="circle-row">
+		<span class="circle-cap" data-loc>Capsule and mask</span>
+		<div class="circle-capsule" data-loc>Capsule</div>
+		<div class="circle-masked"><div class="circle-art"/></div>
+		<span class="circle-note" data-loc>Same rule. Clipping needs overflow on the round element.</span>
 	</div>
 </body>
 </rml>

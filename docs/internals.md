@@ -229,6 +229,8 @@ Each top-level key therefore gets its own heap slot (`map<string, unique_ptr<ord
 
 **Keys that appear only after the model is constructed cannot be bound**, since the constructor is gone. A reload that introduces a new top-level key needs a document rebuild.
 
+**A write keeps the value's JSON type.** A checkbox writes a bool and a text field writes a string, and stored as text a `false` reads as truthy and `+` joins numbers as strings. Both JSON models write a bool into a bool, a number into a number, and anything into a string as a string. Text written into a number that does not parse stays text, and a value with no type yet takes the written one. The two are the preview's `JsonDataModel`, which Studio's WebAssembly build shares, and the engine's `FFolioDataModel`. The engine model binds each node by the slot that holds it, so a write replaces the value in its parent rather than mutating an immutable `FJsonValue`.
+
 `VariableDefinition::ReflectMemberNames()` takes no node pointer, so member names cannot be reflected per node. The debugger's data-model viewer will not list JSON object members.
 
 ## Screenshots from a hidden window
@@ -556,6 +558,8 @@ The larger axis wins, so a diagonal push means one direction rather than two, in
 The navigator is reset on focus loss: a stick held while focus moves elsewhere would otherwise keep repeating into a document that is no longer in front.
 
 Navigation keys are sent down **and up** together. RmlUi navigates on the press, but an element left believing a key is still held misbehaves the next time that key arrives.
+
+**Confirm is the exception.** Patch 0012 makes RmlUi press the focused element on `KI_RETURN` down (`mousedown`, `:active`) and click it on the matching up, so a confirm that went down and up at once could never be held. The canvas sends a pad's confirm down on the press and keeps the button in `HeldNavigation` until its release, which sends the up; `Folio::IsHeldNavigationKey` names the key that works this way. RmlUi has no notion of key repeat, so the patch treats a second keydown on the element it already pressed as a repeat. Focus loss drops a held confirm without sending its up, because the up would click.
 
 ## Dev tooling is compiled out of Shipping, except one UCLASS
 

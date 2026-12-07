@@ -29,14 +29,14 @@
 			justify-content: flex-end;
 		}
 
-		.box {
+		.dialogue-box {
 			width: 100%;
 			box-sizing: border-box;
 			border: 1dp #3a3a48;
 			border-radius: 10dp;
 		}
 
-		.speaker { margin-bottom: 6dp; }
+		.dialogue-speaker { margin-bottom: 6dp; }
 
 		/*
 		 * How this game's dialogue reads. Every line inherits it, so this is the only place the
@@ -46,7 +46,7 @@
 		 * reads flat however well written the line is, and a beat after a full stop is most of what
 		 * makes it sound like someone talking.
 		 */
-		.line {
+		.dialogue-line {
 			reveal: typewriter;
 			reveal-rate: 45;
 			reveal-fade: 0.08;
@@ -56,25 +56,25 @@
 		}
 
 		/* Nothing until the line has finished saying itself. */
-		.continue {
+		.dialogue-continue {
 			margin-top: 12dp;
 			text-align: right;
 			opacity: 0;
 			transition: opacity 0.2s cubic-out;
 		}
 
-		.line.is-revealed ~ .continue { opacity: 1; }
+		.dialogue-line.is-revealed ~ .dialogue-continue { opacity: 1; }
 	</style>
 </head>
 
 <body class="screen s-pad-xl">
-	<div class="box c-surface s-pad-l e-2">
-		<div class="speaker t-label c-accent" data-loc="speaker">Kaede</div>
+	<div class="dialogue-box c-surface s-pad-l e-2">
+		<div class="dialogue-speaker t-label c-accent" data-loc="speaker">Kaede</div>
 
-		<text class="line t-body c-text" data-loc="line_1">You <angry>must</> go to the
+		<text class="dialogue-line t-body c-text" data-loc="line_1">You <angry>must</> go to the
 			{tag:Place.Mountain.Temple}, I{delay:0.2}...{/} think?</text>
 
-		<div class="continue t-caption c-dim" data-loc="continue">Continue</div>
+		<div class="dialogue-continue t-caption c-dim" data-loc="continue">Continue</div>
 	</div>
 </body>
 </rml>

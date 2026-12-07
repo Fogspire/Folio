@@ -214,7 +214,7 @@ Switch the canvas to **Play** and press the arrow keys. Focus moves to the skill
 ## Making it yours
 
 - **An icon instead of the rank:** add a `BlueprintReadOnly` `FString Icon` to `FSkillNode` and put `<img data-attr-sprite="n.Icon"/>` in the node. See **[images](../images.md)**.
-- **A bigger tree:** add 96dp to `.tree`'s `width` per column and to its `height` per row.
+- **A bigger tree:** add 96dp to `.skill-tree-grid`'s `width` per column and to its `height` per row.
 - **Cost per rank:** set each node's `Cost` from its `Rank` at the top of `Refresh`.
 
 ## Where to go next

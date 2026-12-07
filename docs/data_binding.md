@@ -187,6 +187,46 @@ Arrays are read only. An element is mirrored, so a write would land on the copy;
 
 Nothing needs registering per struct: the member list is resolved once at mount from the inner property's type.
 
+### A list inside a row
+
+A `TArray` inside a row's struct is a list of its own, and a second `data-for` iterates it through the outer alias. A crafting screen's recipes, each with its ingredients:
+
+```cpp
+USTRUCT(BlueprintType)
+struct FCraftIngredient
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Crafting") FText Item;
+    UPROPERTY(BlueprintReadOnly, Category = "Crafting") int32 Have = 0;
+    UPROPERTY(BlueprintReadOnly, Category = "Crafting") int32 Need = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FCraftRecipe
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Crafting") FText Name;
+    UPROPERTY(BlueprintReadOnly, Category = "Crafting") TArray<FCraftIngredient> Ingredients;
+};
+
+UPROPERTY(BlueprintReadOnly, Category = "Crafting")
+TArray<FCraftRecipe> Recipes;
+```
+
+```html
+<div class="recipe" data-for="recipe : Recipes">
+    <span class="name">{{ recipe.Name }}</span>
+    <span class="need" data-for="part : recipe.Ingredients">{{ part.Item }} {{ part.Have }}/{{ part.Need }}</span>
+    <span data-if="recipe.Ingredients.size == 0">Nothing needed</span>
+</div>
+```
+
+The inner list has the same three element types as the outer one, and `.size` too. A change to an inner list (an ingredient added, a count moving) is a change to the outer array, so a notification on `Recipes` or a polled source updates both. Lists nest as far as structs do: four levels below the bound property, counting each struct and each list.
+
+**A nested list the preview shows but the game leaves empty.** A shape no `UPROPERTY` can hold renders from the mock and is empty in the engine: an array directly inside an array (`TArray<TArray<>>` is not a property), or anything more than four levels down. The preview warns about both as `W-DATA-SHAPE` when it mounts the mock.
+
 ## If it does not work
 
 - **`{{ braces }}` shown literally.** Nothing is bound to that model name, and no mock file was found. Check the name matches `data-model` exactly, and the log for `nothing is bound`.

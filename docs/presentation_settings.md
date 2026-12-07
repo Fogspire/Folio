@@ -10,7 +10,7 @@ UFolioAccessibilityLibrary::SetReducedMotion(true);
 UFolioAccessibilityLibrary::SetHighContrast(true);
 ```
 
-These change how a screen looks and nothing about what it means. All are global, reach documents opened afterwards, and are off by default and never inferred from the operating system. [Screen effects](#screen-effects) and [text speed](#text-speed) are set the same way.
+These change how a screen looks and nothing about what it means. All are global, reach documents opened afterwards, and are off by default and never inferred from the operating system. Setting one to the value it already has does nothing. A settings screen can apply all its options whenever one changes. [Screen effects](#screen-effects) and [text speed](#text-speed) are set the same way.
 
 `folio.Accessibility.TextScale`, `.ReducedMotion` and `.HighContrast` do the same from the console.
 
@@ -71,7 +71,7 @@ A shader decorator has no clock of its own; it moves only through a stylesheet a
 
 ## High contrast
 
-`rcss/themes/default.rcss` carries a `high-contrast` block. The focus ring gains width as well as contrast, since a 2dp ring is often invisible to the players who need this, and disabled controls stop relying on opacity alone.
+`rcss/themes/default.rcss` has a `high-contrast` block that holds every library component's text to 7:1, including resting tabs, segment and radio labels, and disabled text. The focus ring gains width as well as contrast, since a 2dp ring is often invisible to the players who need this, and disabled controls stop relying on opacity alone. `scripts/verify.sh` checks the components at 7:1 in `Tools/uipreview/tests/components.rml`.
 
 A screen that writes its own colours has to answer the setting itself, because a theme cannot reach a rule inside a document's own `<style>`:
 

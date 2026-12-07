@@ -40,6 +40,15 @@ namespace Folio
 	 */
 	Rml::Input::KeyIdentifier ToNavigationKey(const FKey& Key, int32& OutExtraModifiers);
 
+	/**
+	 * Whether a navigation key stays down for as long as its button does, rather than going down and up on the press.
+	 *
+	 * Only confirm. RmlUi presses the focused element on its keydown and clicks it on its keyup, as a mouse button
+	 * does, so a pad can hold a button that reacts to mousedown and mouseup. Directions, back and tabbing act on the
+	 * press and are released at once.
+	 */
+	bool IsHeldNavigationKey(Rml::Input::KeyIdentifier Key);
+
 	/** What a key means, bindings first and then the built-in schemes. */
 	EFolioNavAction ActionForKey(const FKey& Key);
 

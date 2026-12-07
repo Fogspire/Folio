@@ -30,7 +30,7 @@
 		draws what the model says.
 
 		Cells are 96dp apart and a node is 64dp, so a node's centre is X * 96 + 32. Change the pitch
-		in .node, .tree and the link expression together. The gap between nodes is what lets
+		in .skill-tree-node, .skill-tree-grid and the link expression together. The gap between nodes is what lets
 		spatial navigation pick the node straight below rather than a diagonal neighbour.
 	-->
 	<link type="text/template" href="/folio/lib/lib.rml"/>
@@ -38,10 +38,10 @@
 	<style>
 		body { justify-content: center; align-items: center; }
 
-		.skills { display: flex; flex-direction: row; align-items: flex-start; }
+		.skill-tree { display: flex; flex-direction: row; align-items: flex-start; }
 
 		/* Three columns and three rows of cells. Add 96dp per extra column or row. */
-		.tree
+		.skill-tree-grid
 		{
 			position: relative;
 			width: 256dp;
@@ -49,7 +49,7 @@
 			margin-right: 48dp;
 		}
 
-		.link
+		.skill-tree-link
 		{
 			position: absolute;
 			left: 0;
@@ -59,7 +59,7 @@
 			path-width: 3dp;
 		}
 
-		.node
+		.skill-tree-node
 		{
 			position: absolute;
 			width: 64dp;
@@ -74,22 +74,22 @@
 		}
 
 		/* The theme's focus ring matches an owned node's fill, so focus also scales the node up. */
-		.node:focus-visible { transform: scale(1.12); }
+		.skill-tree-node:focus-visible { transform: scale(1.12); }
 
-		.details { width: 300dp; }
-		.points  { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16dp; }
-		.details-line { margin-top: 8dp; }
+		.skill-tree-details { width: 300dp; }
+		.skill-tree-points  { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16dp; }
+		.skill-tree-details-line { margin-top: 8dp; }
 	</style>
 </head>
 
 <body class="screen s-pad-xl" data-model="skill_tree">
-	<div class="skills">
-		<div class="tree">
-			<path class="link c-dim" data-for="l : SkillLinks"
+	<div class="skill-tree">
+		<div class="skill-tree-grid">
+			<path class="skill-tree-link c-dim" data-for="l : SkillLinks"
 				data-class-c-accent="l.bLit"
 				data-attr-d="'M ' + (l.X1 * 96 + 32) + ' ' + (l.Y1 * 96 + 32) + ' L ' + (l.X2 * 96 + 32) + ' ' + (l.Y2 * 96 + 32)"></path>
 
-			<div class="node focusable c-text" data-for="n : Skills" autofocus
+			<div class="skill-tree-node focusable c-text" data-for="n : Skills" autofocus
 				data-attr-folio-label="n.Name"
 				data-class-c-raised="!n.bLocked"
 				data-class-c-sunken="n.bLocked"
@@ -105,16 +105,16 @@
 			</div>
 		</div>
 
-		<div class="details panel">
+		<div class="skill-tree-details panel">
 			<div class="panel-body">
-				<div class="points">
+				<div class="skill-tree-points">
 					<span class="t-caption c-dim" data-loc="skills_points">Points</span>
 					<span class="t-title t-numeric c-text">{{ SkillPoints }}</span>
 				</div>
 				<div class="t-heading c-text">{{ SelectedName }}</div>
-				<div class="details-line t-body c-muted">{{ SelectedText }}</div>
-				<div class="details-line t-label c-danger" data-if="SelectedNeeds != ''">{{ SelectedNeeds }}</div>
-				<div class="details-line t-label c-accent" data-if="SelectedCost &gt; 0">
+				<div class="skill-tree-details-line t-body c-muted">{{ SelectedText }}</div>
+				<div class="skill-tree-details-line t-label c-danger" data-if="SelectedNeeds != ''">{{ SelectedNeeds }}</div>
+				<div class="skill-tree-details-line t-label c-accent" data-if="SelectedCost &gt; 0">
 					<span data-loc="skills_cost">Cost</span> <span class="t-numeric">{{ SelectedCost }}</span>
 				</div>
 			</div>

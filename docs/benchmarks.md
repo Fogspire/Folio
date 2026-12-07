@@ -19,7 +19,16 @@ Game thread milliseconds per frame above an empty viewport, the median of 3 runs
 - Global invalidation doesn't help a busy Folio screen, because Folio redraws a document when any part of it changes.
 - Folio hands Slate one element per document and draws it on the render thread. The busy party frames cost 0.005 ms of render thread against UMG's 0.027, and 0.034 ms of GPU against 0.008.
 
-Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a `UUserWidget` built in C++ in `Tools/bench/Host/Source/FolioBench/BenchScreens.cpp` with the same layout, colours and text. The UMG party frames move their bars with render transforms and set a text only when it changes. The Folio party frames bind their values through a data model and run the recipe's 0.15 s transition on the health bar.
+Each Folio screen is a shipped recipe in `rcss/recipes`, and each UMG twin is a `UUserWidget` built in C++ in `Tools/bench/Host/Source/FolioBench/BenchScreens.cpp` with the same layout, colours and text. The UMG party frames move their bars with render transforms and set a text only when it changes. The Folio party frames bind their values through a data model and run the recipe's 0.15 s transition on the health and resource bars.
+
+The animation is not where the difference comes from. A second UMG twin eases its bars over 0.15 s the same way, restarting from the shown value each time the target moves, and the Folio recipe can drop its transition with the reduced-motion theme. Measured together in one session, median of 3 runs at 1920x1080:
+
+| Party frames | Folio (ms) | UMG (ms) | UMG, global invalidation (ms) |
+|---|---|---|---|
+| Bars set to each new value | 0.702 | 0.497 | 0.242 |
+| Bars easing over 0.15 s | 0.667 | 0.444 | 0.236 |
+
+The UMG twin steps its tween in the per-frame update it already has. A `UWidgetAnimation` is not measured, because it plays authored keys and cannot follow a value that changes every frame.
 
 ### Nameplates
 

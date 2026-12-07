@@ -206,7 +206,7 @@ namespace FolioBench
 		else if (Case.StartsWith(TEXT("umg_party")))
 		{
 			UBenchUmgParty* Widget = AddScreen<UBenchUmgParty>();
-			Widget->Setup(MakeParty());
+			Widget->Setup(MakeParty(), Case.Contains(TEXT("_tween")));
 			Scene.UmgParty = Widget;
 		}
 		else if (Case.StartsWith(TEXT("markers_")))
@@ -247,7 +247,7 @@ namespace FolioBench
 			Scene.Party->Advance(Clock);
 			if (Scene.UmgParty)
 			{
-				Scene.UmgParty->Apply();
+				Scene.UmgParty->Apply(DeltaSeconds);
 			}
 		}
 		if (Scene.bBusyMarkers)
@@ -513,12 +513,18 @@ namespace FolioBench
 
 		const FString Label = Args.Num() > 0 ? Args[0] : TEXT("memory");
 		const int32 Count = Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 20;
+		// A third argument limits the run to one recipe, for a memory trace bracketed by bookmarks.
+		const FString Only = Args.Num() > 2 ? Args[2] : FString();
 		const FString OutDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Bench") / Label);
 		IFileManager::Get().MakeDirectory(*OutDir, true);
 
 		FString Csv = TEXT("recipe,count,committed_bytes_per_doc\n");
 		for (const FString& File : Recipes())
 		{
+			if (!Only.IsEmpty() && FPaths::GetBaseFilename(File) != Only)
+			{
+				continue;
+			}
 			const FString Path = RecipePath(File);
 
 			// One load first, so shared stylesheets, images and glyphs are not charged to the documents.
@@ -532,6 +538,7 @@ namespace FolioBench
 			TArray<TUniquePtr<FFolioDocumentHost>> Hosts;
 			Hosts.Reserve(Count);
 
+			TRACE_BOOKMARK(TEXT("FolioMemoryA"));
 			const uint64 Before = FPlatformMemory::GetStats().UsedVirtual;
 			for (int32 Index = 0; Index < Count; ++Index)
 			{
@@ -542,6 +549,7 @@ namespace FolioBench
 			}
 
 			const int64 Net = int64(FPlatformMemory::GetStats().UsedVirtual) - int64(Before);
+			TRACE_BOOKMARK(TEXT("FolioMemoryB"));
 			Hosts.Reset();
 
 			Csv += FString::Printf(TEXT("%s,%d,%lld\n"),*FPaths::GetBaseFilename(File), Count, Net / Count);
@@ -554,7 +562,7 @@ namespace FolioBench
 	FAutoConsoleCommand RunCommand(TEXT("bench.Run"),
 		TEXT("bench.Run <label> <case,case,...> [measure s] [settle s] [stay]. Cases: empty, folio_pause, umg_pause, "
 			"folio_party, umg_party, markers_idle_N, markers_busy_N, shot_<recipe>. Suffixes on the screen cases: _gi turns on Slate "
-			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _perdraw turns off folio.Paint.SingleElement."),
+			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _perdraw turns off folio.Paint.SingleElement, _tween eases the UMG party bars over 0.15 s."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&StartRun));
 	FAutoConsoleCommand ShowCommand(TEXT("bench.Show"), TEXT("bench.Show <case>. Puts one case up and leaves it."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)

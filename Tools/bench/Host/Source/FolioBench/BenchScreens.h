@@ -47,6 +47,15 @@ protected:
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> Gradients;
 };
 
+/** A bar easing to its target: where it started, where it is going, and how far through it is. */
+struct FBenchUmgTween
+{
+	float From = 0.0f;
+	float To = 0.0f;
+	float Shown = 0.0f;
+	float Elapsed = 0.0f;
+};
+
 /** One party frame's widgets that change while it is up. */
 USTRUCT()
 struct FBenchUmgMember
@@ -58,6 +67,9 @@ struct FBenchUmgMember
 	UPROPERTY() TObjectPtr<UImage> ResourceFill;
 	UPROPERTY() TObjectPtr<UTextBlock> Value;
 	FString ShownText;
+
+	FBenchUmgTween Health;
+	FBenchUmgTween Resource;
 };
 
 /**
@@ -72,10 +84,11 @@ class UBenchUmgParty : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(UBenchPartyModel* InModel);
+	/** bTween: the health and resource bars ease to each new value over 0.15 s, as the recipe's transition does. */
+	void Setup(UBenchPartyModel* InModel, bool bInTween = false);
 
 	/** Writes the model's current values into the widgets. Called once a frame. */
-	void Apply();
+	void Apply(float DeltaSeconds = 0.0f);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -86,4 +99,5 @@ private:
 	UPROPERTY() TObjectPtr<UBenchPartyModel> Model;
 	UPROPERTY() TArray<FBenchUmgMember> Members;
 	bool bBuilt = false;
+	bool bTween = false;
 };

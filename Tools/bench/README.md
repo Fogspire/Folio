@@ -37,7 +37,8 @@ The steps are `capture`, `shots`, `load`, `memory`, `uipreview`, `analyze` and `
 | `folio_pause`, `umg_pause` | The `pause.rml` recipe, and `UBenchUmgPause`, its twin built in C++ |
 | `folio_party`, `umg_party` | The `party_frames.rml` recipe with 20 members whose health, heal and resource change every frame, and `UBenchUmgParty` |
 | `..._gi`, `..._worker`, `..._still`, `..._perdraw` | The same with `Slate.EnableGlobalInvalidation` on, with Folio's Update Thread set to Worker, with the reduced-motion theme on, or with `folio.Paint.SingleElement 0` |
+| `umg_party_tween` | The UMG party twin with its bars easing over 0.15 s, as the recipe's transition does |
 | `markers_idle_N`, `markers_busy_N` | N `nameplate.rml` markers (`UFolioMarkerDocument`), with health still or changing every frame |
 | `shot_<recipe>` | Any recipe with its mock data, for screenshots |
 
-`bench.Load <label> [repeats]` times creating, loading and laying out every recipe with `FFolioDocumentHost`. `bench.Memory <label> [count]` measures committed memory growth per live document. `analyze.py` describes each number it reports at the top of the file.
+`bench.Load <label> [repeats]` times creating, loading and laying out every recipe with `FFolioDocumentHost`. `bench.Memory <label> [count] [recipe]` measures committed memory growth per live document, for every recipe or only the one named, between the trace bookmarks `FolioMemoryA` and `FolioMemoryB`. `analyze.py` describes each number it reports at the top of the file.

@@ -243,9 +243,10 @@ void UBenchUmgParty::NativeOnInitialized()
 	WidgetTree->RootWidget = WidgetTree->ConstructWidget<UCanvasPanel>();
 }
 
-void UBenchUmgParty::Setup(UBenchPartyModel* InModel)
+void UBenchUmgParty::Setup(UBenchPartyModel* InModel, const bool bInTween)
 {
 	Model = InModel;
+	bTween = bInTween;
 	Build();
 	Apply();
 }
@@ -354,7 +355,30 @@ void UBenchUmgParty::Build()
 	bBuilt = true;
 }
 
-void UBenchUmgParty::Apply()
+namespace
+{
+	/**
+	 * A tween restarted whenever its target moves, from wherever it is shown now: what a CSS transition does when
+	 * the property changes mid-flight, and what a UMG widget easing a bar in its tick does.
+	 */
+	float StepTween(FBenchUmgTween& Tween, const float Target, const float DeltaSeconds)
+	{
+		constexpr float Duration = 0.15f;
+		if (Target != Tween.To)
+		{
+			Tween.From = Tween.Shown;
+			Tween.To = Target;
+			Tween.Elapsed = 0.0f;
+		}
+		Tween.Elapsed = FMath::Min(Tween.Elapsed + DeltaSeconds, Duration);
+		const float Alpha = Tween.Elapsed / Duration;
+		const float Eased = 1.0f - FMath::Pow(1.0f - Alpha, 3.0f);
+		Tween.Shown = FMath::Lerp(Tween.From, Tween.To, Eased);
+		return Tween.Shown;
+	}
+}
+
+void UBenchUmgParty::Apply(const float DeltaSeconds)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(BenchUmgParty::Apply);
 
@@ -369,14 +393,17 @@ void UBenchUmgParty::Apply()
 		const FBenchPartyMember& Data = Model->Members[Index];
 		FBenchUmgMember& Out = Members[Index];
 
-		Out.HealthFill->SetRenderScale(FVector2D(Data.Health, 1.0));
+		const float Health = bTween ? StepTween(Out.Health, Data.Health, DeltaSeconds) : Data.Health;
+		Out.HealthFill->SetRenderScale(FVector2D(Health, 1.0));
 
 		FWidgetTransform Heal;
 		Heal.Translation = FVector2D(Data.Health * BarWidth, 0.0);
 		Heal.Scale = FVector2D(Data.Incoming, 1.0);
 		Out.Incoming->SetRenderTransform(Heal);
 
-		Out.ResourceFill->SetRenderScale(FVector2D(Data.State == TEXT("alive") ? Data.Resource : 0.0f, 1.0));
+		const float ResourceTarget = Data.State == TEXT("alive") ? Data.Resource : 0.0f;
+		const float Resource = bTween ? StepTween(Out.Resource, ResourceTarget, DeltaSeconds) : ResourceTarget;
+		Out.ResourceFill->SetRenderScale(FVector2D(Resource, 1.0));
 
 		// Only on change, the way a careful UMG HUD does it: SetText invalidates layout every time.
 		if (Data.State == TEXT("alive") && Out.ShownText != Data.HealthText)

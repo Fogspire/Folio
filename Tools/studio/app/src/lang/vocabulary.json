@@ -69,6 +69,14 @@
 				"animation"
 			]
 		},
+		"animation-stagger": {
+			"default": "0s",
+			"inherited": false,
+			"keywords": [],
+			"parsers": [
+				"stagger"
+			]
+		},
 		"backdrop-filter": {
 			"default": "",
 			"inherited": false,
@@ -338,6 +346,14 @@
 				"clone"
 			],
 			"parsers": []
+		},
+		"exit-animation": {
+			"default": "none",
+			"inherited": false,
+			"keywords": [],
+			"parsers": [
+				"animation"
+			]
 		},
 		"fill-image": {
 			"default": "",

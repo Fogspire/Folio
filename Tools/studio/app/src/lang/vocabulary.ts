@@ -87,6 +87,7 @@ export const VALUE_NOTES: Record<string, string> = {
 const EXTRA_KEYWORDS: Record<string, string[]> = {
 	'transition': vocabulary.animationKeywords,
 	'animation': vocabulary.animationKeywords,
+	'exit-animation': vocabulary.animationKeywords,
 	'transform': ['none'],
 	'decorator': ['none'],
 	'filter': ['none'],
@@ -102,6 +103,9 @@ const FUNCTIONS: Record<string, () => string[]> = {
 	'filter': () => vocabulary.filters.filter((name) => name !== 'outside-blur'),
 	'backdrop-filter': () => vocabulary.filters,
 	'font-effect': () => vocabulary.fontEffects,
+	'transition': () => ['spring'],
+	'animation': () => ['spring'],
+	'exit-animation': () => ['spring'],
 	'transform': () => ['translate', 'translateX', 'translateY', 'translateZ', 'translate3d', 'scale', 'scaleX', 'scaleY', 'scaleZ', 'scale3d', 'rotate', 'rotateX', 'rotateY', 'rotateZ', 'rotate3d', 'skew', 'skewX', 'skewY', 'perspective', 'matrix', 'matrix3d'],
 };
 

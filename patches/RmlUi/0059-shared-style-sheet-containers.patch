@@ -1,0 +1,189 @@
+From: Folio
+Subject: [PATCH] Documents from the same sources share a style sheet container
+
+    Every document parsed its inline style sheets, merged its linked ones, and compiled
+    the result into a style sheet tree of its own, even when another live document had
+    loaded exactly the same sources. A memory trace of 50 party frames documents put the
+    copies at about 184 KB per document.
+
+    ProcessHeader now keys the combined container by its sources (an inline sheet's path,
+    line and text, a linked sheet's path) and gives a document the container another live
+    document already has, through a weak cache in StyleSheetFactory that
+    ClearStyleSheetCache empties. Compiling for a different media state copies the
+    container first when others share it, so a document never changes the sheet under
+    another one; WouldChangeCompiledStyleSheet tells it when.
+
+    Removable if upstream caches combined document style sheets.
+
+diff --git a/Include/RmlUi/Core/StyleSheetContainer.h b/Include/RmlUi/Core/StyleSheetContainer.h
+index dd312cd1..4b7fbbde 100644
+--- a/Include/RmlUi/Core/StyleSheetContainer.h
++++ b/Include/RmlUi/Core/StyleSheetContainer.h
+@@ -27,6 +27,9 @@ public:
+ 	/// @warning This operation invalidates all references to the previously compiled style sheet.
+ 	bool UpdateCompiledStyleSheet(const Context* context);
+ 
++	/// Whether UpdateCompiledStyleSheet would build a different compiled sheet for this context.
++	bool WouldChangeCompiledStyleSheet(const Context* context) const;
++
+ 	/// Returns the previously compiled style sheet.
+ 	StyleSheet* GetCompiledStyleSheet();
+ 
+@@ -37,6 +40,8 @@ public:
+ 	void MergeStyleSheetContainer(const StyleSheetContainer& container);
+ 
+ private:
++	Vector<int> ActiveMediaBlocks(const Context* context) const;
++
+ 	MediaBlockList media_blocks;
+ 
+ 	StyleSheet* compiled_style_sheet = nullptr;
+diff --git a/Source/Core/ElementDocument.cpp b/Source/Core/ElementDocument.cpp
+index 8169367e..ba0a88c7 100644
+--- a/Source/Core/ElementDocument.cpp
++++ b/Source/Core/ElementDocument.cpp
+@@ -247,8 +247,19 @@ void ElementDocument::ProcessHeader(const DocumentHeader* document_header)
+ 	// on the element; all of its children will inherit it by default.
+ 	SharedPtr<StyleSheetContainer> new_style_sheet;
+ 
+-	// Combine any inline sheets.
++	// Documents loaded from the same sources share one container. The key is every source in order: an inline sheet's
++	// text, a file's path, whose content stays put until the style sheet cache is cleared, and the cache then goes too.
++	String shared_key;
+ 	for (const DocumentHeader::Resource& rcss : header.rcss)
++	{
++		shared_key += rcss.is_inline ? "i:" + rcss.path + ':' + ToString(rcss.line) + ':' + rcss.content : "f:" + rcss.path;
++		shared_key += '\n';
++	}
++	if (!header.rcss.empty())
++		new_style_sheet = StyleSheetFactory::FindSharedStyleSheetContainer(shared_key);
++
++	// Combine any inline sheets.
++	for (const DocumentHeader::Resource& rcss : (new_style_sheet ? DocumentHeader::ResourceList() : header.rcss))
+ 	{
+ 		if (rcss.is_inline)
+ 		{
+@@ -283,7 +294,10 @@ void ElementDocument::ProcessHeader(const DocumentHeader* document_header)
+ 
+ 	// If a style sheet is available, set it on the document.
+ 	if (new_style_sheet)
++	{
++		StyleSheetFactory::StoreSharedStyleSheetContainer(shared_key, new_style_sheet);
+ 		SetStyleSheetContainer(std::move(new_style_sheet));
++	}
+ 
+ 	// Load scripts.
+ 	for (const DocumentHeader::Resource& script : header.scripts)
+@@ -380,6 +394,11 @@ void ElementDocument::DirtyMediaQueries()
+ {
+ 	if (context && style_sheet_container)
+ 	{
++		// A container other documents share is compiled for their media state too, so this document takes a copy of its
++		// own before it compiles anything different.
++		if (style_sheet_container.use_count() > 1 && style_sheet_container->WouldChangeCompiledStyleSheet(context))
++			style_sheet_container = style_sheet_container->CombineStyleSheetContainer(StyleSheetContainer());
++
+ 		const bool changed_style_sheet = style_sheet_container->UpdateCompiledStyleSheet(context);
+ 
+ 		if (changed_style_sheet)
+diff --git a/Source/Core/StyleSheetContainer.cpp b/Source/Core/StyleSheetContainer.cpp
+index 8185ab44..d6920759 100644
+--- a/Source/Core/StyleSheetContainer.cpp
++++ b/Source/Core/StyleSheetContainer.cpp
+@@ -21,10 +21,8 @@ bool StyleSheetContainer::LoadStyleSheetContainer(Stream* stream, int begin_line
+ 	return result;
+ }
+ 
+-bool StyleSheetContainer::UpdateCompiledStyleSheet(const Context* context)
++Vector<int> StyleSheetContainer::ActiveMediaBlocks(const Context* context) const
+ {
+-	RMLUI_ZoneScoped;
+-
+ 	const float dp_ratio = context->GetDensityIndependentPixelRatio();
+ 	const Vector2i vp_dimensions_i(context->GetDimensions());
+ 	const Vector2f vp_dimensions(vp_dimensions_i);
+@@ -120,6 +118,19 @@ bool StyleSheetContainer::UpdateCompiledStyleSheet(const Context* context)
+ 			new_active_media_block_indices.push_back(media_block_index);
+ 	}
+ 
++	return new_active_media_block_indices;
++}
++
++bool StyleSheetContainer::WouldChangeCompiledStyleSheet(const Context* context) const
++{
++	return !compiled_style_sheet || ActiveMediaBlocks(context) != active_media_block_indices;
++}
++
++bool StyleSheetContainer::UpdateCompiledStyleSheet(const Context* context)
++{
++	RMLUI_ZoneScoped;
++
++	const Vector<int> new_active_media_block_indices = ActiveMediaBlocks(context);
+ 	const bool style_sheet_changed = (new_active_media_block_indices != active_media_block_indices || !compiled_style_sheet);
+ 
+ 	if (style_sheet_changed)
+diff --git a/Source/Core/StyleSheetFactory.cpp b/Source/Core/StyleSheetFactory.cpp
+index 7e04fc28..dc7fc52b 100644
+--- a/Source/Core/StyleSheetFactory.cpp
++++ b/Source/Core/StyleSheetFactory.cpp
+@@ -65,6 +65,35 @@ const StyleSheetContainer* StyleSheetFactory::GetStyleSheetContainer(const Strin
+ void StyleSheetFactory::ClearStyleSheetCache()
+ {
+ 	instance->stylesheets.clear();
++	instance->shared_containers.clear();
++}
++
++SharedPtr<StyleSheetContainer> StyleSheetFactory::FindSharedStyleSheetContainer(const String& key)
++{
++	auto it = instance->shared_containers.find(key);
++	if (it == instance->shared_containers.end())
++		return nullptr;
++
++	SharedPtr<StyleSheetContainer> container = it->second.lock();
++	if (!container)
++		instance->shared_containers.erase(it);
++	return container;
++}
++
++void StyleSheetFactory::StoreSharedStyleSheetContainer(const String& key, const SharedPtr<StyleSheetContainer>& container)
++{
++	// Expired entries go as new ones arrive, so documents loaded and dropped over a session do not pile up keys.
++	if (instance->shared_containers.size() > 64)
++	{
++		for (auto it = instance->shared_containers.begin(); it != instance->shared_containers.end();)
++		{
++			if (it->second.expired())
++				it = instance->shared_containers.erase(it);
++			else
++				++it;
++		}
++	}
++	instance->shared_containers[key] = container;
+ }
+ 
+ StructuralSelector StyleSheetFactory::GetSelector(const String& name)
+diff --git a/Source/Core/StyleSheetFactory.h b/Source/Core/StyleSheetFactory.h
+index 5b728671..62d1ff44 100644
+--- a/Source/Core/StyleSheetFactory.h
++++ b/Source/Core/StyleSheetFactory.h
+@@ -29,6 +29,10 @@ public:
+ 	/// Clear the style sheet cache.
+ 	static void ClearStyleSheetCache();
+ 
++	/// The container a document with these style sources was given, while a document still holds it.
++	static SharedPtr<StyleSheetContainer> FindSharedStyleSheetContainer(const String& key);
++	static void StoreSharedStyleSheetContainer(const String& key, const SharedPtr<StyleSheetContainer>& container);
++
+ 	/// Returns one of the available node selectors.
+ 	/// @param name[in] The name of the desired selector.
+ 	/// @return The selector registered with the given name, or nullptr if none exists.
+@@ -44,6 +48,9 @@ private:
+ 	using StyleSheets = UnorderedMap<String, UniquePtr<const StyleSheetContainer>>;
+ 	StyleSheets stylesheets;
+ 
++	// Combined containers by their documents' sources. Weak, so a container goes with the last document using it.
++	UnorderedMap<String, WeakPtr<StyleSheetContainer>> shared_containers;
++
+ 	// Custom complex selectors available for style sheets.
+ 	using SelectorMap = UnorderedMap<String, StructuralSelectorType>;
+ 	SelectorMap selectors;

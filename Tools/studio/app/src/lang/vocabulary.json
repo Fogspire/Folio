@@ -1157,13 +1157,15 @@
 			"parsers": []
 		},
 		"text-align": {
-			"default": "left",
+			"default": "start",
 			"inherited": true,
 			"keywords": [
 				"left",
 				"right",
 				"center",
-				"justify"
+				"justify",
+				"start",
+				"end"
 			],
 			"parsers": []
 		},
@@ -1188,6 +1190,17 @@
 			"parsers": [
 				"string"
 			]
+		},
+		"text-rendering": {
+			"default": "auto",
+			"inherited": true,
+			"keywords": [
+				"auto",
+				"optimizespeed",
+				"optimizelegibility",
+				"geometricprecision"
+			],
+			"parsers": []
 		},
 		"text-transform": {
 			"default": "none",
@@ -1387,6 +1400,9 @@
 			"border-right-width",
 			"border-bottom-width",
 			"border-left-width"
+		],
+		"direction": [
+			"--rmlui-direction"
 		],
 		"flex": [
 			"flex-grow",

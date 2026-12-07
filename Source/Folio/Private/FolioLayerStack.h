@@ -77,6 +77,12 @@ public:
 	 */
 	bool PushInto(class UTextureRenderTarget2D* Target, FIntPoint ClipSize = FIntPoint::ZeroValue);
 
+	/**
+	 * Takes back a detached target its holder has finished with. A target the layer cache still holds goes
+	 * back when the cache drops it instead.
+	 */
+	void ReturnDetached(UTextureRenderTarget2D* Target);
+
 	/** Resolves the layer and returns its target to the pool. */
 	void Pop();
 
@@ -235,6 +241,9 @@ private:
 	 * replay and a mask pass, every frame it changes.
 	 */
 	void Prepare(FLayer& Layer, float Margin, bool bMayShrink, bool bWide = false);
+
+	/** Grows a tightened layer rect to a size the pool is likely to hold already, inside the document. */
+	static FIntRect RoundUpForPool(const FIntRect& Covered, FIntPoint Document);
 
 	/** The document pixels a layer covers, in the space below it. */
 	static FIntRect DocumentRectOf(const FLayer& Layer);

@@ -104,7 +104,28 @@ void FFolioRenderInterface::BeginFrame(FSlateWindowElementList& InElementList, c
 	PendingBackdropSigma = 0.0f;
 
 	// Released now rather than at EndFrame: Slate reads them after the last draw is issued.
+	RetireLayerComposites();
+}
+
+void FFolioRenderInterface::RetireLayerComposites()
+{
+	for (FLayerComposite& Composite : LayerComposites)
+	{
+		if (Composite.Target.IsValid())
+		{
+			CompositesToReturn.Emplace(MoveTemp(Composite.Target), GFrameCounter);
+		}
+	}
 	LayerComposites.Reset();
+
+	for (int32 Index = CompositesToReturn.Num() - 1; Index >= 0; --Index)
+	{
+		if (CompositesToReturn[Index].Value < GFrameCounter)
+		{
+			Layers.ReturnDetached(CompositesToReturn[Index].Key.Get());
+			CompositesToReturn.RemoveAtSwap(Index);
+		}
+	}
 }
 
 void FFolioRenderInterface::BeginRecording(FFolioDrawList& InDrawList, const FIntPoint InContextSize)
@@ -140,7 +161,7 @@ void FFolioRenderInterface::BeginRecording(FFolioDrawList& InDrawList, const FIn
 	RecordedLayerMarks.Reset();
 	RmlTransform = FSlateRenderTransform();
 	PendingBackdropSigma = 0.0f;
-	LayerComposites.Reset();
+	RetireLayerComposites();
 }
 
 bool FFolioRenderInterface::BeginSurface(const FIntPoint InContextSize, UTextureRenderTarget2D* Target,
@@ -174,7 +195,7 @@ bool FFolioRenderInterface::BeginSurface(const FIntPoint InContextSize, UTexture
 	RecordedLayerMarks.Reset();
 	RmlTransform = FSlateRenderTransform();
 	PendingBackdropSigma = 0.0f;
-	LayerComposites.Reset();
+	RetireLayerComposites();
 
 	// Every layer the document pushes is allocated this much denser than the space it is recorded in,
 	// so the raster is finer and the layout is untouched.

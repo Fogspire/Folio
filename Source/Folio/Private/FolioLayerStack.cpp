@@ -460,6 +460,21 @@ FIntRect FFolioLayerStack::DocumentRectOf(const FLayer& Layer)
 	return FIntRect(Layer.Origin, Layer.Origin + DocumentSizeOf(Layer));
 }
 
+FIntRect FFolioLayerStack::RoundUpForPool(const FIntRect& Covered, const FIntPoint Document)
+{
+	// What a layer covers moves with its content, so an exact size is rarely asked for twice and every frame of
+	// an animation allocated a new target. Rounded up, the same few sizes come back from the pool.
+	constexpr int32 Step = 32;
+	const FIntPoint Size(
+		FMath::Min(Document.X, FMath::DivideAndRoundUp(Covered.Width(), Step) * Step),
+		FMath::Min(Document.Y, FMath::DivideAndRoundUp(Covered.Height(), Step) * Step));
+
+	FIntPoint Min = Covered.Min;
+	Min.X = FMath::Max(0, FMath::Min(Min.X, Document.X - Size.X));
+	Min.Y = FMath::Max(0, FMath::Min(Min.Y, Document.Y - Size.Y));
+	return FIntRect(Min, Min + Size);
+}
+
 void FFolioLayerStack::Prepare(FLayer& Layer, const float Margin, const bool bMayShrink, const bool bWide)
 {
 	if (Layer.Target.IsValid())
@@ -525,6 +540,7 @@ void FFolioLayerStack::Prepare(FLayer& Layer, const float Margin, const bool bMa
 
 		if (Covered.Area() > 0 && Covered.Area() < TightenBelow * float(Document.X) * float(Document.Y))
 		{
+			Covered = RoundUpForPool(Covered, Document);
 			const FVector2f Shift(Covered.Min);
 			for (FFolioDraw& Draw : Layer.Draws.GetDraws())
 			{
@@ -655,6 +671,26 @@ UTextureRenderTarget2D* FFolioLayerStack::Obtain(const FIntPoint Size, const boo
 	INC_MEMORY_STAT_BY(STAT_FolioLayerMemory, BytesOf(Target));
 
 	return Target;
+}
+
+void FFolioLayerStack::ReturnDetached(UTextureRenderTarget2D* Target)
+{
+	if (!Target)
+	{
+		return;
+	}
+
+	if (const uint64* Print = PrintsOfResults.Find(Target))
+	{
+		if (FCached* Entry = Cache.Find(*Print); Entry && Entry->Result.Get() == Target)
+		{
+			Entry->bPooled = true;
+			return;
+		}
+	}
+
+	ResultRects.Remove(Target);
+	Release(Target);
 }
 
 void FFolioLayerStack::Release(UTextureRenderTarget2D* Target)

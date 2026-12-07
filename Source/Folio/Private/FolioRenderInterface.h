@@ -406,6 +406,16 @@ private:
 	/** Held for the frame, because Slate reads the textures after the last draw call is issued. */
 	TArray<FLayerComposite> LayerComposites;
 
+	/**
+	 * Composited targets of earlier documents, waiting to go back to the pool. Not before the next frame:
+	 * Slate draws this frame's composites after every document has rendered, and a target handed to a later
+	 * document now would be drawn over first.
+	 */
+	TArray<TPair<TStrongObjectPtr<class UTextureRenderTarget2D>, uint64>> CompositesToReturn;
+
+	/** Holds this document's composites for return, and returns those from an earlier frame. */
+	void RetireLayerComposites();
+
 	/** The 1x1 white texture itself, for the layer path, which draws without Slate. */
 	UTexture2D* GetWhiteTexture();
 

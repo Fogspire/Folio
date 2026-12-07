@@ -86,7 +86,7 @@ namespace FolioBench
 		}
 		if (Scene.bSingleElement)
 		{
-			SetCVar(TEXT("folio.Paint.SingleElement"), 0);
+			SetCVar(TEXT("folio.Paint.SingleElement"), 1);
 		}
 		Scene = FScene();
 	}
@@ -174,9 +174,10 @@ namespace FolioBench
 			Scene.bGlobalInvalidation = true;
 		}
 
-		if (Case.Contains(TEXT("_single")))
+		// folio.Paint.SingleElement is on by default; _perdraw measures the per-draw Slate path instead.
+		if (Case.Contains(TEXT("_perdraw")))
 		{
-			SetCVar(TEXT("folio.Paint.SingleElement"), 1);
+			SetCVar(TEXT("folio.Paint.SingleElement"), 0);
 			Scene.bSingleElement = true;
 		}
 
@@ -553,7 +554,7 @@ namespace FolioBench
 	FAutoConsoleCommand RunCommand(TEXT("bench.Run"),
 		TEXT("bench.Run <label> <case,case,...> [measure s] [settle s] [stay]. Cases: empty, folio_pause, umg_pause, "
 			"folio_party, umg_party, markers_idle_N, markers_busy_N, shot_<recipe>. Suffixes on the screen cases: _gi turns on Slate "
-			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _single turns on folio.Paint.SingleElement."),
+			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _perdraw turns off folio.Paint.SingleElement."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&StartRun));
 	FAutoConsoleCommand ShowCommand(TEXT("bench.Show"), TEXT("bench.Show <case>. Puts one case up and leaves it."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)

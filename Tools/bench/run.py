@@ -33,7 +33,7 @@ CASES = [
     "umg_party", "umg_party_gi",
     "markers_idle_1", "markers_idle_10", "markers_idle_50", "markers_idle_100",
     "markers_busy_1", "markers_busy_10", "markers_busy_50", "markers_busy_100", "markers_busy_100_worker",
-    "folio_pause_single", "folio_party_single", "folio_party_single_gi", "markers_idle_100_single", "markers_busy_100_single",
+    "folio_pause_perdraw", "folio_party_perdraw", "markers_idle_100_perdraw", "markers_busy_100_perdraw",
 ]
 RESOLUTIONS = {"1080": (1920, 1080), "2160": (3840, 2160)}
 # A dial of the speedometer recipe, in 1080p pixels.

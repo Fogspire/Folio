@@ -36,7 +36,7 @@ The steps are `capture`, `shots`, `load`, `memory`, `uipreview`, `analyze` and `
 | `empty` | An empty viewport, the baseline frame |
 | `folio_pause`, `umg_pause` | The `pause.rml` recipe, and `UBenchUmgPause`, its twin built in C++ |
 | `folio_party`, `umg_party` | The `party_frames.rml` recipe with 20 members whose health, heal and resource change every frame, and `UBenchUmgParty` |
-| `..._gi`, `..._worker`, `..._still` | The same with `Slate.EnableGlobalInvalidation` on, with Folio's Update Thread set to Worker, or with the reduced-motion theme on |
+| `..._gi`, `..._worker`, `..._still`, `..._perdraw` | The same with `Slate.EnableGlobalInvalidation` on, with Folio's Update Thread set to Worker, with the reduced-motion theme on, or with `folio.Paint.SingleElement 0` |
 | `markers_idle_N`, `markers_busy_N` | N `nameplate.rml` markers (`UFolioMarkerDocument`), with health still or changing every frame |
 | `shot_<recipe>` | Any recipe with its mock data, for screenshots |
 

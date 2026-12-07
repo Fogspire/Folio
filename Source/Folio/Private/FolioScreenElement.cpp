@@ -13,7 +13,7 @@ namespace
 	TArray<TPair<uint64, TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe>>> HeldScreenElements;
 
 	TAutoConsoleVariable<bool> CVarPaintSingleElement(
-		TEXT("folio.Paint.SingleElement"), false,
+		TEXT("folio.Paint.SingleElement"), true,
 		TEXT("Records each screen document, and the markers together, and hands Slate one element that draws them on "
 			"the render thread, instead of one element per draw. Off draws through one Slate element per draw."),
 		ECVF_Default);

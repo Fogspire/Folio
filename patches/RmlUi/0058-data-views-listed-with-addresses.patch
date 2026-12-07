@@ -1,0 +1,123 @@
+From: Folio
+Subject: [PATCH] Data views listed with their addresses
+
+    A dirty address found the views to update through the index by variable and element,
+    then looked each candidate up in view_addresses to compare its addresses. That lookup
+    ran for every view of every row a frame touched.
+
+    The index now lists each view with a pointer to its addresses, which live in their
+    view_addresses entry: the vector's buffer does not move when the map rehashes. Which
+    views update is unchanged.
+
+    Removable with 0055 if upstream indexes views by address.
+
+diff --git a/Source/Core/DataView.cpp b/Source/Core/DataView.cpp
+index 529fad2b..f267321d 100644
+--- a/Source/Core/DataView.cpp
++++ b/Source/Core/DataView.cpp
+@@ -91,7 +91,7 @@ void DataViews::OnElementRemove(Element* element)
+ 	}
+ }
+ 
+-Vector<DataView*>* DataViews::FindAddressList(const DataAddress& address, bool create)
++Vector<DataViews::IndexedView>* DataViews::FindAddressList(const DataAddress& address, bool create)
+ {
+ 	auto it = address_index.find(address[0].name);
+ 	if (it == address_index.end())
+@@ -109,7 +109,7 @@ Vector<DataView*>* DataViews::FindAddressList(const DataAddress& address, bool c
+ 	{
+ 		if (!create)
+ 			return nullptr;
+-		it_index = it->second.by_index.emplace(address[1].index, Vector<DataView*>{}).first;
++		it_index = it->second.by_index.emplace(address[1].index, Vector<IndexedView>{}).first;
+ 	}
+ 	return &it_index->second;
+ }
+@@ -120,17 +120,14 @@ void DataViews::AddDirtyViewsForAddress(const DataAddress& address, Vector<DataV
+ 	if (it == address_index.end())
+ 		return;
+ 
+-	auto add_overlapping = [&](const Vector<DataView*>& candidates) {
+-		for (DataView* view : candidates)
++	auto add_overlapping = [&](const Vector<IndexedView>& candidates) {
++		for (const IndexedView& candidate : candidates)
+ 		{
+-			auto it_addresses = view_addresses.find(view);
+-			if (it_addresses == view_addresses.end())
+-				continue;
+-			for (const DataAddress& view_address : it_addresses->second)
++			for (size_t i = 0; i < candidate.num_addresses; i++)
+ 			{
+-				if (AddressesOverlap(view_address, address))
++				if (AddressesOverlap(candidate.addresses[i], address))
+ 				{
+-					dirty_views.push_back(view);
++					dirty_views.push_back(candidate.view);
+ 					break;
+ 				}
+ 			}
+@@ -184,16 +181,17 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables,
+ 				for (const String& variable_name : view->GetVariableNameList())
+ 					name_view_map.emplace(variable_name, view.get());
+ 
+-				Vector<DataAddress> addresses = view->GetVariableAddressList();
++				Vector<DataAddress>& addresses = view_addresses[view.get()];
++				addresses = view->GetVariableAddressList();
+ 				for (const DataAddress& address : addresses)
+ 				{
+ 					if (address.empty())
+ 						continue;
+-					Vector<DataView*>* list = FindAddressList(address, true);
+-					if (std::find(list->begin(), list->end(), view.get()) == list->end())
+-						list->push_back(view.get());
++					Vector<IndexedView>* list = FindAddressList(address, true);
++					auto listed = [&](const IndexedView& entry) { return entry.view == view.get(); };
++					if (std::find_if(list->begin(), list->end(), listed) == list->end())
++						list->push_back(IndexedView{view.get(), addresses.data(), addresses.size()});
+ 				}
+-				view_addresses[view.get()] = std::move(addresses);
+ 
+ 				views.push_back(std::move(view));
+ 			}
+@@ -259,8 +257,10 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables,
+ 					{
+ 						if (address.empty())
+ 							continue;
+-						if (Vector<DataView*>* list = FindAddressList(address, false))
+-							list->erase(std::remove(list->begin(), list->end(), view.get()), list->end());
++						if (Vector<IndexedView>* list = FindAddressList(address, false))
++							list->erase(std::remove_if(list->begin(), list->end(),
++											[&](const IndexedView& entry) { return entry.view == view.get(); }),
++								list->end());
+ 					}
+ 					view_addresses.erase(it_addresses);
+ 				}
+diff --git a/Source/Core/DataView.h b/Source/Core/DataView.h
+index 7fa1cb80..fc14ccb2 100644
+--- a/Source/Core/DataView.h
++++ b/Source/Core/DataView.h
+@@ -104,14 +104,21 @@ private:
+ 
+ 	// Views by the first two entries of each address they read: the variable, then the element index when the address
+ 	// goes into an array. Views reading a variable other than through an index are in 'whole'.
++	// Each view is listed with the addresses it reads, which point into its entry in view_addresses: the vector's buffer
++	// does not move when the map does, so a dirty address is matched without a lookup per view.
++	struct IndexedView {
++		DataView* view;
++		const DataAddress* addresses;
++		size_t num_addresses;
++	};
+ 	struct AddressedViews {
+-		Vector<DataView*> whole;
+-		UnorderedMap<int, Vector<DataView*>> by_index;
++		Vector<IndexedView> whole;
++		UnorderedMap<int, Vector<IndexedView>> by_index;
+ 	};
+ 	UnorderedMap<String, AddressedViews> address_index;
+ 	UnorderedMap<const DataView*, Vector<DataAddress>> view_addresses;
+ 
+-	Vector<DataView*>* FindAddressList(const DataAddress& address, bool create);
++	Vector<IndexedView>* FindAddressList(const DataAddress& address, bool create);
+ 
+ 	// Reused by every Update, so a frame's view updates do not allocate.
+ 	Vector<DataView*> dirty_views_scratch;

@@ -103,7 +103,7 @@ namespace FolioBench
 	}
 
 	/** Nameplates on a grid filling the view, so every one is on screen. */
-	void AddMarkers(const int32 Count, const bool bBusy)
+	void AddMarkers(const int32 Count, const bool bBusy, const bool bWorker)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(FolioBench::AddMarkers);
 
@@ -135,6 +135,7 @@ namespace FolioBench
 			UFolioMarkerDocument* Marker = NewObject<UFolioMarkerDocument>(Actor);
 			Marker->DocumentPath = FFolioDocumentPath(TEXT("/folio/recipes/nameplate.rml"));
 			Marker->Size = FVector2D(256, 96);
+			Marker->UpdateThread = bWorker ? EFolioUpdateThread::Worker : EFolioUpdateThread::GameThread;
 
 			UBenchNameplateModel* Model = NewObject<UBenchNameplateModel>();
 			Model->Name = FString::Printf(TEXT("Sentry %d"), Index + 1);
@@ -198,14 +199,14 @@ namespace FolioBench
 		}
 		else if (Case.StartsWith(TEXT("markers_")))
 		{
-			// markers_idle_10, markers_busy_50
+			// markers_idle_10, markers_busy_50, markers_busy_100_worker
 			TArray<FString> Parts;
 			Case.ParseIntoArray(Parts, TEXT("_"));
-			if (Parts.Num() != 3)
+			if (Parts.Num() < 3)
 			{
 				return false;
 			}
-			AddMarkers(FCString::Atoi(*Parts[2]), Parts[1] == TEXT("busy"));
+			AddMarkers(FCString::Atoi(*Parts[2]), Parts[1] == TEXT("busy"), Case.EndsWith(TEXT("_worker")));
 			return true;
 		}
 		else if (Case.StartsWith(TEXT("shot_")))

@@ -10,7 +10,7 @@ The markup is the `stamina_wheel.rml` recipe. Your game supplies numbers: where 
 
 ## 1. Put the wheel in your HUD
 
-Copy the recipe's `.stamina` rules and its `<div data-model="stamina">` block into your HUD document. The recipe's body rules are only for previewing it alone.
+Copy the recipe's `.stamina-wheel` rules and its `<div data-model="stamina">` block into your HUD document. The recipe's body rules are only for previewing it alone.
 
 The model it binds:
 
@@ -140,5 +140,5 @@ A data model is polled, so setting the fields is enough. Keep `Wheels` the same 
 - **Size:** `Size`, and the 16dp each further ring adds.
 - **Colours:** the hex values in the recipe's `data-style-decorator` expression: fill, red end, temporary, and the track.
 - **How long the red end lingers:** the 6 in the `FInterpTo`. Lower lingers longer.
-- **How long it stays once full:** the 1 second in `bShown`. The fade itself is the `0.3s` `transition` on `.stamina`.
+- **How long it stays once full:** the 1 second in `bShown`. The fade itself is the `0.3s` `transition` on `.stamina-wheel`.
 - **Where it sits:** the offset added to the projected position.

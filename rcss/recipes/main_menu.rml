@@ -20,25 +20,25 @@
 	<style>
 		body { justify-content: center; align-items: center; }
 
-		.menu-shell { width: 420dp; }
+		.main-menu-shell { width: 420dp; }
 
-		.brand
+		.main-menu-brand
 		{
 			text-align: center;
 			margin-bottom: 40dp;
 		}
 
-		.brand-sub { margin-top: 4dp; }
+		.main-menu-brand-sub { margin-top: 4dp; }
 
-		.build { position: absolute; right: 24dp; bottom: 20dp; }
+		.main-menu-build { position: absolute; right: 24dp; bottom: 20dp; }
 	</style>
 </head>
 
 <body class="screen s-pad-xl">
-	<div class="menu-shell">
-		<div class="brand">
+	<div class="main-menu-shell">
+		<div class="main-menu-brand">
 			<div class="t-display c-text" data-loc="game_title">YOUR GAME</div>
-			<div class="brand-sub t-caption c-dim" data-loc="game_tagline">a subtitle goes here</div>
+			<div class="main-menu-brand-sub t-caption c-dim" data-loc="game_tagline">a subtitle goes here</div>
 		</div>
 
 		<div class="btn-stack">
@@ -51,6 +51,6 @@
 		</div>
 	</div>
 
-	<div class="build t-caption c-dim" data-loc="build_label">build 0.0.0</div>
+	<div class="main-menu-build t-caption c-dim" data-loc="build_label">build 0.0.0</div>
 </body>
 </rml>

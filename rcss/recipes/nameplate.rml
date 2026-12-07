@@ -18,7 +18,7 @@
 			height: 100%;
 		}
 
-		.plate {
+		.nameplate {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
@@ -28,14 +28,14 @@
 			border-radius: 8dp;
 		}
 
-		.name {
+		.nameplate-name {
 			font-size: 0.9rem;
 			color: #e8e8f0;
 		}
 
 		/* Health as a plain bar. Two divs rather than a decorator: the fill's width is the one thing
 		   that changes every frame, and a width is the cheapest property to animate. */
-		.bar {
+		.nameplate-bar {
 			width: 120dp;
 			height: 5dp;
 			margin-top: 5dp;
@@ -43,7 +43,7 @@
 			border-radius: 3dp;
 		}
 
-		.bar-fill {
+		.nameplate-fill {
 			height: 100%;
 			background-color: #7ad97a;
 			border-radius: 3dp;
@@ -52,12 +52,12 @@
 
 		/* Colour by state rather than by a threshold in code, so the rule is here where it can be seen
 		   next to the size and the radius it has to agree with. */
-		.bar-fill.hurt     { background-color: #f0c674; }
-		.bar-fill.critical { background-color: #e06c75; }
+		.nameplate-fill.nameplate-hurt     { background-color: #f0c674; }
+		.nameplate-fill.nameplate-critical { background-color: #e06c75; }
 
 		/* A pointer down at the thing being labelled. Rotating a square is smaller than a triangle
 		   sprite and scales with the plate. */
-		.tail {
+		.nameplate-tail {
 			width: 10dp;
 			height: 10dp;
 			margin-top: -5dp;
@@ -70,15 +70,15 @@
 </head>
 
 <body data-model="nameplate">
-	<div class="plate">
-		<span class="name">{{ Name }}</span>
-		<div class="bar">
-			<div class="bar-fill"
+	<div class="nameplate">
+		<span class="nameplate-name">{{ Name }}</span>
+		<div class="nameplate-bar">
+			<div class="nameplate-fill"
 				data-style-width="Health + '%'"
-				data-class-hurt="Health &lt; 50"
-				data-class-critical="Health &lt; 20"></div>
+				data-class-nameplate-hurt="Health &lt; 50"
+				data-class-nameplate-critical="Health &lt; 20"></div>
 		</div>
 	</div>
-	<div class="tail"></div>
+	<div class="nameplate-tail"></div>
 </body>
 </rml>

@@ -45,6 +45,12 @@ run_pass() {
 	return 1
 }
 
+# Class names first: a recipe's own class sharing a name with the library's restyles one or the other once
+# both are on a screen. Tools/verify/recipe_classes.py has the convention.
+if ! "$(folio_python)" "$here/Tools/verify/recipe_classes.py" --repo "$here"; then
+	failed=$((failed + 1))
+fi
+
 for recipe in "$here"/rcss/recipes/*.rml; do
 	[ -e "$recipe" ] || continue
 	checked=$((checked + 1))

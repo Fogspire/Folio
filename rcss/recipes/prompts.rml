@@ -17,11 +17,11 @@
 			margin-bottom: 12dp;
 		}
 
-		.sheet { display: flex; flex-direction: column; gap: 22dp;
+		.prompts-sheet { display: flex; flex-direction: column; gap: 22dp;
 			left: 61px;
 			top: 90px; }
 
-		.row {
+		.prompts-row {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
@@ -45,11 +45,11 @@
 </head>
 <body>
 
-<div class="sheet">
+<div class="prompts-sheet">
 
 	<div>
 		<h1>KEYBOARD</h1>
-		<div class="row">
+		<div class="prompts-row">
 			<span class="prompt"><span class="pg pg-key">F</span><span class="pg-label">Interact</span></span>
 			<span class="prompt"><span class="pg pg-key">LSHIFT</span><span class="pg-label">Sprint</span></span>
 			<span class="prompt"><span class="pg pg-key">SPACE</span><span class="pg-label">Jump</span></span>
@@ -60,7 +60,7 @@
 
 	<div>
 		<h1>ARROWS</h1>
-		<div class="row">
+		<div class="prompts-row">
 			<span class="prompt"><span class="pg pg-key">UP</span></span>
 			<span class="prompt"><span class="pg pg-key">DOWN</span></span>
 			<span class="prompt"><span class="pg pg-key">LEFT</span></span>
@@ -70,7 +70,7 @@
 
 	<div>
 		<h1>MOUSE</h1>
-		<div class="row">
+		<div class="prompts-row">
 			<span class="prompt"><span class="pg pg-mouse left"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Fire</span></span>
 			<span class="prompt"><span class="pg pg-mouse right"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Aim</span></span>
 			<span class="prompt"><span class="pg pg-mouse middle"><span class="body"/><span class="lmb"/><span class="rmb"/><span class="seam"/><span class="rail"/><span class="wheel"/><span class="side"/><span class="side two"/></span><span class="pg-label">Melee</span></span>
@@ -80,7 +80,7 @@
 
 	<div>
 		<h1>GAMEPAD &#183; PLAYSTATION</h1>
-		<div class="row">
+		<div class="prompts-row">
 			<span class="prompt"><span class="pg pg-face pg-cross"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Confirm</span></span>
 			<span class="prompt"><span class="pg pg-face pg-circle"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Back</span></span>
 			<span class="prompt"><span class="pg pg-face pg-square"><span class="mark"><u/><u/><u/></span></span><span class="pg-label">Reload</span></span>
@@ -90,7 +90,7 @@
 
 	<div>
 		<h1>GAMEPAD &#183; LETTERED</h1>
-		<div class="row">
+		<div class="prompts-row">
 			<span class="prompt"><span class="pg pg-face">A</span></span>
 			<span class="prompt"><span class="pg pg-face">B</span></span>
 			<span class="prompt"><span class="pg pg-face">X</span></span>
@@ -104,7 +104,7 @@
 
 	<div>
 		<h1>STICKS AND D-PAD</h1>
-		<div class="row">
+		<div class="prompts-row">
 			<span class="prompt"><span class="pg pg-stick"><span class="base"/><span class="top"/></span><span class="pg-label">Move</span></span>
 			<span class="prompt"><span class="pg pg-stick up"><span class="base"/><span class="top"/></span></span>
 			<span class="prompt"><span class="pg pg-stick pressed"><span class="base"/><span class="top"/></span><span class="pg-label">Crouch</span></span>

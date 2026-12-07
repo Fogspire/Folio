@@ -41,7 +41,7 @@
 		}
 
 		/* A zero-size point the rings centre on. */
-		.stamina {
+		.stamina-wheel {
 			position: absolute;
 			left: 50%;
 			top: 50%;
@@ -50,24 +50,24 @@
 			opacity: 0;
 			transition: opacity 0.3s cubic-out;
 		}
-		.stamina.shown { opacity: 1; }
+		.stamina-wheel.stamina-wheel-shown { opacity: 1; }
 
 		/* Each row is a zero-size point too, holding its ring and, while run dry, the glow over it. */
-		.wheel { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-		.ring, .glow { position: absolute; }
+		.stamina-wheel-row { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+		.stamina-wheel-ring, .stamina-wheel-glow { position: absolute; }
 
 		/* Run dry, a brighter red over the filled part pulses, so the red throbs while the track stays
 		   still. Under two a second, well inside the flashing limit. Colours in a decorator cannot be
 		   animated, so the pulse is a second ring's opacity. */
-		.glow { animation: 0.35s sine-in-out infinite alternate stamina-throb; }
+		.stamina-wheel-glow { animation: 0.35s sine-in-out infinite alternate stamina-throb; }
 		@keyframes stamina-throb { from { opacity: 0; } to { opacity: 1; } }
 	</style>
 </head>
 
 <body data-model="stamina">
-	<div class="stamina" data-class-shown="bShown" data-style-transform="Position">
-		<div class="wheel" data-for="w : Wheels">
-			<div class="ring"
+	<div class="stamina-wheel" data-class-stamina-wheel-shown="bShown" data-style-transform="Position">
+		<div class="stamina-wheel-row" data-for="w : Wheels">
+			<div class="stamina-wheel-ring"
 				data-style-width="w.Size + 'dp'"
 				data-style-height="w.Size + 'dp'"
 				data-style-left="(w.Size / -2) + 'dp'"
@@ -78,7 +78,7 @@
 					+ '#e0424a ' + w.Fill + 'deg, #e0424a ' + w.Trail + 'deg, '
 					+ '#0b0b0fa0 ' + w.Trail + 'deg, #0b0b0fa0 ' + w.Length + 'deg, #00000000 ' + w.Length + 'deg, #00000000 360deg)'"
 				data-style-mask-image="'radial-gradient(circle farthest-side at 50% 50%, #ffffff00 ' + w.Hole + '%, #ffffffff ' + (w.Hole + 3) + '%, #ffffffff 97%, #ffffff00 100%)'"></div>
-			<div class="glow" data-if="w.bSpent"
+			<div class="stamina-wheel-glow" data-if="w.bSpent"
 				data-style-width="w.Size + 'dp'"
 				data-style-height="w.Size + 'dp'"
 				data-style-left="(w.Size / -2) + 'dp'"

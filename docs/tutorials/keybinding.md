@@ -27,16 +27,16 @@ Document->LoadDocument(TEXT("UI/screens/controls.rml"));
 ## 2. The list
 
 ```html
-<div class="bind" data-for="row : Bindings">
-    <span class="action">{{ row.Action }}</span>
-    <span class="cat">{{ row.Category }}</span>
+<div class="bindings-bind" data-for="row : Bindings">
+    <span class="bindings-action">{{ row.Action }}</span>
+    <span class="bindings-cat">{{ row.Category }}</span>
 
     <span class="pg pg-key focusable" data-if="row.PrimaryKey != ''"
         data-event-click="Rebind(row.Mapping, row.PrimarySlot)">{{ row.PrimaryKey }}</span>
     <span class="pg pg-unbound focusable" data-if="row.PrimaryKey == ''"
         data-event-click="Rebind(row.Mapping, row.PrimarySlot)">&#8212;</span>
 
-    <span class="reset focusable" data-if="row.bCustomised"
+    <span class="bindings-reset focusable" data-if="row.bCustomised"
         data-event-click="ResetBinding(row.Mapping)">reset</span>
 </div>
 ```
@@ -54,9 +54,9 @@ Document->LoadDocument(TEXT("UI/screens/controls.rml"));
 While it waits, `bListening` is true and `Listening` names the action:
 
 ```html
-<div class="over" data-class-on="bListening">
-    <div class="big">PRESS A KEY FOR {{ Listening }}</div>
-    <div class="small">Escape cancels</div>
+<div class="bindings-over" data-class-bindings-on="bListening">
+    <div class="bindings-big">PRESS A KEY FOR {{ Listening }}</div>
+    <div class="bindings-small">Escape cancels</div>
 </div>
 ```
 
@@ -69,10 +69,10 @@ Escape or the pad's view button cancels rather than binding, because a player wh
 A key already on another action is not stolen silently; the player confirms with `ConfirmConflict`:
 
 ```html
-<div class="over" data-class-on="bConflict">
-    <div class="big">{{ ConflictKey }} IS ALREADY {{ ConflictWith }}</div>
-    <span class="reset focusable" data-event-click="ConfirmConflict">rebind anyway</span>
-    <span class="reset focusable" data-event-click="CancelRebind">cancel</span>
+<div class="bindings-over" data-class-bindings-on="bConflict">
+    <div class="bindings-big">{{ ConflictKey }} IS ALREADY {{ ConflictWith }}</div>
+    <span class="bindings-reset focusable" data-event-click="ConfirmConflict">rebind anyway</span>
+    <span class="bindings-reset focusable" data-event-click="CancelRebind">cancel</span>
 </div>
 ```
 

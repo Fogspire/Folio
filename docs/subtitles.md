@@ -95,7 +95,7 @@ Opacity is inherited in RCSS, unlike CSS, and multiplied into premultiplied vert
 
 | | |
 |---|---|
-| Ageing a line | A quieter ground and quieter type. `.sub.old { background-color: ... }` |
+| Ageing a line | A quieter ground and quieter type. `.subtitles-line.subtitles-old { background-color: ... }` |
 | Taking one away | A transform. The recipe wipes with `scaleX`, from the edge the tick is on |
 
 `filter` would composite it properly but costs a render target every frame.

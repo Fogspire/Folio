@@ -65,7 +65,7 @@
 			align-items: center;
 		}
 
-		.sub {
+		.subtitles-line {
 			position: relative;
 			display: block;
 			margin-top: 6dp;
@@ -87,8 +87,8 @@
 		 * Said a moment ago rather than now. A quieter ground and quieter type, never a lower opacity:
 		 * see the note at the top.
 		 */
-		.sub.old            { background-color: #10101ac0; }
-		.sub.old .said      { color: #9a9aa8; }
+		.subtitles-line.subtitles-old            { background-color: #10101ac0; }
+		.subtitles-line.subtitles-old .subtitles-said      { color: #9a9aa8; }
 
 		/*
 		 * Had its say, and going. The row is still in the array while this runs, because the game holds
@@ -96,7 +96,7 @@
 		 *
 		 * The end state is the rule's own value, because RmlUi's animation shorthand has no fill mode.
 		 */
-		.sub.out {
+		.subtitles-line.subtitles-out {
 			transform-origin: left;
 
 			/*
@@ -118,7 +118,7 @@
 		 * The speaker's colour, on the edge rather than in the words, so the line stays readable
 		 * whatever colour the voice happens to be.
 		 */
-		.tick {
+		.subtitles-tick {
 			position: absolute;
 			left: 0dp;
 			top: 0dp;
@@ -127,16 +127,16 @@
 			background-color: #f0b055;
 		}
 
-		.sub.v1 .tick { background-color: #7fd8ff; }
-		.sub.v2 .tick { background-color: #e8e8f0; }
-		.sub.v3 .tick { background-color: #a88ff0; }
+		.subtitles-line.subtitles-v1 .subtitles-tick { background-color: #7fd8ff; }
+		.subtitles-line.subtitles-v2 .subtitles-tick { background-color: #e8e8f0; }
+		.subtitles-line.subtitles-v3 .subtitles-tick { background-color: #a88ff0; }
 
 		/*
 		 * Who said it. Always written, and that is the point: colour tells four speakers apart quickly
 		 * for most players and not at all for some, so it reinforces the name rather than replacing it.
 		 * A game with more voices than colours wraps the palette and the names still separate them.
 		 */
-		.who {
+		.subtitles-who {
 			display: inline-block;
 			font-weight: 600;
 			font-size: 0.85rem;
@@ -144,11 +144,11 @@
 			margin-right: 8dp;
 		}
 
-		.sub.v1 .who { color: #7fd8ff; }
-		.sub.v2 .who { color: #e8e8f0; }
-		.sub.v3 .who { color: #a88ff0; }
+		.subtitles-line.subtitles-v1 .subtitles-who { color: #7fd8ff; }
+		.subtitles-line.subtitles-v2 .subtitles-who { color: #e8e8f0; }
+		.subtitles-line.subtitles-v3 .subtitles-who { color: #a88ff0; }
 
-		.said {
+		.subtitles-said {
 			display: inline-block;
 			font-size: 0.95rem;
 			line-height: 1.35;
@@ -159,27 +159,27 @@
 		 * A sound rather than speech, the way a closed caption distinguishes them: a door closing is
 		 * described, not quoted, so it is set apart and carries no speaker.
 		 */
-		.sub.cue .said { color: #b4b4c0; font-style: italic; }
-		.sub.cue .who  { display: none; }
+		.subtitles-line.subtitles-cue .subtitles-said { color: #b4b4c0; font-style: italic; }
+		.subtitles-line.subtitles-cue .subtitles-who  { display: none; }
 
 		@media (theme: high-contrast)
 		{
-			.sub, .sub.old   { background-color: #000000; }
-			.said            { color: #ffffff; }
-			.sub.old .said   { color: #ffffff; }
-			.sub.cue .said   { color: #ffffff; }
+			.subtitles-line, .subtitles-line.subtitles-old   { background-color: #000000; }
+			.subtitles-said            { color: #ffffff; }
+			.subtitles-line.subtitles-old .subtitles-said   { color: #ffffff; }
+			.subtitles-line.subtitles-cue .subtitles-said   { color: #ffffff; }
 
 			/* Stated apart: the tick is a shape and takes a fill, the name is text and takes a colour.
 			   Grouping them gives the name the tick's background and it reads at 1:1 against itself. */
-			.who          { color: #ffc9a0; }
-			.sub.v1 .who  { color: #a0d8ff; }
-			.sub.v2 .who  { color: #ffffff; }
-			.sub.v3 .who  { color: #d8c0ff; }
+			.subtitles-who          { color: #ffc9a0; }
+			.subtitles-line.subtitles-v1 .subtitles-who  { color: #a0d8ff; }
+			.subtitles-line.subtitles-v2 .subtitles-who  { color: #ffffff; }
+			.subtitles-line.subtitles-v3 .subtitles-who  { color: #d8c0ff; }
 
-			.tick         { background-color: #ffc9a0; }
-			.sub.v1 .tick { background-color: #a0d8ff; }
-			.sub.v2 .tick { background-color: #ffffff; }
-			.sub.v3 .tick { background-color: #d8c0ff; }
+			.subtitles-tick         { background-color: #ffc9a0; }
+			.subtitles-line.subtitles-v1 .subtitles-tick { background-color: #a0d8ff; }
+			.subtitles-line.subtitles-v2 .subtitles-tick { background-color: #ffffff; }
+			.subtitles-line.subtitles-v3 .subtitles-tick { background-color: #d8c0ff; }
 		}
 	</style>
 </head>
@@ -193,18 +193,18 @@
 -->
 <body data-model="subtitles">
 	<div id="subs" data-if="bAny" data-style-margin-bottom="Offset * 100 + 'vh'">
-		<div class="sub" data-for="line : Lines"
-			data-class-old="!line.bFresh"
-			data-class-out="line.bLeaving"
-			data-class-cue="line.bCue"
-			data-class-v1="line.Voice == 1"
-			data-class-v2="line.Voice == 2"
-			data-class-v3="line.Voice == 3">
+		<div class="subtitles-line" data-for="line : Lines"
+			data-class-subtitles-old="!line.bFresh"
+			data-class-subtitles-out="line.bLeaving"
+			data-class-subtitles-cue="line.bCue"
+			data-class-subtitles-v1="line.Voice == 1"
+			data-class-subtitles-v2="line.Voice == 2"
+			data-class-subtitles-v3="line.Voice == 3">
 
-			<div class="tick" folio-hidden/>
+			<div class="subtitles-tick" folio-hidden/>
 
-			<span class="who" data-if="line.bHasSpeaker" data-noloc>{{ line.Speaker }}</span><span
-				class="said">{{ line.Text }}</span>
+			<span class="subtitles-who" data-if="line.bHasSpeaker" data-noloc>{{ line.Speaker }}</span><span
+				class="subtitles-said">{{ line.Text }}</span>
 		</div>
 	</div>
 </body>

@@ -78,7 +78,7 @@ A minute of markup results in polished animated menus. The same thing in UMG or 
 
 No binary `.uasset` - it diffs, merges, and reviews like code, because it is code. No competing for p4 locks or git conflicts.
 
-<img width="1584" height="935" alt="Folio Studio" src="https://github.com/user-attachments/assets/c4e83c80-b060-46f5-be5e-6ad856ce07c7" />
+![Folio Studio with the main menu recipe open and its New Game button selected: Files, Canvas, Code, Outline and Properties](images/studio.png)
 
 ### Unparalleled Clarity + Limitless Scaling
 
@@ -143,13 +143,31 @@ Merely a single line of text for each element.
 }
 ```
 
+### State Machines in the Stylesheet
+
+Write a button's states, inputs and transitions in a small `.fsm` file, or draw them in Folio Studio. Each state puts its classes on the element, and your stylesheet animates the change. See [state machines](state_machines.md).
+
+![An RTS build panel whose unit buttons unlock, become affordable, build and finish, each one a state machine](images/state_machine_buttons.gif)
+
+### Any Language, Either Direction
+
+Arabic and Hebrew lay out right to left, mixed with left-to-right text, set with `dir` or `direction`. See [right-to-left and mixed text](text_and_fonts.md#right-to-left-and-mixed-text).
+
+![A hacking HUD switching from English to Arabic, its panels and dialogue choices laid out right to left](images/rtl_switch.gif)
+
+### Player Settings Built In
+
+Larger text, less movement and higher contrast are each one call from your game code, against a stylesheet written to expect them. See [presentation settings](presentation_settings.md).
+
+![A survival HUD at a campfire, switching between the default look, high contrast, 150% text size and reduced motion](images/player_settings.gif)
+
 ### Animated Sprites
 
 `<flipbook>` plays a sprite sheet or numbered frames, previewable in Folio Studio. Bind its clip, frame rate, pause or frame to game data and it follows the game.
 
 Here Mario copies the player: walk, sprint, jump, fall and skid. Build it with the [sprite HUD tutorial](tutorials/sprite_hud.md).
 
-VIDEO_URL
+https://github.com/user-attachments/assets/faf97aa0-4169-426c-a537-802e8cb1ad27
 
 ```html
 <flipbook data-attr-sprites="Clip" data-attr-fps="Fps"/>

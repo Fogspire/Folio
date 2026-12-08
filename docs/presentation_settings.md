@@ -2,6 +2,8 @@
 
 Larger text, less movement, higher contrast, no screen effects and paced or instant text, each one line of game code against a stylesheet written to expect it.
 
+![A survival HUD at a campfire, switching between the default look, high contrast, 150% text size and reduced motion](images/player_settings.gif)
+
 ## Turn them on
 
 ```cpp

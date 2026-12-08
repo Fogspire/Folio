@@ -2,6 +2,8 @@
 
 A state machine gives an element named states, inputs and the transitions between them. Entering a state writes `folio-state="<state>"` and the state's classes on the element, and your stylesheet animates the change with `transition` and `@keyframes`. You can write the machine as a small text file or draw it in Folio Studio.
 
+![An RTS build panel whose unit buttons unlock, become affordable, build and finish, each one a state machine](images/state_machine_buttons.gif)
+
 ![A door machine in Studio's State Machine panel, its open state highlighted](images/studio_machine.png)
 
 ## Get it working

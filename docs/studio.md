@@ -2,7 +2,7 @@
 
 A visual editor for Folio documents on Windows, macOS and Linux, drawing with the same renderer `uipreview` and the game use, and writing every edit back as text.
 
-![Folio Studio with a document on the canvas](https://github.com/user-attachments/assets/c4e83c80-b060-46f5-be5e-6ad856ce07c7)
+![Folio Studio with the main menu recipe open and its New Game button selected](images/studio.png)
 
 ## Get it working
 

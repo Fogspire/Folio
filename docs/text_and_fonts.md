@@ -125,6 +125,8 @@ A string is cut into runs of one direction, one script and one face, and each ru
 
 ## Right-to-left and mixed text
 
+![A hacking HUD switching from English to Arabic, its panels and dialogue choices laid out right to left](images/rtl_switch.gif)
+
 Set the direction on the element that holds the paragraph:
 
 ```html

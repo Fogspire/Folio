@@ -98,11 +98,21 @@
 		}
 
 		.nameplate-hurt .nameplate-fill     { background-color: #f2c14e; }
-		.nameplate-critical .nameplate-fill { background-color: #ff5f56; animation: 0.7s sine-in-out infinite alternate np-pulse; }
+		.nameplate-critical .nameplate-fill { background-color: #ff5f56; }
+
+		/* The pulse fades a lighter layer over the fill rather than animating the fill's own colour, which
+		   is already transitioning: one property cannot carry both. */
+		.nameplate-flash {
+			display: none;
+			width: 100%;
+			height: 100%;
+			background-color: #ffb0a8;
+		}
+		.nameplate-critical .nameplate-flash { display: block; opacity: 0; animation: 0.7s sine-in-out infinite alternate np-pulse; }
 
 		@keyframes np-pulse {
-			from { background-color: #ff5f56; }
-			to   { background-color: #ffb0a8; }
+			from { opacity: 0; }
+			to   { opacity: 1; }
 		}
 
 		/* Quarter marks over the fill, so a glance reads "about half" without a number. */
@@ -144,7 +154,7 @@
 		@media (theme: reduced-motion)
 		{
 			.nameplate-fill { transition: none; }
-			.nameplate-critical .nameplate-fill { animation: none; }
+			.nameplate-critical .nameplate-flash { animation: none; }
 		}
 
 		@media (theme: high-contrast)
@@ -167,7 +177,7 @@
 		<div class="nameplate">
 			<span class="nameplate-name" data-noloc>{{ Name }}</span>
 			<div class="nameplate-bar" data-if="Health &gt; 0" folio-hidden>
-				<div class="nameplate-fill" data-style-transform="'scaleX(' + Health / 100 + ')'"></div>
+				<div class="nameplate-fill" data-style-transform="'scaleX(' + Health / 100 + ')'"><div class="nameplate-flash"></div></div>
 				<div class="nameplate-tick" style="left: 25%;"></div>
 				<div class="nameplate-tick" style="left: 50%;"></div>
 				<div class="nameplate-tick" style="left: 75%;"></div>

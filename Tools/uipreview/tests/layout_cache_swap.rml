@@ -1,0 +1,21 @@
+<rml>
+<head>
+	<title>layout cache swap</title>
+	<style>
+		/*
+			Two absolutely positioned panels swap in one update: one goes display: none as the other comes back.
+			verify.py flips `on` with --filmstrip-data and checks the panel shown is laid out, not left at the
+			size it had while hidden.
+		*/
+		body { background-color: #000000; width: 100%; height: 100%; }
+		.scene { position: absolute; left: 0; top: 0; width: 100dp; height: 80dp; }
+		.panel { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+		.panel.on { display: block; }
+		.fill { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-color: #ff0000; }
+	</style>
+</head>
+<body data-model="swap">
+	<div class="scene"><div class="panel" data-class-on="!on"><div class="fill"></div></div></div>
+	<div class="scene"><div class="panel" data-class-on="on"><div class="fill"></div></div></div>
+</body>
+</rml>

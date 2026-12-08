@@ -162,6 +162,7 @@ def main() -> int:
         "stagger": {"args": ["--data", motion_json]},
         "exit": {"args": ["--data", motion_json]},
         "menu": {"args": ["--data", hud_json]},
+        "layout_cache_swap": {"args": ["--data", str(tests_dir / "layout_cache_swap.json")]},
         "missing_assets": {"expect": 5},
         "effect_edges": {"expect": 5},
         "path_errors": {"expect": 5},
@@ -628,6 +629,35 @@ def main() -> int:
             harness.ok("reduced motion holds a frame")
         else:
             harness.fail("flipbook still plays under reduced motion")
+
+    # --- Layout cache -----------------------------------------------------------------------
+
+    # One panel hides as another shows in the same update, so the second has to be laid out again rather than
+    # reused from while it was hidden. The two draw in the same place, so every frame is the same.
+    print("Layout cache")
+    swap_doc = tests_dir / "layout_cache_swap.rml"
+    if not swap_doc.is_file():
+        harness.fail("missing layout_cache_swap.rml")
+    else:
+        def swap_filmstrip(label: str, *flags: str) -> tuple[subprocess.CompletedProcess, list[str]]:
+            directory = out / f"layout_cache_swap.{label}"
+            result = harness.run([str(swap_doc), "--no-assets-wanted", "--size", "160x120", "--dp-ratio", "1", "--dt", "50",
+                                  "--data", str(tests_dir / "layout_cache_swap.json"), "--filmstrip", str(directory),
+                                  "--filmstrip-frames", "4", "--filmstrip-data", str(tests_dir / "layout_cache_swap_frames.json"),
+                                  *flags])
+            return result, [hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(directory.glob("frame-*.png"))]
+
+        _, frames = swap_filmstrip("cached")
+        if len(frames) != 4 or len(set(frames)) != 1:
+            harness.fail("a panel shown as another hides in the same update is not drawn")
+        else:
+            harness.ok("a panel shown as another hides in the same update is drawn")
+
+        checked, _ = swap_filmstrip("check", "--layout-cache-check")
+        if checked.returncode != 0:
+            harness.fail(f"the swap lays out differently without the layout cache: {checked.stderr.strip().splitlines()[-1:]}")
+        else:
+            harness.ok("the swap lays out the same without the layout cache")
 
     # --- State machines ---------------------------------------------------------------------
 

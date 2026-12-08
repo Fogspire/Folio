@@ -9,8 +9,9 @@ Subject: [PATCH] Layout: reuse an independent formatting result until its subtre
     the containing block, the box it was given and the fallback context. Formatting it
     again with the same input, with nothing dirtied in its subtree since, hands back the
     stored answers without formatting the subtree. Element::DirtyLayout marks the element
-    and its ancestors. ElementDocument::DirtyLayout has no element to say where the change
-    was, so it discards everything.
+    and its ancestors, and a property change that forces layout calls it even when the
+    document is already dirty. ElementDocument::DirtyLayout has no element to say where the
+    change was, so it discards everything.
 
     A result is not stored when the subtree handed an absolutely positioned element to a
     container outside it, since reusing it would skip laying that element out. Tables are
@@ -100,7 +101,7 @@ index ed676ff5..075db630 100644
  
  } // namespace Rml
 diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
-index ae541660..f3f419e5 100644
+index ae541660..a5f2104f 100644
 --- a/Source/Core/Element.cpp
 +++ b/Source/Core/Element.cpp
 @@ -9,6 +9,7 @@
@@ -111,7 +112,17 @@ index ae541660..f3f419e5 100644
  #include "../../Include/RmlUi/Core/PropertiesIteratorView.h"
  #include "../../Include/RmlUi/Core/PropertyDefinition.h"
  #include "../../Include/RmlUi/Core/PropertyIdSet.h"
-@@ -1985,8 +1986,11 @@ void Element::OnChildRemove(Element* /*child*/) {}
+@@ -1807,8 +1808,7 @@ void Element::OnPropertyChange(const PropertyIdSet& changed_properties)
+ 		changed_properties.Contains(PropertyId::Left)      //
+ 	);
+ 
+-	// See if the document layout needs to be updated.
+-	if (!IsLayoutDirty())
++	// Asked even when the document is already dirty: the layout cache reuses every subtree not marked here.
+ 	{
+ 		// Force a relayout if any of the changed properties require it.
+ 		const PropertyIdSet changed_properties_forcing_layout =
+@@ -1985,8 +1985,11 @@ void Element::OnChildRemove(Element* /*child*/) {}
  
  void Element::DirtyLayout()
  {

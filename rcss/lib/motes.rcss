@@ -34,6 +34,8 @@
 	width: 100%;
 	height: 100%;
 	overflow: hidden;
+	/* Its tiles are absolutely positioned and animated, which overflow alone does not clip in RmlUi. */
+	clip: always;
 	pointer-events: none;
 }
 

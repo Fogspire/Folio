@@ -598,7 +598,11 @@ function landingPage(nav)
 	const lead = introTokens[0];
 	const tagline = /^\*\*(.+?)\*\*\s*/.exec(lead.text);
 	const firstVideo = introTokens.find((t) => VIDEO_URL.test(t.text.trim()));
-	const outro = introTokens.filter((t) => t !== lead && t !== firstVideo).map((t) => t.raw).join('\n');
+	// A showcase on YouTube is written as its poster image linking to the video: [![alt](poster)](https://youtu.be/<id>).
+	const youtubePattern = /^\[!\[([^\]]*)\]\(([^)]+)\)\]\(https:\/\/youtu\.be\/([\w-]+)\)$/;
+	const youtubeToken = introTokens.find((t) => youtubePattern.test(t.text.trim()));
+	const youtube = youtubeToken && youtubePattern.exec(youtubeToken.text.trim());
+	const outro = introTokens.filter((t) => t !== lead && t !== firstVideo && t !== youtubeToken).map((t) => t.raw).join('\n');
 
 	// The download panel: the Download section's link, and its sentence after the link.
 	const download = findSection(tree, 'Download');
@@ -682,9 +686,12 @@ ${repoTools()}
 <main id="main">
 <section class="cabinet">
 <div class="bezel">
-<div class="screen-glass">${firstVideo ? `<video src="${firstVideo.text.trim()}" autoplay muted loop playsinline preload="metadata" aria-label="Folio showcase"></video>
+${youtube ? `<div class="screen-glass paused" data-youtube="${escapeHtml(youtube[3])}">
+<img src="${resolveHref(youtube[2], 'docs/overview.md', outRel)}" alt="${escapeHtml(youtube[1])}">
+<button type="button" class="screen-play" aria-label="Play the Folio showcase">${icon('play')}</button>
+</div>` : `<div class="screen-glass">${firstVideo ? `<video src="${firstVideo.text.trim()}" autoplay muted loop playsinline preload="metadata" aria-label="Folio showcase"></video>
 <button type="button" class="screen-play" aria-label="Play the showcase">${icon('play')}</button>` : ''}</div>
-<button type="button" class="loop-toggle" aria-pressed="false">Pause</button>
+<button type="button" class="loop-toggle" aria-pressed="false">Pause</button>`}
 </div>
 <div class="deck">
 <div class="instruction-card">

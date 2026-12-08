@@ -280,6 +280,19 @@
 		}
 	}
 
+	// A YouTube showcase shows its poster until clicked, then loads the player in its place.
+	const tube = document.querySelector('.screen-glass[data-youtube]');
+	tube?.addEventListener('click', () =>
+	{
+		const frame = document.createElement('iframe');
+		frame.src = `https://www.youtube-nocookie.com/embed/${tube.dataset.youtube}?autoplay=1&rel=0`;
+		frame.title = 'Folio showcase';
+		frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+		frame.allowFullscreen = true;
+		tube.replaceChildren(frame);
+		tube.classList.remove('paused');
+	}, { once: true });
+
 	// The attract loop plays muted; it can be paused, and starts paused for reduced motion.
 	const loop = document.querySelector('.screen-glass video');
 	const loopToggle = document.querySelector('.loop-toggle');

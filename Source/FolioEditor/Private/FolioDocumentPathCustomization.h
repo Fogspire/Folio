@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "IPropertyTypeCustomization.h"
+#include "Widgets/SWidget.h"
 
 class SComboButton;
 

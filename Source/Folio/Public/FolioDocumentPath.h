@@ -5,6 +5,8 @@
 
 #include "FolioDocumentPath.generated.h"
 
+class UActorComponent;
+
 /**
  * A path to a `.rml`, as its own type so the editor can give it a picker.
  *

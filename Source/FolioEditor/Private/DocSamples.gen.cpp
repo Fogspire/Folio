@@ -25,6 +25,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -51,6 +52,7 @@ namespace FolioDocSamples
 	inline UDataTable* Table = nullptr;
 	inline UDataTable* MyGlyphTable = nullptr;
 
+	inline float Health = 1.0f;
 	inline FText Line;
 	inline FText Name;
 	inline UTexture* CaptureTarget = nullptr;
@@ -237,6 +239,12 @@ namespace FolioDocSamples
 
 	// docs/performance_profiling.md#0
 	inline void Sample_docs_performance_profiling_md_0()
+	{
+		Widget->SetElementTransform(TEXT("health-fill"), FVector2D::ZeroVector, FVector2D(Health, 1.0));
+	}
+
+	// docs/performance_profiling.md#1
+	inline void Sample_docs_performance_profiling_md_1()
 	{
 		Canvas->MarkDirty(TEXT("my own reason"));
 	}

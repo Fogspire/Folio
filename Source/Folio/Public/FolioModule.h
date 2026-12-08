@@ -7,6 +7,9 @@
 #include "CoreMinimal.h"
 #include "Modules/ModuleInterface.h"
 #include "Modules/ModuleManager.h"
+#include "UObject/WeakObjectPtrTemplates.h"
+#include "UObject/WeakObjectPtr.h"
+#include "UObject/Class.h"
 
 FOLIO_API DECLARE_LOG_CATEGORY_EXTERN(LogFolio, Log, All);
 

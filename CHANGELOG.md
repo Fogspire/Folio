@@ -6,6 +6,8 @@
 * An element shown in the same update another is hidden is laid out at its new size, so a path that `data-if` shows in an existing list row is drawn
 
 ## 2.0.0
+* Prebuilt downloads for Windows: Folio for Unreal 5.8 and Folio Studio, on the releases page. See [download](docs/download.md)
+* A screen that changes every frame costs about the same as its UMG twin, and an idle one less. Each document reaches Slate as one element drawn on the render thread. See [benchmarks](docs/benchmarks.md)
 * **Folio 2.0 changes how some existing screens look.** Read [Upgrading from 1.x](docs/upgrading_2.md) before you upgrade, and rebuild the RmlUi libraries with `./scripts/build_ue_libs.sh`
 * Right-to-left and mixed-direction text, with the `direction` property, the `dir` attribute and `text-align: start` and `end`. Text fields move the caret and select in visual order. See [text and fonts](docs/text_and_fonts.md)
 * Small text is drawn from hinted bitmaps, so 12 to 14dp body text is sharper. `folio.Font.HintBelow` sets the size, and `text-rendering: geometricPrecision` keeps one element on distance fields

@@ -956,6 +956,34 @@ void App::DumpTree() const
  * the time --frames has run. So this captures from the document's first update instead, and the
  * manifest carries the step so a viewer can put the frames back on a clock.
  */
+bool App::ReadFilmstripData(nlohmann::ordered_json& out)
+{
+	std::ifstream file(options.filmstrip_data);
+	if (!file)
+	{
+		diagnostics.Report(Severity::Error, "E-FILMSTRIP-DATA", "could not open " + options.filmstrip_data);
+		return false;
+	}
+
+	try
+	{
+		file >> out;
+	}
+	catch (const std::exception& e)
+	{
+		diagnostics.Report(Severity::Error, "E-FILMSTRIP-DATA",
+			std::string("could not parse ") + options.filmstrip_data + ": " + e.what());
+		return false;
+	}
+
+	if (!out.is_array())
+	{
+		diagnostics.Report(Severity::Error, "E-FILMSTRIP-DATA", options.filmstrip_data + " is not a JSON array");
+		return false;
+	}
+	return true;
+}
+
 bool App::CaptureFilmstrip()
 {
 	const fs::path directory = options.filmstrip;
@@ -965,15 +993,67 @@ bool App::CaptureFilmstrip()
 
 	nlohmann::ordered_json manifest;
 	manifest["dt_ms"] = options.dt_ms;
+	manifest["start"] = options.filmstrip_start;
 	manifest["count"] = options.filmstrip_frames;
 	manifest["frames"] = nlohmann::ordered_json::array();
 	nlohmann::ordered_json states = nlohmann::ordered_json::array();
 
+	nlohmann::ordered_json frame_data;
+	if (!options.filmstrip_data.empty() && !ReadFilmstripData(frame_data))
+		return false;
+
+	// The document's authored root size, read once, so a frame's text scale never compounds on the last.
+	float authored_font_dp = 0.0f;
+
+	const auto assign_frame_data = [&](int frame)
+	{
+		if (frame >= static_cast<int>(frame_data.size()) || !frame_data[frame].is_object())
+			return;
+		for (const auto& [name, values] : frame_data[frame].items())
+		{
+			if (name == "@themes" && values.is_object())
+			{
+				for (const auto& [theme, active] : values.items())
+					context->ActivateTheme(theme, active.is_boolean() && active.get<bool>());
+				continue;
+			}
+			if (name == "@text-scale" && values.is_number() && document)
+			{
+				const float dp_ratio = std::max(0.01f, context->GetDensityIndependentPixelRatio());
+				if (authored_font_dp <= 0.0f)
+					authored_font_dp = document->GetComputedValues().font_size() / dp_ratio;
+				document->SetProperty("font-size", std::to_string(authored_font_dp * values.get<float>()) + "dp");
+				continue;
+			}
+			if (data_model.Name() == name)
+			{
+				data_model.AssignValues(values);
+				continue;
+			}
+			const auto found = std::find_if(extra_models.begin(), extra_models.end(),
+				[&name](const std::unique_ptr<JsonDataModel>& model) { return model->Name() == name; });
+			if (found != extra_models.end())
+				(*found)->AssignValues(values);
+			else
+				diagnostics.Report(Severity::Warning, "W-FILMSTRIP-DATA",
+					"frame " + std::to_string(frame) + " sets model '" + name + "', which the document does not mount");
+		}
+	};
+
+	for (int frame = 0; frame < options.filmstrip_start; ++frame)
+	{
+		assign_frame_data(frame);
+		RenderFrame();
+		Backend::SwapBuffers();
+	}
+
 	for (int i = 0; i < options.filmstrip_frames; ++i)
 	{
+		const int frame = options.filmstrip_start + i;
 		char name[32];
-		std::snprintf(name, sizeof(name), "frame-%04d.png", i);
+		std::snprintf(name, sizeof(name), "frame-%05d.png", frame);
 
+		assign_frame_data(frame);
 		RenderFrame();
 		if (!CaptureTo((directory / name).string()))
 			return false;

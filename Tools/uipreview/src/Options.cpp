@@ -77,6 +77,12 @@ void PrintUsage(std::FILE* stream)
 		"                        filmstrip.json naming them. Captures an animation over time\n"
 		"                        rather than the state it settles into\n"
 		"  --filmstrip-frames <N>  How many frames the filmstrip is (default 60)\n"
+		"  --filmstrip-start <N>  Run N frames before writing the first, to capture a long\n"
+		"                        animation in parts. Frames are named by their index from 0\n"
+		"  --filmstrip-data <FILE>  A JSON array with one entry per frame, or null: an object of\n"
+		"                        model names, each holding values written into that model before\n"
+		"                        the frame is drawn, as the game would. \"@themes\": {\"name\": true}\n"
+		"                        turns themes on and off, and \"@text-scale\": N sets the text scale\n"
 		"  --frames <N>          Frames pumped before a capture (default 30)\n"
 		"  --dt <MS>             Simulated milliseconds per frame (default 16.67, 0 freezes)\n"
 		"  --bake <SEL>=<FILE>   Render one element alone, on nothing, cropped to its box, and\n"
@@ -440,6 +446,22 @@ ParseResult ParseCommandLine(int argc, char** argv, Options& o, std::string& err
 				error = "--filmstrip-frames expects 1 to 3600, got '" + value + "'";
 				return ParseResult::Error;
 			}
+		}
+		else if (arg == "--filmstrip-start")
+		{
+			if (!TakeValue(argc, argv, i, "--filmstrip-start", value, error))
+				return ParseResult::Error;
+			o.filmstrip_start = std::atoi(value.c_str());
+			if (o.filmstrip_start < 0)
+			{
+				error = "--filmstrip-start expects 0 or more, got '" + value + "'";
+				return ParseResult::Error;
+			}
+		}
+		else if (arg == "--filmstrip-data")
+		{
+			if (!TakeValue(argc, argv, i, "--filmstrip-data", o.filmstrip_data, error))
+				return ParseResult::Error;
 		}
 		else if (arg == "--bake")
 		{

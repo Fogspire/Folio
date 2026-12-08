@@ -127,6 +127,8 @@ private:
 	/** Captures every frame from the document's first, leaving the last one unswapped so a
 	    --screenshot after it is the frame the filmstrip ends on. */
 	bool CaptureFilmstrip();
+	/** Reads --filmstrip-data, a JSON array of per-frame objects or nulls. */
+	bool ReadFilmstripData(nlohmann::ordered_json& out);
 
 	const Options& options;
 	Diagnostics& diagnostics;

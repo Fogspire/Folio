@@ -62,6 +62,11 @@ struct Options {
 	    them and the step between them. A capture over time rather than after it. */
 	std::string filmstrip;
 	int filmstrip_frames = 60;
+	/** Frames run before the first one written, so a long capture can be made in parts. */
+	int filmstrip_start = 0;
+	/** A JSON array, one entry per frame from the document's first: an object of model names, each holding
+	    values written into that model before the frame is drawn, or null to leave the models alone. */
+	std::string filmstrip_data;
 	std::string json_report;
 	/** Where every text element laid out. Written after the frames settle, so it describes the
 	    same state a screenshot taken with the same arguments would. */

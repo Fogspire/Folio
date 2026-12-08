@@ -227,6 +227,7 @@ JsonDataModel::~JsonDataModel() = default;
 
 bool JsonDataModel::MountEmpty(Rml::Context* context, const std::string& model_name)
 {
+	name = model_name;
 	Rml::DataModelConstructor constructor = context->CreateDataModel(model_name);
 	if (!constructor)
 	{
@@ -248,6 +249,7 @@ bool JsonDataModel::MountEmpty(Rml::Context* context, const std::string& model_n
 bool JsonDataModel::Mount(Rml::Context* context, const std::string& model_name, const std::string& path)
 {
 	json_path = path;
+	name = model_name;
 
 	std::ifstream file(path);
 	if (!file)
@@ -319,7 +321,7 @@ void JsonDataModel::BindEventStubs(Rml::DataModelConstructor& constructor)
 	}
 }
 
-bool JsonDataModel::Assign(const ordered_json& source, bool warn_about_new_keys)
+bool JsonDataModel::Assign(const ordered_json& source, bool warn_about_new_keys, bool blank_missing)
 {
 	for (auto& entry : source.items())
 	{
@@ -341,7 +343,7 @@ bool JsonDataModel::Assign(const ordered_json& source, bool warn_about_new_keys)
 	// Names that disappeared keep their slot, blanked, so bindings resolve rather than break.
 	for (auto& [name, slot] : slots)
 	{
-		if (source.find(name) == source.end())
+		if (blank_missing && source.find(name) == source.end())
 			*slot = nullptr;
 	}
 

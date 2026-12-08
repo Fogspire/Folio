@@ -130,6 +130,7 @@ const ICON = {
 	edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
 	repo: '<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/>',
 	play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+	heart: '<path d="M12 20.5s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z" fill="currentColor" stroke="none"/>',
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -414,6 +415,21 @@ function searchBox()
 </div>`;
 }
 
+/** The Support button for the site bars, and the popup it opens with the overview's Support Folio section in it. */
+function supportButton()
+{
+	const section = findSection(sectionTree(read('docs/overview.md')), 'Support Folio');
+	if (!section)
+	{
+		return '';
+	}
+	return `<button type="button" class="nav-support" popovertarget="support-pop">${icon('heart', 'heart')}<span>Support</span></button>
+<div class="support-pop" id="support-pop" popover>
+<p class="support-pop-head">Support Folio</p>
+${new Marked().parse(section.body)}
+</div>`;
+}
+
 function docsHeader(outRel)
 {
 	const r = (p) => relativeUrl(outRel, p);
@@ -424,7 +440,7 @@ function docsHeader(outRel)
 ${searchBox()}
 <nav class="topbar-links" aria-label="Site">
 <a class="nav-download" href="${r('docs/download.html')}">Download</a>
-<a href="${r('index.html')}#support-folio">Support</a>
+${supportButton()}
 <a href="${r('changelog.html')}">${VERSION}</a>
 </nav>
 ${repoTools()}
@@ -651,7 +667,7 @@ function landingPage(nav)
 <a href="${r('docs/studio.html')}">Studio</a>
 <a href="${r('docs/known_gaps.html')}">Known gaps</a>
 <a href="${r('changelog.html')}">Changelog</a>
-<a href="${r('index.html')}#support-folio">Support</a>
+${supportButton()}
 </nav>
 ${repoTools()}
 </header>

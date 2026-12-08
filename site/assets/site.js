@@ -3,6 +3,22 @@
 	const root = document.currentScript?.dataset.root ?? './';
 	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+	// The Support popup opens under the button that opened it, kept inside the window.
+	const supportPop = document.getElementById('support-pop');
+	supportPop?.addEventListener('beforetoggle', (e) =>
+	{
+		const opener = [...document.querySelectorAll('[popovertarget="support-pop"]')].find((b) => b.offsetParent !== null);
+		if (e.newState !== 'open' || !opener)
+		{
+			return;
+		}
+		const at = opener.getBoundingClientRect();
+		const width = Math.min(340, innerWidth - 24);
+		supportPop.style.inset = 'auto';
+		supportPop.style.top = `${Math.round(at.bottom + 12)}px`;
+		supportPop.style.left = `${Math.round(Math.max(12, Math.min(at.left + at.width / 2 - width / 2, innerWidth - width - 12)))}px`;
+	});
+
 	// Copy buttons on code screens.
 	document.addEventListener('click', async (e) =>
 	{

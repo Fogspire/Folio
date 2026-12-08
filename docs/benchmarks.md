@@ -76,16 +76,16 @@ The per-recipe numbers, and `uipreview`'s update and render times for each, are 
 
 ### What the memory is
 
-A memory trace of 50 party frames documents, loaded and laid out but not drawn, found 609 KB of heap per document still live at the end. Fonts, images and stylesheets are loaded once and shared between documents, so they are not in it.
+A memory trace of 50 party frames documents, loaded and laid out but not drawn, found 624 KB of heap per document still live at the end. Fonts, images and stylesheets are loaded once and shared between documents, so they are not in it.
 
 | Part | KB per document |
 |---|---|
-| Elements, with their style state and decorator state | 361 |
-| Data binding: views and their addresses (compiled expressions are shared) | 184 |
-| Layout results kept for reuse | 41 |
+| Elements, with their style state and decorator state | 370 |
+| Data binding: views and their addresses (compiled expressions are shared) | 188 |
+| Layout results kept for reuse | 42 |
 | Layout | 5 |
 | The document's stylesheet | 4 |
-| Allocations with no RmlUi or Folio frame | 14 |
+| Allocations with no RmlUi or Folio frame | 15 |
 
 Drawing a document adds its geometry. The party frames are about 4,800 vertices and 15,000 indices, which is roughly 270 KB of compiled geometry. With `folio.Paint.SingleElement` on, each recording is about another 210 KB.
 

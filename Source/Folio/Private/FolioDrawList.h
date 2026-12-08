@@ -106,7 +106,19 @@ public:
 	void SetDecodeSrgb(const bool bDecode) { bDecodeSrgb = bDecode; }
 	bool ShouldDecodeSrgb() const { return bDecodeSrgb; }
 
-	void Reset() { Draws.Reset(); NumRecycled = 0; NumUsed = 0; }
+	/** Empties the list. Recycled draws stay, all of them waiting to be reused again. */
+	void Reset()
+	{
+		if (NumRecycled > 0)
+		{
+			NumRecycled = Draws.Num();
+		}
+		else
+		{
+			Draws.Reset();
+		}
+		NumUsed = 0;
+	}
 
 	/** Draws from a recording nobody reads any more, whose arrays the next draws reuse instead of allocating. */
 	void Recycle(TArray<FFolioDraw>&& Old);

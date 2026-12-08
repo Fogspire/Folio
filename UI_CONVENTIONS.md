@@ -115,6 +115,8 @@ Flexbox is the primary tool. Absolute positioning is for anchoring a region, not
 
 **An `overflow: auto` container needs its scrollbar sized, or it destroys its own layout.** RmlUi ships no scrollbar styling, and an auto width on a scrollbar resolves to the container's full content width. Once its content overflows, the scrollbar takes everything and every child collapses to its own padding and border, with text inside anything `overflow: hidden` disappearing. `folio.rcss` sets the geometry so this cannot happen. Do not override `scrollbarvertical`'s width with `auto`.
 
+**`overflow: hidden` does not clip absolutely positioned or transformed children.** RmlUi clips only when the element's in-flow content overflows, so a positioned child or a path drawn past the box still shows. Add `clip: always` beside `overflow: hidden`.
+
 Use `dp` rather than `px` for anything that should scale with UI scale settings. Reserve `px` for hairlines and values that must not scale.
 
 The complete unit set: `px` `dp` `%` `em` `rem` `vw` `vh` `in` `cm` `mm` `pt` `pc`, `deg` and `rad` for angles, `x` for resolution, and unitless numbers. No `ch`, `ex`, `fr`, `vmin` or `vmax`. A number written without a unit where a length is expected is a parse warning, not an implied `px`: the one exception is `line-height`, which is unitless by design.

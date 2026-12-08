@@ -16,6 +16,8 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **On screen in the engine, a rounded clip without a transform has square corners.** `overflow: hidden` with `border-radius` clips children to the element's bounding rectangle there, while `uipreview`, world documents and any transformed element follow the curve. Give the children their own `border-radius`, or check the corners in the engine.
 
+**`overflow: hidden` lets absolutely positioned and transformed children draw outside the box.** Unlike CSS, RmlUi clips only when the in-flow content overflows. Add `clip: always` to the same element.
+
 **A rounded corner scaled up shows facets.** A corner is a polygon sized for the radius before `transform`, so `scale(3)` on a small radius shows its straight pieces. Give the element its real size and radius instead of scaling it up.
 
 **The preview shows the colour of a screen document or an After Tonemap world document.** `uipreview` draws as Slate draws by default, and as an After Tonemap world document draws with `--draw-mode after-tonemap`. An In Scene or Surface document passes through the tonemapper or a lit material first, which the preview cannot reproduce. Check those in the engine.

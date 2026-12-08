@@ -31,7 +31,7 @@ The whole thing is **six quads and one transform each**. Nothing is spawned or s
 
 ## Where it goes
 
-`.motes` is absolutely positioned and fills its parent, so **the parent has to be the thing it should cover**, with `position: relative` (or absolute) and `overflow: hidden` on it. Usually that is the document body. Anything after it in document order draws over it; `pointer-events: none` keeps it out of hit testing.
+`.motes` is absolutely positioned and fills its parent, so **the parent has to be the thing it should cover**, with `position: relative` (or absolute), `overflow: hidden` and `clip: always` on it. Usually that is the document body. Anything after it in document order draws over it; `pointer-events: none` keeps it out of hit testing.
 
 Add a wash between the field and the text wherever they overlap. A `horizontal-gradient` behind a menu column is enough (the example does this). Prefer linear to radial: against a near-black background a radial gradient bands into rings.
 

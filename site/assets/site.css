@@ -1043,24 +1043,28 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 {
 	max-width: 1180px;
 	margin: 0 auto;
-	padding: clamp(28px, 3vw, 40px) clamp(18px, 3vw, 44px) 0;
-	text-align: center;
+	padding: 18px clamp(18px, 3vw, 44px) 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 10px 18px;
 	scroll-margin-top: 88px;
 }
-.support h2 { margin: 0 0 8px; font-family: var(--display); font-weight: 400; font-size: clamp(22px, 2.2vw, 30px); letter-spacing: .02em; text-transform: uppercase; color: var(--yellow); }
-.support p { margin: 0 0 16px; color: var(--on-black-2); font-size: 15.5px; }
-.support ul { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.support h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .02em; text-transform: uppercase; color: var(--yellow); }
+.support p { margin: 0; color: var(--on-black-2); font-size: 15px; }
+.support ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .support ul a
 {
 	display: inline-block;
-	padding: 10px 20px;
+	padding: 7px 16px;
 	border-radius: 999px;
 	border: 2px solid var(--on-black);
 	color: var(--on-black);
 	text-decoration: none;
 	font-stretch: 115%;
 	font-weight: 700;
-	font-size: 14px;
+	font-size: 13px;
 	text-transform: uppercase;
 	letter-spacing: .06em;
 }

@@ -680,7 +680,10 @@ ${requirement ? `<p class="req">${new Marked().parseInline(requirement.text)}</p
 ${buttons}
 </ul>
 </div>
-${support ? `<div class="support" id="support-folio">${render(support.body)}</div>` : ''}
+${support ? `<section class="support" id="support-folio" aria-labelledby="support-head">
+<h2 id="support-head">Support Folio</h2>
+${render(support.body)}
+</section>` : ''}
 </section>
 
 <section class="game-select" aria-labelledby="in-the-box">

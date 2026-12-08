@@ -329,4 +329,7 @@ Contributions are accepted only with the right for the author to relicense them,
 
 ## Support Folio
 
-Folio is free. If it saves you time, you can support its development on [GitHub Sponsors](https://github.com/sponsors/vaei) or [Ko-fi](https://ko-fi.com/jaredtaylor).
+Folio is free. If it saves you time, you can support its development.
+
+- [GitHub Sponsors](https://github.com/sponsors/vaei)
+- [Ko-fi](https://ko-fi.com/jaredtaylor)

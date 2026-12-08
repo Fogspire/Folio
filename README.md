@@ -30,7 +30,10 @@ Windows is supported. macOS and Linux are beta. Nintendo Switch runs on a devkit
 
 ## Support Folio
 
-Folio is free. If it saves you time, you can support its development on [GitHub Sponsors](https://github.com/sponsors/vaei) or [Ko-fi](https://ko-fi.com/jaredtaylor).
+Folio is free. If it saves you time, you can support its development.
+
+- [GitHub Sponsors](https://github.com/sponsors/vaei)
+- [Ko-fi](https://ko-fi.com/jaredtaylor)
 
 ## License
 

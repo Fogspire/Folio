@@ -1038,11 +1038,33 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 .download:hover .download-text span { text-decoration: underline; text-underline-offset: 3px; }
 .instruction-card .download-note { margin: 16px 0 .9em; font-size: 15px; color: var(--ink-2); }
 
-/* Support: one line under the deck, where a visitor who has just downloaded reads on. */
-.support { max-width: 1180px; margin: 0 auto; padding: 18px clamp(18px, 3vw, 44px) 0; color: var(--on-black-2); font-size: 15px; text-align: center; }
-.support p { margin: 0; }
-.support a { color: var(--on-black); text-underline-offset: 3px; }
-.support a:hover { color: var(--yellow); }
+/* Support: under the deck, where a visitor who has just downloaded reads on. The nav's Support link lands here. */
+.support
+{
+	max-width: 1180px;
+	margin: 0 auto;
+	padding: clamp(28px, 3vw, 40px) clamp(18px, 3vw, 44px) 0;
+	text-align: center;
+	scroll-margin-top: 88px;
+}
+.support h2 { margin: 0 0 8px; font-family: var(--display); font-weight: 400; font-size: clamp(22px, 2.2vw, 30px); letter-spacing: .02em; text-transform: uppercase; color: var(--yellow); }
+.support p { margin: 0 0 16px; color: var(--on-black-2); font-size: 15.5px; }
+.support ul { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.support ul a
+{
+	display: inline-block;
+	padding: 10px 20px;
+	border-radius: 999px;
+	border: 2px solid var(--on-black);
+	color: var(--on-black);
+	text-decoration: none;
+	font-stretch: 115%;
+	font-weight: 700;
+	font-size: 14px;
+	text-transform: uppercase;
+	letter-spacing: .06em;
+}
+.support ul a:hover { background: var(--on-black); color: var(--black); }
 
 .controls
 {

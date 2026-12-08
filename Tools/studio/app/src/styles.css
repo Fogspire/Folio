@@ -2531,14 +2531,20 @@ select {
 .machine-canvas {
 	flex: 1;
 	min-width: 0;
-	overflow: auto;
+	overflow: hidden;
 	background: var(--bg-window);
 	outline: none;
 }
 
 .machine-graph {
 	display: block;
+	width: 100%;
+	height: 100%;
 	user-select: none;
+}
+
+.machine-graph.panning {
+	cursor: grabbing;
 }
 
 .machine-node rect {

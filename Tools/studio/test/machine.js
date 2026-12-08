@@ -74,6 +74,21 @@ expect(running[0].state === 'open', 'Fire in Preview opens the door, through ope
 expect(document.querySelector('.machine-node.current')?.textContent.includes('open'), 'and the graph follows it');
 await capture(studio.shots + '/studio-machine.png');
 
+// Middle-drag moves the graph in the view, and nothing scrolls.
+const graph = document.querySelector('.machine-graph');
+const nodeBefore = document.querySelector('.machine-node').getBoundingClientRect();
+const mouse = (x, y, button) => ({ clientX: x, clientY: y, button, buttons: button === 1 ? 4 : 0, bubbles: true });
+graph.dispatchEvent(new MouseEvent('mousedown', mouse(300, 200, 1)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mousemove', mouse(340, 230, 1)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mouseup', mouse(340, 230, 1)));
+await wait(50);
+const nodeAfter = document.querySelector('.machine-node').getBoundingClientRect();
+expect(Math.round(nodeAfter.left - nodeBefore.left) === 40 && Math.round(nodeAfter.top - nodeBefore.top) === 30,
+	'middle-drag pans the graph with the cursor (' + Math.round(nodeAfter.left - nodeBefore.left) + ', ' + Math.round(nodeAfter.top - nodeBefore.top) + ')');
+expect(document.querySelector('.machine-canvas').scrollLeft === 0, 'without scrolling the panel');
+
 // Editing writes the text, and nothing else in it moves.
 const before = (await session.getModel(machinePath)).getValue();
 const addState = [...document.querySelectorAll('.machine-panel .toolbar .button')].find((button) => button.textContent === 'Add State');

@@ -102,21 +102,34 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 	const [drag, setDrag] = useState<{ state: string; dx: number; dy: number; x: number; y: number; moved: boolean } | null>(null);
 	const [link, setLink] = useState<{ from: string; x: number; y: number } | null>(null);
 	const svg = useRef<SVGSVGElement>(null);
+	// The graph's offset in the view, moved by dragging with the middle button.
+	const [pan, setPan] = useState({ x: 0, y: 0 });
+	const [panning, setPanning] = useState<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
 
 	const at = (name: string) => (drag?.state === name ? { x: drag.x, y: drag.y } : positions.get(name) ?? { x: 0, y: 0 });
-	const width = Math.max(400, ...[...positions.values()].map((p) => p.x + NODE_W + MARGIN));
-	const height = Math.max(240, ...[...positions.values()].map((p) => p.y + NODE_H + MARGIN));
 	const initial = initialState(machine);
 	const triggers = machine.inputs.filter((input) => input.type === 'trigger').map((input) => input.name);
 
 	const point = (event: React.MouseEvent | MouseEvent) => {
 		const rect = svg.current!.getBoundingClientRect();
-		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+		return { x: event.clientX - rect.left - pan.x, y: event.clientY - rect.top - pan.y };
 	};
 	const stateAt = (x: number, y: number) => machine.states.find((state) => {
 		const p = at(state.name);
 		return x >= p.x && x <= p.x + NODE_W && y >= p.y && y <= p.y + NODE_H;
 	});
+
+	useEffect(() => {
+		if (!panning) return;
+		const move = (event: MouseEvent) => setPan({ x: panning.from.x + event.clientX - panning.x, y: panning.from.y + event.clientY - panning.y });
+		const up = () => setPanning(null);
+		window.addEventListener('mousemove', move);
+		window.addEventListener('mouseup', up);
+		return () => {
+			window.removeEventListener('mousemove', move);
+			window.removeEventListener('mouseup', up);
+		};
+	}, [panning]);
 
 	useEffect(() => {
 		if (!drag && !link) return;
@@ -160,10 +173,17 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 	return (
 		<svg
 			ref={svg}
-			className="machine-graph"
-			width={width}
-			height={height}
-			onMouseDown={(event) => { if (event.target === svg.current) onSelect(null); }}
+			className={'machine-graph' + (panning ? ' panning' : '')}
+			onMouseDown={(event) => {
+				if (event.button === 1) {
+					// Otherwise Chromium starts its own autoscroll.
+					event.preventDefault();
+					event.stopPropagation();
+					setPanning({ x: event.clientX, y: event.clientY, from: pan });
+					return;
+				}
+				if (event.target === svg.current) onSelect(null);
+			}}
 			onDoubleClick={(event) => {
 				if (event.target !== svg.current) return;
 				const p = point(event);
@@ -181,6 +201,7 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 				</marker>
 			</defs>
 
+			<g transform={`translate(${pan.x},${pan.y})`}>
 			{edges.map(({ state, transition, index, order }) => {
 				const a = at(state.name);
 				const b = at(transition.target);
@@ -271,6 +292,7 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 				const a = at(link.from);
 				return <path className="machine-link" d={`M${a.x + NODE_W},${a.y + NODE_H / 2} L${link.x},${link.y}`} markerEnd="url(#machine-arrow-selected)" />;
 			})()}
+			</g>
 		</svg>
 	);
 }

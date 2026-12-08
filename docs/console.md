@@ -36,6 +36,7 @@ Everything Folio adds to the console. All of it is compiled out of Shipping, or 
 | `folio.Nav.Bind <key> <action>` | Binds a key at runtime. Actions: `Up`, `Down`, `Left`, `Right`, `Confirm`, `Back`, `NextTab`, `PreviousTab`, or `None` to unbind. |
 | `folio.Nav.Bindings` | What every action currently answers to. |
 | `folio.Nav.ResetBindings` | Back to the built-in schemes. |
+| `folio.HidePrompts [0\|1]` | Puts the `folio-no-prompts` class on every document's body, so a stylesheet can hide its input prompts, for example when recording footage. |
 | `folio.NavTest [document\|off]` | Opens a boxed document with keyboard focus, so arrows, WASD, IJKL and the pad can be tried by hand. |
 
 A binding wins over the built-in schemes and ignores the `folio.Nav.*` switches. See **[input and navigation](input_and_navigation.md)**.

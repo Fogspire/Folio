@@ -61,4 +61,5 @@ private:
 
 	FDelegateHandle DeviceChanged;
 	FDelegateHandle ConfirmChanged;
+	FDelegateHandle HidePromptsChanged;
 };

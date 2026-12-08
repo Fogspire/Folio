@@ -7,6 +7,16 @@
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/ElementDocument.h>
 
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	TAutoConsoleVariable<bool> CVarHidePrompts(
+		TEXT("folio.HidePrompts"), false,
+		TEXT("Puts folio-no-prompts on every document's body, so a stylesheet can hide its input prompts."),
+		ECVF_Default);
+}
+
 FFolioInputModel::~FFolioInputModel()
 {
 	Release();
@@ -37,6 +47,8 @@ void FFolioInputModel::Create(Rml::Context* Context)
 	DeviceChanged = Module.OnInputDeviceChanged().AddLambda(
 		[this](Folio::EInputDevice) { Refresh(); });
 	ConfirmChanged = Module.OnConfirmButtonChanged().AddLambda([this] { Refresh(); });
+	HidePromptsChanged = CVarHidePrompts.AsVariable()->OnChangedDelegate().AddLambda(
+		[this](IConsoleVariable*) { Refresh(); });
 
 	Refresh();
 }
@@ -60,6 +72,7 @@ void FFolioInputModel::Refresh()
 	if (Document)
 	{
 		Folio::ApplyInputClasses(Document, Device, Button);
+		Document->SetClass("folio-no-prompts", CVarHidePrompts.GetValueOnGameThread());
 	}
 
 	if (!Handle)
@@ -87,10 +100,12 @@ void FFolioInputModel::Release()
 		FFolioModule& Module = FFolioModule::Get();
 		Module.OnInputDeviceChanged().Remove(DeviceChanged);
 		Module.OnConfirmButtonChanged().Remove(ConfirmChanged);
+		CVarHidePrompts.AsVariable()->OnChangedDelegate().Remove(HidePromptsChanged);
 	}
 
 	DeviceChanged.Reset();
 	ConfirmChanged.Reset();
+	HidePromptsChanged.Reset();
 
 	// The model itself belongs to the context, which destroys it.
 	Handle = Rml::DataModelHandle();

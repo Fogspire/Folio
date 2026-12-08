@@ -613,7 +613,8 @@ function landingPage(nav)
 	const platform = findSection(tree, 'Platform support');
 	const license = findSection(tree, 'License');
 	const support = findSection(tree, 'Support Folio');
-	const latest = sectionTree(read('CHANGELOG.md')).children[0].children[0];
+	// The newest released version; an Unreleased section is work in progress, not a release.
+	const latest = sectionTree(read('CHANGELOG.md')).children[0].children.find((c) => !/unreleased/i.test(c.title));
 
 	const stages = why.children.map((c, i) =>
 	{

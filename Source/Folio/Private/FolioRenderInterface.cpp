@@ -523,12 +523,9 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 
 			// Unmasked: a recording has no stencil, because a clip mask is a layer's mechanism and a
 			// recording has no layer. Clipping a world-space document is the mesh's job.
-			FVector2f Offset;
-			const TArray<FSlateVertex>& Vertices = PositionedVertices(Compiled, At, Offset);
-
-			DrawList->AddField(Vertices, Compiled.Indices, Field->Page->Texture.Get(),
-				Offset, FieldParams, EffectParams,
-				bRecordMaskEnabled, bRecordMaskInverted);
+			DrawList->AddField(Compiled.Vertices, Compiled.Indices, Field->Page->Texture.Get(),
+				FVector2f(At.x, At.y), FieldParams, EffectParams,
+				bRecordMaskEnabled, bRecordMaskInverted, RecordedTransform());
 			return;
 		}
 
@@ -589,12 +586,9 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 			? static_cast<UTexture*>(Bound->Texture.Get())
 			: GetWhiteTexture();
 
-		FVector2f Offset;
-		const TArray<FSlateVertex>& Vertices = PositionedVertices(Compiled, At, Offset);
-
-		DrawList->AddTriangles(Vertices, Compiled.Indices, Recorded,
-			Offset, bRecordMaskEnabled, bRecordMaskInverted, Compiled.bTiles,
-			Bound && Bound->bStraightAlpha);
+		DrawList->AddTriangles(Compiled.Vertices, Compiled.Indices, Recorded,
+			FVector2f(At.x, At.y), bRecordMaskEnabled, bRecordMaskInverted, Compiled.bTiles,
+			Bound && Bound->bStraightAlpha, RecordedTransform());
 		return;
 	}
 
@@ -1725,9 +1719,7 @@ void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operat
 		}
 		// Each mask and intersection takes a stencil value, and there are 255 of them.
 		bRecordingLossy = bRecordingLossy || ++RecordMaskSets > 250;
-		FVector2f Offset;
-		const TArray<FSlateVertex>& Vertices = PositionedVertices(*Shape, At, Offset);
-		DrawList->AddClipMask(Operation, Vertices, Shape->Indices, Offset);
+		DrawList->AddClipMask(Operation, Shape->Vertices, Shape->Indices, FVector2f(At.x, At.y), RecordedTransform());
 		bRecordMaskEnabled = true;
 		return;
 	}
@@ -2690,14 +2682,11 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 	{
 		if (const FTexture* Entry = GetEffectTexture(Shader))
 		{
-			FVector2f Offset;
-			const TArray<FSlateVertex>& Vertices = PositionedVertices(Compiled, At, Offset);
-
 			if (DrawList)
 			{
-				DrawList->AddTriangles(Vertices, Compiled.Indices,
-					static_cast<UTexture*>(Entry->Texture.Get()), Offset,
-					bRecordMaskEnabled, bRecordMaskInverted);
+				DrawList->AddTriangles(Compiled.Vertices, Compiled.Indices,
+					static_cast<UTexture*>(Entry->Texture.Get()), FVector2f(At.x, At.y),
+					bRecordMaskEnabled, bRecordMaskInverted, false, false, RecordedTransform());
 				return;
 			}
 

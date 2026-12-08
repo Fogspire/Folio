@@ -68,10 +68,13 @@ struct FFolioDraw
 class FFolioDrawList
 {
 public:
-	/** Records a triangle list. Positions are in the recording's own 2D space. */
+	/**
+	 * Records a triangle list. Positions are in the recording's own 2D space: each vertex plus the offset, then
+	 * through the transform when there is one.
+	 */
 	void AddTriangles(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
 		UTexture* Texture, FVector2f Offset, bool bMasked, bool bMaskInverted, bool bTiles = false,
-		bool bStraightAlpha = false);
+		bool bStraightAlpha = false, const FSlateRenderTransform* Transform = nullptr);
 
 	/** The scissor applied to everything recorded from now on. An empty rect clears it. */
 	void SetScissor(const FIntRect& InScissor) { Scissor = InScissor; }
@@ -84,16 +87,16 @@ public:
 	 */
 	void AddField(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
 		UTexture* Texture, FVector2f Offset, FVector4f Field, FVector4f Effect,
-		bool bMasked, bool bMaskInverted);
+		bool bMasked, bool bMaskInverted, const FSlateRenderTransform* Transform = nullptr);
 
 	/** The same, against a scissor of its own rather than the one currently set. */
 	void AddFieldAt(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
 		UTexture* Texture, FVector2f Offset, FVector4f Field, FVector4f Effect,
-		bool bMasked, bool bMaskInverted, const FIntRect& InScissor);
+		bool bMasked, bool bMaskInverted, const FIntRect& InScissor, const FSlateRenderTransform* Transform = nullptr);
 
 	/** Records a clip mask operation, which every later draw tests against. */
 	void AddClipMask(Rml::ClipMaskOperation Operation, const TArray<FSlateVertex>& Vertices,
-		const TArray<SlateIndex>& Indices, FVector2f Offset);
+		const TArray<SlateIndex>& Indices, FVector2f Offset, const FSlateRenderTransform* Transform = nullptr);
 
 	/**
 	 * Whether a recorded colour is decoded from sRGB on the way in.
@@ -131,9 +134,10 @@ public:
 	/** Total triangles across every recorded draw, for reporting rather than for drawing. */
 	int32 CountTriangles() const;
 
-	/** Slate's vertex layout into the shader's, with the offset folded in. */
+	/** Slate's vertex layout into the shader's, with the offset and the transform, if any, folded in. */
 	static void Convert(const TArray<FSlateVertex>& Vertices, const TArray<SlateIndex>& Indices,
-		FVector2f Offset, bool bUnpremultiply, bool bDecodeSrgb, FFolioDraw& OutDraw);
+		FVector2f Offset, bool bUnpremultiply, bool bDecodeSrgb, FFolioDraw& OutDraw,
+		const FSlateRenderTransform* Transform = nullptr);
 
 private:
 	FIntRect Scissor = FIntRect(0, 0, 0, 0);

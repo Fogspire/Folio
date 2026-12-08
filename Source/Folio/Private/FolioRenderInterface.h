@@ -495,6 +495,9 @@ private:
 	 * Returns the compiled vertices untouched when there is no transform, so the common case copies
 	 * nothing. The offset comes back separately because a recording and a layer both take one.
 	 */
+	/** The transform a recorded draw folds into its vertices, so a transformed draw is not copied to place it first. */
+	const FSlateRenderTransform* RecordedTransform() const { return bHasTransform ? &RmlTransform : nullptr; }
+
 	const TArray<FSlateVertex>& PositionedVertices(const FCompiledGeometry& Compiled,
 		Rml::Vector2f Translation, FVector2f& OutOffset);
 

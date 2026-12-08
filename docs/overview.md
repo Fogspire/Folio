@@ -161,7 +161,7 @@ Larger text, less movement and higher contrast are each one call from your game 
 
 `<flipbook>` plays a sprite sheet or numbered frames, previewable in Folio Studio. Bind its clip, frame rate, pause or frame to game data and it follows the game.
 
-Here Mario copies the player: walk, sprint, jump, fall and skid. Build it with the [sprite HUD tutorial](tutorials/sprite_hud.md).
+Here a pixel-art character copies the player: walk, sprint, jump, fall and skid. Build it with the [sprite HUD tutorial](tutorials/sprite_hud.md).
 
 https://github.com/user-attachments/assets/faf97aa0-4169-426c-a537-802e8cb1ad27
 

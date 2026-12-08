@@ -1,6 +1,6 @@
 # A sprite that copies the player
 
-A pixel-art character on a HUD panel, angled toward the crosshair, that walks when the player walks, runs when they sprint, jumps, falls, ducks and skids with them. This builds it with Mario's frames from Super Mario World; use any character's.
+A pixel-art character on a HUD panel, angled toward the crosshair, that walks when the player walks, runs when they sprint, jumps, falls, ducks and skids with them. This builds it with a 16x24 pixel-art character. Use any character's frames.
 
 https://github.com/user-attachments/assets/faf97aa0-4169-426c-a537-802e8cb1ad27
 
@@ -8,45 +8,45 @@ You need Folio running in a project ([hello world](../hello_world.md)), [Folio S
 
 ## 1. Pack the frames into one sheet
 
-A flipbook plays from one texture, and its frames must share one size so the feet stay put between poses. Pack the loose frames into one atlas, naming each sprite `<clip>_<number>`: `mario_idle_0`, `mario_walk_0` to `mario_walk_2`, and so on. A clip with one pose still gets a `_0`, so every clip plays the same way.
+A flipbook plays from one texture, and its frames must share one size so the feet stay put between poses. Pack the loose frames into one atlas, naming each sprite `<clip>_<number>`: `hero_idle_0`, `hero_walk_0` to `hero_walk_2`, and so on. A clip with one pose still gets a `_0`, so every clip plays the same way.
 
 ### Option 1: Folio Studio
 
-![The Sprites panel with Mario's frames packed into an atlas](../images/studio_sprites.png)
+![The Sprites panel with the hero's frames packed into an atlas](../images/studio_sprites.png)
 
 1. In [Folio Studio](../studio.md), right-click the frames folder in **Files** and choose **Pack PNGs as Sprites**. For a folder outside `UI/`, click **Frames Folder** in **Sprites** instead.
 2. In **Sprites**, rename each frame in its row. Untick a frame to leave it out; drag rows to reorder the atlas.
-3. Click **Pack**. It writes `UI/art/mario.png`, `UI/art/mario.rcss` and `UI/art/mario.spritepack.json`, which you can click in **Files** to change the pack and pack again.
+3. Click **Pack**. It writes `UI/art/hero.png`, `UI/art/hero.rcss` and `UI/art/hero.spritepack.json`, which you can click in **Files** to change the pack and pack again.
 
 ### Option 2: Python
 
 Needs Pillow (`pip install pillow`).
 
 ```bash
-python Plugins/Folio/Tools/uiart/pack_sprites.py <frames folder> UI/art/mario.png UI/art/mario.rcss \
-	--sheet mario --src /UI/art/mario.png \
-	--map 00_Mario_Small_Idle=mario_idle_0 --map 01_Mario_Small_LookUp=mario_lookup_0 \
-	--map 02_Mario_Small_Duck=mario_duck_0 \
-	--map 03_Mario_Small_Walk_0=mario_walk_0 --map 04_Mario_Small_Walk_1=mario_walk_1 --map 05_Mario_Small_Walk_2=mario_walk_2 \
-	--map 06_Mario_Small_Run_0=mario_run_0 --map 07_Mario_Small_Run_1=mario_run_1 --map 08_Mario_Small_Run_2=mario_run_2 \
-	--map 09_Mario_Small_Skid=mario_skid_0 --map 10_Mario_Small_Jump=mario_jump_0 --map 11_Mario_Small_Jump_Fall=mario_fall_0 \
-	--map 12_Mario_Small_Jump_Run=mario_runjump_0 --map 13_Mario_Small_Slide=mario_slide_0
+python Plugins/Folio/Tools/uiart/pack_sprites.py <frames folder> UI/art/hero.png UI/art/hero.rcss \
+	--sheet hero --src /UI/art/hero.png \
+	--map 00_Idle=hero_idle_0 --map 01_LookUp=hero_lookup_0 \
+	--map 02_Duck=hero_duck_0 \
+	--map 03_Walk_0=hero_walk_0 --map 04_Walk_1=hero_walk_1 --map 05_Walk_2=hero_walk_2 \
+	--map 06_Run_0=hero_run_0 --map 07_Run_1=hero_run_1 --map 08_Run_2=hero_run_2 \
+	--map 09_Skid=hero_skid_0 --map 10_Jump=hero_jump_0 --map 11_Jump_Fall=hero_fall_0 \
+	--map 12_Jump_Run=hero_runjump_0 --map 13_Slide=hero_slide_0
 ```
 
-It prints `14 frames, 16x24 cells at 8x`, and also writes `UI/art/mario.spritepack.json`, so Studio can open the same pack.
+It prints `14 frames, 16x24 cells at 8x`, and also writes `UI/art/hero.spritepack.json`, so Studio can open the same pack.
 
 Both scale the art up 8 times with nearest-neighbour filtering. Folio filters textures smoothly, so 16px art drawn at 112dp straight from the source would blur.
 
 ## 2. Draw one clip
 
-`UI/screens/mario_hud.rml`:
+`UI/screens/hero_hud.rml`:
 
 ```html
 <rml>
 <head>
-	<title>Mario HUD</title>
+	<title>Hero HUD</title>
 	<link type="text/rcss" href="/folio/folio.rcss"/>
-	<link type="text/rcss" href="/UI/art/mario.rcss"/>
+	<link type="text/rcss" href="/UI/art/hero.rcss"/>
 	<style>
 		body { background-color: #00000000; width
 
@@ -65,7 +65,7 @@ Both scale the art up 8 times with nearest-neighbour filtering. Folio filters te
 		.plate flipbook { width: 112dp; height: 168dp; }
 	</style>
 </head>
-<body data-model="mario">
+<body data-model="hero">
 	<div class="plate">
 		<flipbook data-attr-sprites="Clip" data-attr-fps="Fps"/>
 	</div>
@@ -73,24 +73,24 @@ Both scale the art up 8 times with nearest-neighbour filtering. Folio filters te
 </rml>
 ```
 
-`sprites="mario_walk_"` plays `mario_walk_0`, `_1` and `_2` in a loop, and binding it lets the game swap the clip.
+`sprites="hero_walk_"` plays `hero_walk_0`, `_1` and `_2` in a loop, and binding it lets the game swap the clip.
 
-Give Studio something to bind in `UI/mock/mario.json`:
+Give Studio something to bind in `UI/mock/hero.json`:
 
 ```json
-{ "Clip": "mario_walk_", "Fps": 10.0, "bFaceRight": false }
+{ "Clip": "hero_walk_", "Fps": 10.0, "bFaceRight": false }
 ```
 
-Open `UI/screens/mario_hud.rml` in Studio with the canvas **Size** at 1920x1080.
+Open `UI/screens/hero_hud.rml` in Studio with the canvas **Size** at 1920x1080.
 
-Mario walks in a panel right of centre. Change `Clip` to `mario_run_` and save: he runs.
+The hero walks in a panel right of centre. Change `Clip` to `hero_run_` and save: he runs.
 
 ## 3. Turn the panel toward the crosshair
 
 Wrap the panel in a full-screen element with the vanishing point at the centre of the screen, and turn the panel on its left edge:
 
 ```html
-<body data-model="mario">
+<body data-model="hero">
 	<div id="hud">
 		<div class="plate">
 			<flipbook data-attr-sprites="Clip" data-attr-fps="Fps"/>
@@ -137,7 +137,7 @@ class USpriteHudViewModel : public UObject
 
 public:
 	UPROPERTY(BlueprintReadOnly, Category = "SpriteHud")
-	FString Clip = TEXT("mario_idle_");
+	FString Clip = TEXT("hero_idle_");
 
 	UPROPERTY(BlueprintReadOnly, Category = "SpriteHud")
 	float Fps = 8.0f;
@@ -157,9 +157,9 @@ An actor owns the document and the view model. In `BeginPlay`:
 ViewModel = NewObject<USpriteHudViewModel>(this);
 
 Document = NewObject<UFolioWidget>(this);
-Document->DocumentPath = FString(TEXT("UI/screens/mario_hud.rml"));
+Document->DocumentPath = FString(TEXT("UI/screens/hero_hud.rml"));
 Document->bInteractive = false;
-Document->BindViewModel(TEXT("mario"), ViewModel);
+Document->BindViewModel(TEXT("hero"), ViewModel);
 
 SlateWidget = Document->TakeWidget();
 GetWorld()->GetGameViewport()->AddViewportWidgetContent(SlateWidget.ToSharedRef(), 10);
@@ -184,7 +184,7 @@ void USpriteHudSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 }
 ```
 
-The view model is bound before the document loads, so the mock steps aside. Start PIE: Mario stands in the panel, idle.
+The view model is bound before the document loads, so the mock steps aside. Start PIE: the hero stands in the panel, idle.
 
 ## 7. Pick the clip from the character's movement
 
@@ -211,12 +211,12 @@ const bool bSkidding = !bAirborne && Speed > 150.0f && Acceleration.SizeSquared2
 
 const TCHAR* Clip;
 float Fps = 8.0f;
-if (bAirborne)          Clip = bRunJump ? TEXT("mario_runjump_") : Velocity.Z > 0.0 ? TEXT("mario_jump_") : TEXT("mario_fall_");
-else if (Character.bIsCrouched) Clip = Speed > 250.0f ? TEXT("mario_slide_") : TEXT("mario_duck_");
-else if (bSkidding)     Clip = TEXT("mario_skid_");
-else if (Speed < 10.0f) Clip = FRotator::NormalizeAxis(Character.GetControlRotation().Pitch) > 35.0f ? TEXT("mario_lookup_") : TEXT("mario_idle_");
-else if (bSprinting)    { Clip = TEXT("mario_run_");  Fps = FMath::Clamp(Speed / 40.0f, 10.0f, 20.0f); }
-else                    { Clip = TEXT("mario_walk_"); Fps = FMath::Clamp(Speed / 35.0f, 4.0f, 12.0f); }
+if (bAirborne)          Clip = bRunJump ? TEXT("hero_runjump_") : Velocity.Z > 0.0 ? TEXT("hero_jump_") : TEXT("hero_fall_");
+else if (Character.bIsCrouched) Clip = Speed > 250.0f ? TEXT("hero_slide_") : TEXT("hero_duck_");
+else if (bSkidding)     Clip = TEXT("hero_skid_");
+else if (Speed < 10.0f) Clip = FRotator::NormalizeAxis(Character.GetControlRotation().Pitch) > 35.0f ? TEXT("hero_lookup_") : TEXT("hero_idle_");
+else if (bSprinting)    { Clip = TEXT("hero_run_");  Fps = FMath::Clamp(Speed / 40.0f, 10.0f, 20.0f); }
+else                    { Clip = TEXT("hero_walk_"); Fps = FMath::Clamp(Speed / 35.0f, 4.0f, 12.0f); }
 
 ViewModel->Clip = Clip;
 ViewModel->Fps = FMath::RoundToFloat(Fps);
@@ -247,7 +247,7 @@ Play: walk and he walks, sprint and he runs, jump and he jumps and falls, strafe
 
 ## If it does not work
 
-- **Nothing on screen, and the log says `Could not find sprite 'mario_walk_0' specified in flipbook`.** The `<link>` to the sheet's `.rcss` is missing or its path is wrong, or `Clip` does not match the names the packer wrote.
+- **Nothing on screen, and the log says `Could not find sprite 'hero_walk_0' specified in flipbook`.** The `<link>` to the sheet's `.rcss` is missing or its path is wrong, or `Clip` does not match the names the packer wrote.
 - **He blurs.** The art was not scaled before packing, or `resolution` in the `.rcss` does not match `--scale`.
 - **A thin line flickers along one edge of the sprite.** Frames packed edge to edge bleed into each other under filtering. The packer leaves a gap; a sheet from another tool needs one too.
 - **He slides between poses.** The frames are different sizes. Pack them into equal cells, standing on the cell's bottom edge.

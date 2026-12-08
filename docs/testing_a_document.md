@@ -14,6 +14,8 @@ Non-zero exit means the document is not right.
 
 `uipreview` is the same layout engine the game runs, in a window that opens in half a second. It watches the files it loaded and re-renders on save.
 
+It is `bin/win64/uipreview.exe` in the Folio folder. The [download](download.md) includes it. In a checkout, build it with `./scripts/build.sh --target uipreview`. See [building](building.md).
+
 ```bash
 # Look at it.
 ./bin/win64/uipreview.exe UI/screens/settings.rml --root . --size 1920x1080

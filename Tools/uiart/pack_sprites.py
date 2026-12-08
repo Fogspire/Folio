@@ -40,7 +40,7 @@ def main() -> None:
     parser.add_argument("--scale", type=int, default=8)
     parser.add_argument("--columns", type=int, default=8)
     parser.add_argument("--sheet", default="sprites", help="@spritesheet name")
-    parser.add_argument("--src", help="the atlas path as the document sees it, e.g. /UI/art/mario.png")
+    parser.add_argument("--src", help="the atlas path as the document sees it, e.g. /UI/art/hero.png")
     parser.add_argument("--pack", type=pathlib.Path, help="a .spritepack.json to pack again, in place of everything else")
     args = parser.parse_args()
 

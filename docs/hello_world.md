@@ -74,7 +74,7 @@ folio.Show UI/hello.rml
 
 ## 5. Iterate without the editor
 
-**[Folio Studio](studio.md)** draws the document with Folio's own renderer and edits it visually or as text, on any desktop with no Unreal running. Run `./scripts/studio.sh` from the plugin.
+**[Folio Studio](studio.md)** draws the document with Folio's own renderer and edits it visually or as text, on any desktop with no Unreal running. [Download it](download.md#folio-studio) or [run it from a checkout](studio.md#run-it-from-a-checkout).
 
 It reloads when the file changes on disk, so an edit made anywhere shows at once. **Problems** lists what the renderer rejected, with file and line; check it before you commit a document.
 

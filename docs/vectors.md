@@ -20,6 +20,8 @@ The SVGs are baked to the same kind of distance field the text uses, and `<img s
 ./bin/win64/msdfbake.exe vector --in art/ui/vector --out UI/art --rcss UI/vectors.rcss --layers
 ```
 
+`msdfbake.exe` is in `bin/win64` in the Folio folder. The [download](download.md) includes it. In a checkout, build it with `./scripts/build.sh --target msdfbake`.
+
 That packs the SVGs' fields into an atlas and writes a `@spritesheet` block between markers in `UI/vectors.rcss`. Link that stylesheet.
 
 ## What a field can represent

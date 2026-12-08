@@ -69,7 +69,7 @@ Right-click an `.rml` in **Files** to bake the whole document, or a folder to ba
 
 ## Pack sprites
 
-![The Sprites panel with Mario frames packed into an atlas](images/studio_sprites.png)
+![The Sprites panel with a character's frames packed into an atlas](images/studio_sprites.png)
 
 Right-click a folder of PNG frames in **Files** and choose **Pack PNGs as Sprites**, or click **Frames Folder** in **Sprites** for a folder outside `UI/`. Rename each sprite in its row, untick a frame to leave it out, and drag rows to set the atlas order. Click a cell in the atlas preview to rename its frame. **Pack** writes:
 

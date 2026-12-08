@@ -4,7 +4,7 @@ Folio 2.0 changes how some existing documents look. Your markup and C++ still co
 
 ## Before you start
 
-Rebuild the RmlUi libraries with `./scripts/build_ue_libs.sh`, because 2.0 adds RmlUi patches and a new SheenBidi library under `Source/ThirdParty`. Then build your project as usual.
+If you use the [download](download.md), replace your `Plugins/Folio` folder with the 2.0 zip's contents. From a checkout, rebuild the RmlUi libraries with `./scripts/build_ue_libs.sh`, because 2.0 adds RmlUi patches and a new SheenBidi library under `Source/ThirdParty`. Then build your project as usual.
 
 ## What looks different
 

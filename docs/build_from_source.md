@@ -55,7 +55,7 @@ Then build your editor target. [Hello world](hello_world.md#3-write-a-document) 
 ./scripts/studio.sh
 ```
 
-The first run installs dependencies and takes a minute. [Folio Studio](studio.md) covers the rest, including shortcuts and updating.
+The first run installs dependencies and takes a minute. [Running it from a checkout](studio.md#run-it-from-a-checkout) covers shortcuts and updating.
 
 ## If it goes wrong
 

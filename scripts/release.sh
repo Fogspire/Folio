@@ -20,6 +20,12 @@ repo_root="$(cd "$script_dir/.." && pwd)"
 engines=(5.8)
 [[ $# -gt 0 ]] && engines=("$@")
 
+# The zips are built from the working tree, so anything uncommitted would ship without being in the tag.
+if [[ -n "$(git -C "$repo_root" status --porcelain --untracked-files=no)" ]]; then
+	git -C "$repo_root" status --short --untracked-files=no
+	folio_die "the working tree has uncommitted changes. Commit or stash them, then package again."
+fi
+
 version="$(sed -n 's/.*"VersionName": *"\([^"]*\)".*/\1/p' "$repo_root/Folio.uplugin")"
 [[ -n "$version" ]] || folio_die "no VersionName in Folio.uplugin."
 out="$repo_root/build/release/$version"
@@ -48,11 +54,16 @@ check_zip() {
 	for file in Folio.uplugin Binaries/Win64/UnrealEditor-Folio.dll Binaries/Win64/UnrealEditor-FolioEditor.dll \
 		Source/ThirdParty/RmlUiLibrary/lib/Win64/rmlui.lib Source/ThirdParty/RmlUiLibrary/include/RmlUi/Core.h \
 		Source/ThirdParty/MsdfgenLibrary/lib/Win64/msdfgen-core.lib Source/ThirdParty/SheenBidiLibrary/lib/Win64/sheenbidi.lib \
-		rcss/lib/lib.rml Config/FilterPlugin.ini; do
+		rcss/lib/lib.rml Config/FilterPlugin.ini bin/win64/uipreview.exe bin/win64/msdfbake.exe; do
 		grep -qx "Folio/$file\|$file" <<<"$listing" || folio_die "$1 is missing $file."
 	done
 	! grep -q "^\(Folio/\)\?patches/" <<<"$listing" || folio_die "$1 carries patches/, which would make binary users' builds check them."
 }
+
+# uipreview and msdfbake ship in bin/win64 beside the plugin, for testing documents and baking vectors.
+echo "== Tools"
+"$script_dir/build.sh" --target uipreview
+"$script_dir/build.sh" --target msdfbake
 
 for engine in "${engines[@]}"; do
 	root="$(engine_root "$engine")"

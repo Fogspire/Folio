@@ -28,6 +28,14 @@ Non-zero exit means the document is not right.
 ./bin/win64/uipreview.exe UI/screens/settings.rml --root . --filmstrip out/ --filmstrip-frames 30
 ```
 
+To follow game data over time, give the filmstrip `--filmstrip-data frames.json`. It is a JSON array with one entry per frame, or `null` where nothing changes. Each entry names data models and the values to write into them before that frame, as the game would. Values you leave out keep what they had. `"@themes"` turns themes on and off, and `"@text-scale"` sets the text scale:
+
+```json
+[{"hud": {"Health": 80}}, null, {"hud": {"Health": 72}, "@themes": {"high-contrast": true}, "@text-scale": 1.5}]
+```
+
+`--filmstrip-start 600` runs 600 frames before writing the first, which lets you make a long capture in parts. Frames are named by their index from the document's first.
+
 `--root` is the project directory, and it makes `/UI/...` and `/folio/...` resolve. Getting it wrong is the most common reason nothing appears.
 
 To compare two screenshots pixel for pixel, take both with `--no-font-cache`. The glyph cache holds glyphs from the documents you opened before and packs them in a different order from one run to the next. A few text pixels can then differ by a level.

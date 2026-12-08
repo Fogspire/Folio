@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* `uipreview --filmstrip-data` writes values into data models before each frame of a filmstrip, and can turn themes and the text scale on and off, so a capture can follow game data over time. `--filmstrip-start` runs frames before the first one written, so a long capture can be made in parts. See [testing a document](docs/testing_a_document.md)
+
 ## 2.0.0
 * **Folio 2.0 changes how some existing screens look.** Read [Upgrading from 1.x](docs/upgrading_2.md) before you upgrade, and rebuild the RmlUi libraries with `./scripts/build_ue_libs.sh`
 * Right-to-left and mixed-direction text, with the `direction` property, the `dir` attribute and `text-align: start` and `end`. Text fields move the caret and select in visual order. See [text and fonts](docs/text_and_fonts.md)

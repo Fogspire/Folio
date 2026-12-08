@@ -1,0 +1,138 @@
+From: Folio
+Subject: [PATCH] A single property set by name is parsed without a dictionary
+
+    Element::SetProperty(name, value) parsed into a PropertyDictionary in case the name was
+    a shorthand, then copied each entry out. A data-style binding calls it every time its
+    value moves, so a busy list paid for a dictionary and its allocation per view per
+    frame; a sampling profile of busy party frames put SetProperty at 4.5% of the game
+    thread.
+
+    A name that is a single property is now parsed straight into a Property, through the
+    same steps as before (var() kept as written, grid areas as a string, grid lines
+    checked) split out of ParsePropertyDeclaration as ParsePropertyValue. Shorthands and
+    custom properties take the old route. What a declaration parses to is unchanged.
+
+    Removable if upstream sets single properties without a dictionary.
+
+diff --git a/Include/RmlUi/Core/PropertySpecification.h b/Include/RmlUi/Core/PropertySpecification.h
+index 4c1c436f..17025e58 100644
+--- a/Include/RmlUi/Core/PropertySpecification.h
++++ b/Include/RmlUi/Core/PropertySpecification.h
+@@ -94,6 +94,8 @@ public:
+ 	bool ParsePropertyDeclaration(PropertyDictionary& dictionary, const String& property_name, const String& property_value) const;
+ 	/// Parse property declaration by ID.
+ 	bool ParsePropertyDeclaration(PropertyDictionary& dictionary, PropertyId property_id, const String& property_value) const;
++	/// Parses a value for a single property, with no dictionary to hold it.
++	bool ParsePropertyValue(Property& property, PropertyId property_id, const String& property_value) const;
+ 	/// Parses a shorthand declaration, setting any parsed and validated properties on the given dictionary.
+ 	/// @return True if all properties were parsed successfully, false otherwise.
+ 	bool ParseShorthandDeclaration(PropertyDictionary& dictionary, ShorthandId shorthand_id, const String& property_value) const;
+diff --git a/Include/RmlUi/Core/StyleSheetSpecification.h b/Include/RmlUi/Core/StyleSheetSpecification.h
+index ee72ac90..815c4632 100644
+--- a/Include/RmlUi/Core/StyleSheetSpecification.h
++++ b/Include/RmlUi/Core/StyleSheetSpecification.h
+@@ -68,6 +68,8 @@ public:
+ 	static bool ParsePropertyDeclaration(PropertyDictionary& dictionary, const String& property_name, const String& property_value);
+ 
+ 	static PropertyId GetPropertyId(const String& property_name);
++	/// Parses a value for a single property, with no dictionary to hold it.
++	static bool ParsePropertyValue(Property& property, PropertyId property_id, const String& property_value);
+ 	static ShorthandId GetShorthandId(const String& shorthand_name);
+ 	static const String& GetPropertyName(PropertyId id);
+ 	static const String& GetShorthandName(ShorthandId id);
+diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
+index f3f419e5..a5340d87 100644
+--- a/Source/Core/Element.cpp
++++ b/Source/Core/Element.cpp
+@@ -596,6 +596,20 @@ FontFaceHandle Element::GetFontFaceHandle() const
+ 
+ bool Element::SetProperty(const String& name, const String& value)
+ {
++	// A single property is parsed straight into its value: a data binding sets one every frame, and a dictionary for one
++	// entry costs it an allocation.
++	const PropertyId id = StyleSheetSpecification::GetPropertyId(name);
++	if (id != PropertyId::Invalid)
++	{
++		Property property;
++		if (!StyleSheetSpecification::ParsePropertyValue(property, id, value))
++		{
++			Log::Message(Log::LT_WARNING, "Syntax error parsing inline property declaration '%s: %s;'.", name.c_str(), value.c_str());
++			return false;
++		}
++		return SetProperty(id, property);
++	}
++
+ 	// The name may be a shorthand giving us multiple underlying properties
+ 	PropertyDictionary properties;
+ 	if (!StyleSheetSpecification::ParsePropertyDeclaration(properties, name, value))
+diff --git a/Source/Core/PropertySpecification.cpp b/Source/Core/PropertySpecification.cpp
+index 1782515f..87b815d0 100644
+--- a/Source/Core/PropertySpecification.cpp
++++ b/Source/Core/PropertySpecification.cpp
+@@ -357,6 +357,16 @@ bool PropertySpecification::ParsePropertyDeclaration(PropertyDictionary& diction
+ }
+ 
+ bool PropertySpecification::ParsePropertyDeclaration(PropertyDictionary& dictionary, PropertyId property_id, const String& property_value) const
++{
++	Property new_property;
++	if (!ParsePropertyValue(new_property, property_id, property_value))
++		return false;
++
++	dictionary.SetProperty(property_id, new_property);
++	return true;
++}
++
++bool PropertySpecification::ParsePropertyValue(Property& new_property, PropertyId property_id, const String& property_value) const
+ {
+ 	// Parse as a single property.
+ 	const PropertyDefinition* property_definition = GetProperty(property_id);
+@@ -366,16 +376,15 @@ bool PropertySpecification::ParsePropertyDeclaration(PropertyDictionary& diction
+ 	// Held as written. parser_index records whether it came from a shorthand: -1 here, the shorthand's id below.
+ 	if (UsesVar(property_value))
+ 	{
+-		Property unresolved(StringUtilities::StripWhitespace(property_value), Unit::UNRESOLVED);
+-		unresolved.parser_index = -1;
+-		dictionary.SetProperty(property_id, unresolved);
++		new_property = Property(StringUtilities::StripWhitespace(property_value), Unit::UNRESOLVED);
++		new_property.parser_index = -1;
+ 		return true;
+ 	}
+ 
+ 	// One quoted string per row, read by the grid formatting context. Parsed as a value it would keep only the first row.
+ 	if (property_id == PropertyId::GridTemplateAreas)
+ 	{
+-		dictionary.SetProperty(property_id, Property(StringUtilities::StripWhitespace(property_value), Unit::STRING));
++		new_property = Property(StringUtilities::StripWhitespace(property_value), Unit::STRING);
+ 		return true;
+ 	}
+ 
+@@ -389,12 +398,7 @@ bool PropertySpecification::ParsePropertyDeclaration(PropertyDictionary& diction
+ 	if (property_values.empty())
+ 		return false;
+ 
+-	Property new_property;
+-	if (!property_definition->ParseValue(new_property, property_values[0]))
+-		return false;
+-
+-	dictionary.SetProperty(property_id, new_property);
+-	return true;
++	return property_definition->ParseValue(new_property, property_values[0]);
+ }
+ 
+ /// Parses 'border-radius': one to four horizontal radii, then optionally '/' and one to four vertical radii. Without
+diff --git a/Source/Core/StyleSheetSpecification.cpp b/Source/Core/StyleSheetSpecification.cpp
+index 9de36c95..bbb2916a 100644
+--- a/Source/Core/StyleSheetSpecification.cpp
++++ b/Source/Core/StyleSheetSpecification.cpp
+@@ -176,6 +176,11 @@ bool StyleSheetSpecification::ParsePropertyDeclaration(PropertyDictionary& dicti
+ 	return instance->properties.ParsePropertyDeclaration(dictionary, property_name, property_value);
+ }
+ 
++bool StyleSheetSpecification::ParsePropertyValue(Property& property, PropertyId property_id, const String& property_value)
++{
++	return instance->properties.ParsePropertyValue(property, property_id, property_value);
++}
++
+ PropertyId StyleSheetSpecification::GetPropertyId(const String& property_name)
+ {
+ 	return instance->properties.property_map->GetId(property_name);

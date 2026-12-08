@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-* `uipreview --filmstrip-data` writes values into data models before each frame of a filmstrip, and can turn themes and the text scale on and off, so a capture can follow game data over time. `--filmstrip-start` runs frames before the first one written, so a long capture can be made in parts. See [testing a document](docs/testing_a_document.md)
-* Right-aligned text with `text-overflow: ellipsis` is no longer cut when it fits, so a count like "x2" in a list cell shows in full instead of "x…"
-* An element shown in the same update another is hidden is laid out at its new size, so a path that `data-if` shows in an existing list row is drawn
-
 ## 2.0.0
 * Prebuilt downloads for Windows: Folio for Unreal 5.8 and Folio Studio, on the releases page. See [download](docs/download.md)
 * A screen that changes every frame costs about the same as its UMG twin, and an idle one less. Each document reaches Slate as one element drawn on the render thread. See [benchmarks](docs/benchmarks.md)
@@ -50,6 +45,9 @@
 * A Folio widget can update on a worker thread while the world ticks, so what it shows is one frame behind the game. Set **Update Thread** per widget, or **Update Off Game Thread** in the project settings for the rest. Off by default. See [docs/performance_profiling.md](docs/performance_profiling.md#update-screens-off-the-game-thread)
 * A `damage_numbers.rml` recipe and a tutorial for floating damage numbers that pop out of a hit, rise and fade. Crits are larger, and heals, damage taken and misses each have their own look. See [docs/tutorials/damage_numbers.md](docs/tutorials/damage_numbers.md)
 * The nameplate recipe no longer logs "Could not animate background-color" when a bar turns critical. The pulse now fades a lighter layer over the fill, so the fill's colour transition still plays
+* `uipreview --filmstrip-data` writes values into data models before each frame of a filmstrip, and can turn themes and the text scale on and off, so a capture can follow game data over time. `--filmstrip-start` runs frames before the first one written, so a long capture can be made in parts. See [testing a document](docs/testing_a_document.md)
+* Right-aligned text with `text-overflow: ellipsis` is no longer cut when it fits, so a count like "x2" in a list cell shows in full instead of "x…"
+* An element shown in the same update another is hidden is laid out at its new size, so a path that `data-if` shows in an existing list row is drawn
 
 ## 1.23.0
 * `reveal-scramble` makes each character of a `<text>` show a few random characters before the real one, like a line being decoded. See [docs/rich_text.md](docs/rich_text.md#scramble)

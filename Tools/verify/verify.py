@@ -163,6 +163,7 @@ def main() -> int:
         "exit": {"args": ["--data", motion_json]},
         "menu": {"args": ["--data", hud_json]},
         "layout_cache_swap": {"args": ["--data", str(tests_dir / "layout_cache_swap.json")]},
+        "layout_cache_data_if": {"args": ["--data", str(tests_dir / "layout_cache_data_if.json")]},
         "missing_assets": {"expect": 5},
         "effect_edges": {"expect": 5},
         "path_errors": {"expect": 5},
@@ -675,6 +676,27 @@ def main() -> int:
             harness.fail(f"the swap lays out differently without the layout cache: {checked.stderr.strip().splitlines()[-1:]}")
         else:
             harness.ok("the swap lays out the same without the layout cache")
+
+    # data-if swaps two percent-sized paths in an absolutely positioned box, so a path shown at its hidden size draws nothing.
+    data_if_doc = tests_dir / "layout_cache_data_if.rml"
+    if not data_if_doc.is_file():
+        harness.fail("missing layout_cache_data_if.rml")
+    else:
+        def data_if_last_frame(label: str, *flags: str) -> str:
+            directory = out / f"layout_cache_data_if.{label}"
+            shutil.rmtree(directory, ignore_errors=True)
+            harness.run([str(data_if_doc), "--no-assets-wanted", "--size", "160x120", "--dp-ratio", "1", "--dt", "50",
+                         "--data", str(tests_dir / "layout_cache_data_if.json"), "--filmstrip", str(directory),
+                         "--filmstrip-frames", "4", "--filmstrip-data", str(tests_dir / "layout_cache_data_if_frames.json"),
+                         *flags])
+            last = directory / "frame-00003.png"
+            return hashlib.sha256(last.read_bytes()).hexdigest() if last.is_file() else ""
+
+        cached, uncached = data_if_last_frame("cached"), data_if_last_frame("uncached", "--no-layout-cache")
+        if not cached or cached != uncached:
+            harness.fail("a path data-if shows in a data-for row draws differently with the layout cache")
+        else:
+            harness.ok("a path data-if shows in a data-for row draws as it does without the layout cache")
 
     # --- State machines ---------------------------------------------------------------------
 

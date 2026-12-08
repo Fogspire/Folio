@@ -10,10 +10,13 @@ https://github.com/user-attachments/assets/99d463db-cf0a-4f49-a49e-746acc4db9af
 
 ## Get started
 
+**[Download Folio and Folio Studio for Windows](docs/download.md)**: prebuilt, so you unzip them and open them.
+
 Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 
 | | |
 |---|---|
+| **[Download](docs/download.md)** | Folio and Folio Studio for Windows, prebuilt: unzip them and open them |
 | **[Hello world](docs/hello_world.md)** | Install the plugin and get a document on screen |
 | **[Folio Studio](docs/studio.md)** | The visual editor |
 | **[UI_CONVENTIONS.md](UI_CONVENTIONS.md)** | What the stylesheet language supports. It is close to CSS and is not CSS; read this before writing any |

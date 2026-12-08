@@ -2,6 +2,10 @@
 
 **Custom UI Rendering Framework for Unreal Engine 5.** HTML/CSS-style markup provides rapid development and iteration. Polished results in minutes with Folio instead of days with UMG/Slate. Infinitely scalable; sharp at every size. Data-driven vector gauges written as plain text. World-space UI unaffected by TAA/TSR. Surface projected UI. Common game functionality included.
 
+## Download
+
+**[Download Folio and Folio Studio for Windows](download.md)**: prebuilt, so you unzip them and open them. To build from source on any platform, start at [Hello world](hello_world.md).
+
 https://github.com/user-attachments/assets/99d463db-cf0a-4f49-a49e-746acc4db9af
 
 Folio is free, source included, and built to be the UI layer of a shipping game, from a solo project to a full production, from indie to AAA.
@@ -12,6 +16,7 @@ Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 
 | | |
 |---|---|
+| **[Download](download.md)** | Folio and Folio Studio for Windows, prebuilt: unzip them and open them |
 | **[Hello world](hello_world.md)** | Install the plugin and get a document on screen |
 | **[Folio Studio](studio.md)** | The visual editor |
 | **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** | What the stylesheet language supports. It is close to CSS and is not CSS; read this before writing any |

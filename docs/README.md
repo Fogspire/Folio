@@ -17,6 +17,7 @@ Two habits cover it:
 
 | | |
 |---|---|
+| **[Download](download.md)** | Folio and Folio Studio for Windows, prebuilt: unzip them and open them. |
 | **[Hello world](hello_world.md)** | Install the plugin, get a document on screen, cook and ship it. |
 | **[Upgrading from 1.x](upgrading_2.md)** | What looks and behaves differently in 2.0, and how to get the old look back. |
 | **[Folio Studio](studio.md)** | A visual editor on Windows, macOS and Linux: select, drag, resize and restyle on the real renderer, with every edit written back as text. |

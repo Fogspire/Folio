@@ -84,9 +84,11 @@ studio_zip="$out/FolioStudio_${version}_Win64.zip"
 (cd "$repo_root/Tools/studio/release/win-unpacked" && "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -a -c -f "$(cygpath -w "$studio_zip")" *)
 [[ -f "$studio_zip" ]] || folio_die "could not zip Folio Studio."
 
+# Which commit these were built from, so publishing can refuse zips that do not match the tag.
+git -C "$repo_root" rev-parse HEAD >"$out/COMMIT"
+
 echo
 echo "Done. Release files in $out:"
 ls -1 "$out"/*.zip
 echo
-echo "To publish, tag the commit and run:"
-echo "  gh release create v$version \"$out\"/*.zip --title \"Folio $version\" --notes-file <notes.md>"
+echo "To publish, push the commit and the v$version tag, then run Publish Release.cmd."

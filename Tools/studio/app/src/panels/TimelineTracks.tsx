@@ -7,6 +7,7 @@ import { parseRml } from '../edit/rml';
 import { linkedSheets } from '../lang/editor';
 import { extension, isUnder } from '../paths';
 import { engine, flushPush, getModel, openFile, reopen, replaceText, resolveSourcePath, seekTimeline, store } from '../session';
+import { noteEdit } from '../edit/commands';
 
 /** Where an `animation` or `transition` declaration is, found again from scratch before every edit. */
 interface DeclarationAt {
@@ -115,6 +116,7 @@ async function write(path: string, edit: (text: string) => string | null) {
 	const next = edit(text);
 	if (next === null || next === text) return;
 	await replaceText(path, next);
+	noteEdit(path);
 	flushPush();
 	const time = store.get().timeline?.time ?? 0;
 	reopen();

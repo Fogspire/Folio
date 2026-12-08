@@ -4,6 +4,8 @@ import {
 	inlineMachines, initialState, Machine, MachineState, MachineTransition, machineEdits, parseMachine, TransitionKind,
 } from '../edit/fsm';
 import type { Range } from '../edit/rcss';
+import { accelerator, popup, runCommand } from '../commands';
+import { noteEdit } from '../edit/commands';
 import { basename, extension, relativeTo } from '../paths';
 import { clockWatchers, createFile, deleteFile, documentsUsingMachine, engine, getModel, openFile, peekModel, replaceText, resolveSourcePath, select, setHover, store } from '../session';
 
@@ -161,6 +163,44 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 		};
 	});
 
+	const addStateAt = (p: { x: number; y: number }) => {
+		const name = uniqueName(machine.states.map((state) => state.name), 'state');
+		apply((text, range) => machineEdits.addState(text, range, name, { x: Math.round(p.x - NODE_W / 2), y: Math.round(p.y - NODE_H / 2) }));
+		onSelect({ state: name, transition: null });
+	};
+	const stateMenu = async (name: string) => {
+		const chosen = await popup([
+			{ id: 'initial', label: 'Set as Initial State', enabled: name !== initial },
+			{ separator: true },
+			{ id: 'remove', label: 'Remove State', accelerator: 'Delete' },
+		]);
+		if (chosen === 'initial') apply((text, range) => machineEdits.setInitial(text, range, name));
+		if (chosen === 'remove') {
+			apply((text, range) => machineEdits.removeState(text, range, name));
+			onSelect(null);
+		}
+	};
+	const transitionMenu = async (name: string, index: number) => {
+		const chosen = await popup([{ id: 'remove', label: 'Remove Transition', accelerator: 'Delete' }]);
+		if (chosen === 'remove') {
+			apply((text, range) => machineEdits.removeTransition(text, range, name, index));
+			onSelect(null);
+		}
+	};
+	const backgroundMenu = async (at: { x: number; y: number }) => {
+		const chosen = await popup([
+			{ id: 'add', label: 'Add State Here' },
+			{ separator: true },
+			{ id: 'undo', label: 'Undo', accelerator: accelerator('undo') },
+			{ id: 'redo', label: 'Redo', accelerator: accelerator('redo') },
+			{ separator: true },
+			{ id: 'reset', label: 'Reset View', enabled: pan.x !== 0 || pan.y !== 0 },
+		]);
+		if (chosen === 'add') addStateAt(at);
+		if (chosen === 'undo' || chosen === 'redo') runCommand(chosen);
+		if (chosen === 'reset') setPan({ x: 0, y: 0 });
+	};
+
 	// Edges between the same two states fan out so their labels do not sit on each other.
 	const pairs = new Map<string, number>();
 	const edges = machine.states.flatMap((state) => state.transitions.map((transition, index) => {
@@ -184,12 +224,14 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 				}
 				if (event.target === svg.current) onSelect(null);
 			}}
+			onContextMenu={(event) => {
+				event.preventDefault();
+				onSelect(null);
+				backgroundMenu(point(event));
+			}}
 			onDoubleClick={(event) => {
 				if (event.target !== svg.current) return;
-				const p = point(event);
-				const name = uniqueName(machine.states.map((state) => state.name), 'state');
-				apply((text, range) => machineEdits.addState(text, range, name, { x: p.x - NODE_W / 2, y: p.y - NODE_H / 2 }));
-				onSelect({ state: name, transition: null });
+				addStateAt(point(event));
 			}}
 		>
 			<defs>
@@ -239,7 +281,8 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 					<g
 						key={state.name + ':' + index}
 						className={'machine-edge' + (selected ? ' selected' : '')}
-						onMouseDown={(event) => { event.stopPropagation(); onSelect({ state: state.name, transition: index }); }}
+						onMouseDown={(event) => { if (event.button !== 0) return; event.stopPropagation(); onSelect({ state: state.name, transition: index }); }}
+						onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); onSelect({ state: state.name, transition: index }); transitionMenu(state.name, index); }}
 					>
 						<title>{`${state.name} → ${transition.target}: line ${transition.line}`}</title>
 						<path d={path} className="hit" />
@@ -259,11 +302,13 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 						className={'machine-node' + (current ? ' current' : '') + (selected ? ' selected' : '')}
 						transform={`translate(${p.x},${p.y})`}
 						onMouseDown={(event) => {
+							if (event.button !== 0) return;
 							event.stopPropagation();
 							const q = point(event);
 							onSelect({ state: state.name, transition: null });
 							setDrag({ state: state.name, dx: q.x - p.x, dy: q.y - p.y, x: p.x, y: p.y, moved: false });
 						}}
+						onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); onSelect({ state: state.name, transition: null }); stateMenu(state.name); }}
 					>
 						<title>{(current ? `${state.name}: the state it is in now` : state.name) + (state.classes ? `
 .${state.classes.split(' ').join(' .')}` : '')}</title>
@@ -277,6 +322,7 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 							cy={NODE_H / 2}
 							r={5}
 							onMouseDown={(event) => {
+								if (event.button !== 0) return;
 								event.stopPropagation();
 								const q = point(event);
 								setLink({ from: state.name, x: q.x, y: q.y });
@@ -612,7 +658,7 @@ export function MachinePanel() {
 			store.set({ status: 'That name is taken, or is not one a state or input can have' });
 			return;
 		}
-		replaceText(source.path, next);
+		replaceText(source.path, next).then(() => noteEdit(source.path));
 	};
 
 	const selectedState = machine && selection ? machine.states.find((state) => state.name === selection.state) ?? null : null;

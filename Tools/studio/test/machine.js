@@ -89,6 +89,37 @@ expect(Math.round(nodeAfter.left - nodeBefore.left) === 40 && Math.round(nodeAft
 	'middle-drag pans the graph with the cursor (' + Math.round(nodeAfter.left - nodeBefore.left) + ', ' + Math.round(nodeAfter.top - nodeBefore.top) + ')');
 expect(document.querySelector('.machine-canvas').scrollLeft === 0, 'without scrolling the panel');
 
+// The middle button pans even when it starts on a state, and never moves the state.
+const textBeforeMiddle = (await session.getModel(machinePath)).getValue();
+const firstNode = () => document.querySelector('.machine-node').getBoundingClientRect();
+let stateBox = firstNode();
+document.querySelector('.machine-node rect').dispatchEvent(new MouseEvent('mousedown', mouse(stateBox.left + 20, stateBox.top + 10, 1)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mousemove', mouse(stateBox.left + 60, stateBox.top + 10, 1)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mouseup', mouse(stateBox.left + 60, stateBox.top + 10, 1)));
+await wait(100);
+expect((await session.getModel(machinePath)).getValue() === textBeforeMiddle, 'a middle-drag on a state pans instead of moving it');
+
+// Dragging a state is one edit, and Undo and Redo take it back and forth.
+stateBox = firstNode();
+document.querySelector('.machine-node rect').dispatchEvent(new MouseEvent('mousedown', mouse(stateBox.left + 20, stateBox.top + 10, 0)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mousemove', mouse(stateBox.left + 20, stateBox.top + 70, 0)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mouseup', mouse(stateBox.left + 20, stateBox.top + 70, 0)));
+await wait(300);
+const moved = (await session.getModel(machinePath)).getValue();
+expect(moved !== textBeforeMiddle, 'dragging a state writes its position');
+commands.runCommand('undo');
+await wait(300);
+expect((await session.getModel(machinePath)).getValue() === textBeforeMiddle, 'Undo puts it back');
+commands.runCommand('redo');
+await wait(300);
+expect((await session.getModel(machinePath)).getValue() === moved, 'and Redo moves it again');
+commands.runCommand('undo');
+await wait(300);
+
 // Editing writes the text, and nothing else in it moves.
 const before = (await session.getModel(machinePath)).getValue();
 const addState = [...document.querySelectorAll('.machine-panel .toolbar .button')].find((button) => button.textContent === 'Add State');

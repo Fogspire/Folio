@@ -149,6 +149,12 @@ function follow(path: string) {
 	if (/\.rml$/i.test(path) && path !== store.get().document && store.get().openFiles.includes(path)) openDocument(path);
 }
 
+/** Records an edit written outside these commands, such as one from the state machine graph, so Undo reaches it. */
+export function noteEdit(path: string) {
+	undoStack.push(path);
+	redoStack.length = 0;
+}
+
 export function undo() {
 	const path = undoStack.pop() ?? fallbackPath();
 	const model = path ? peekModel(path) : null;

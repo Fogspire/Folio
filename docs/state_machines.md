@@ -142,6 +142,7 @@ FString State = Widget->GetMachineState(TEXT("door"));
 
 - Drag a state to move it. Double-click empty space, or click **Add State**, to add one.
 - Drag with the middle mouse button to pan the graph.
+- Right-click a state, a transition or empty space for what you can do with it, such as setting the initial state or adding a state where you clicked.
 - Drag from the dot on a state's right edge to another state to add a transition.
 - Click a state to edit it, and its transitions, on the right. Click a transition to select it. Delete removes the selection.
 - **Inputs** lists the inputs, and adds or changes them.

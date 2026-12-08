@@ -59,7 +59,7 @@ function selectNeighbour(step: 'child' | -1 | 1) {
 }
 
 /** The key a menu shows beside a command. */
-function accelerator(id: string): string | undefined {
+export function accelerator(id: string): string | undefined {
 	return toAccelerator(keysFor(id, store.get().settings.keys)[0]);
 }
 

@@ -42,6 +42,16 @@ The cost is a frame of latency. What a screen shows, including the response to a
 - Game code that calls into a document while the worker is running waits for it to finish. Calls through `UFolioWidget` and the document host take the lock for you. Code that reaches into the RmlUi DOM directly has to take `FOLIO_RML_SCOPE()` itself.
 - `folio.UpdateOffGameThread 1` or `0` puts every screen and marker on the worker or on the game thread while you compare the two in Insights. `-1` goes back to what each widget, marker and the project setting say.
 
+## Set a value that changes every frame from C++
+
+A binding like `data-style-transform="'scaleX(' + m.Health + ')'"` builds a string each time the value moves, and the document parses it back. For a few values that change every frame, such as a bar's fill, you can set the transform from C++ instead. Give the element an id and call `SetElementTransform` on the Folio widget:
+
+```cpp
+Widget->SetElementTransform(TEXT("health-fill"), FVector2D::ZeroVector, FVector2D(Health, 1.0));
+```
+
+The translation comes before the scale, and `bTranslationInPercent` measures it in the element's own size, as `translateX(50%)` does. The element is found by id once and remembered until the document changes. On the bench's party frames this took about 0.1 ms off the game thread. See [the benchmarks](benchmarks.md).
+
 ## What a layer effect costs
 
 `box-shadow`, `filter`, `backdrop-filter` and `mask-image` each render the element into an offscreen target and read it back. None of this is visible in a screenshot.

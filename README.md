@@ -17,6 +17,7 @@ Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 | | |
 |---|---|
 | **[Download](docs/download.md)** | Folio and Folio Studio for Windows, prebuilt: unzip them and open them |
+| **[Build from source](docs/build_from_source.md)** | Folio and Folio Studio from a checkout, on Windows, macOS or Linux |
 | **[Hello world](docs/hello_world.md)** | Install the plugin and get a document on screen |
 | **[Folio Studio](docs/studio.md)** | The visual editor |
 | **[UI_CONVENTIONS.md](UI_CONVENTIONS.md)** | What the stylesheet language supports. It is close to CSS and is not CSS; read this before writing any |

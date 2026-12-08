@@ -1,49 +1,14 @@
 # Hello world
 
-Getting Folio into a project and a document on screen. About fifteen minutes, mostly the first build.
+Getting Folio into a project and a document on screen.
 
-You need an Unreal 5.8 project that already builds, and:
+## 1. Get Folio into the project
 
-- **Windows:** Visual Studio 2022 with the C++ desktop workload, and [Git for Windows](https://gitforwindows.org/) for Git Bash. Folio finds the CMake and Ninja that ship with Visual Studio.
-- **macOS:** Xcode, plus CMake and Ninja (`brew install cmake ninja`).
-- **Linux:** the engine's own toolchain, which the engine's `Setup.sh` installs, plus CMake and Ninja.
+On Windows, [download it](download.md#folio-in-unreal) and unzip it into `<YourProject>/Plugins/Folio/`. To build it yourself, or on macOS and Linux, follow [build from source](build_from_source.md), then come back to step 3.
 
-macOS and Linux are beta; see [platform support](overview.md#platform-support).
+## 2. Enable the plugin
 
-## 1. Put the plugin in the project
-
-Copy or clone Folio to:
-
-```
-<YourProject>/Plugins/Folio/
-```
-
-**On Windows you can skip building.** Download `Folio_<version>_UE5.8_Win64.zip` from the [releases page](https://github.com/Fogspire/Folio/releases), unzip it into `<YourProject>/Plugins/Folio/`, and go to step 3. The editor runs it as it is. Packaging a game still compiles Folio, so that needs Visual Studio.
-
-## 2. Build the libraries Folio needs
-
-Folio compiles RmlUi and msdfgen from source against your engine's toolchain. This is a one-off. On Windows, run it from a Git Bash prompt:
-
-```bash
-cd <YourProject>/Plugins/Folio
-./scripts/build_ue_libs.sh
-```
-
-A cold run takes a few minutes and clones dependencies. Skip it and the project fails to build with a message telling you to run it.
-
-The engine comes from your `.uproject`'s `EngineAssociation`. If that cannot be resolved, pass it:
-
-```bash
-./scripts/build_ue_libs.sh --engine-dir "Z:/Epic Games/Src/5.8/Engine"
-```
-
-**A Git Bash window opens and closes straight away.** The script was opened from Explorer, PowerShell or cmd, which gives it a window of its own. It waits for Enter before closing so the error can be read. Run it from a Git Bash prompt to keep the output.
-
-**The editor build fails with unresolved `__std_rotate`, `__std_find_not_ch_1` or similar from `rmlui.lib`.** The libraries were built with a different MSVC toolset than Unreal's. The script uses the toolset UnrealBuildTool picks by default and does not read `CompilerVersion` from `BuildConfiguration.xml`. Rerun it with `--toolset <version>`, using the `MSVC\<version>` folder named on the `Using Visual Studio ... toolchain` line in UBT's log.
-
-## 3. Enable the plugin
-
-Add Folio to your `.uproject`:
+In the editor choose **Edit > Plugins**, turn on **Folio** and restart the editor. Or add it to your `.uproject`:
 
 ```json
 {
@@ -52,9 +17,9 @@ Add Folio to your `.uproject`:
 }
 ```
 
-Then build your editor target. Folio has two modules and no content, so nothing else needs setting up.
+Folio has two modules and no content, so nothing else needs setting up.
 
-## 4. Write a document
+## 3. Write a document
 
 Documents live in a **`UI/` folder at the project root**: beside `Content/`, not inside it. They are plain text files and belong in source control with your code.
 
@@ -89,7 +54,7 @@ Create `<YourProject>/UI/hello.rml`:
 - **`dp`, not `px`.** A dp scales with the player's UI scale and resolution the way Unreal's UI does. Use `px` only when you mean one screen pixel.
 - **You have not chosen a font.** Folio falls back to the engine's Roboto. Drop `.ttf` files in `<YourProject>/UI/fonts/` for your own; the first one found becomes the default.
 
-## 5. Put it on screen
+## 4. Put it on screen
 
 Start the editor and type in the console:
 
@@ -107,7 +72,7 @@ folio.Show UI/hello.rml
 
 `folio.Hide` removes it. Neither command takes keyboard focus: focus is the game's decision, and [hosting a document](hosting.md) covers it along with `UFolioWidget`, which is how a screen ships.
 
-## 6. Iterate without the editor
+## 5. Iterate without the editor
 
 **[Folio Studio](studio.md)** draws the document with Folio's own renderer and edits it visually or as text, on any desktop with no Unreal running. Run `./scripts/studio.sh` from the plugin.
 
@@ -115,7 +80,7 @@ It reloads when the file changes on disk, so an edit made anywhere shows at once
 
 If you write markup in VSCode, **[its extension](vscode.md)** adds highlighting for `.rml` and `.rcss`.
 
-## 7. Make it survive packaging
+## 6. Make it survive packaging
 
 Documents, stylesheets, fonts and images are **files, not assets**. The cooker knows nothing about them, so unless you stage them every screen comes up empty in a build that worked in the editor.
 

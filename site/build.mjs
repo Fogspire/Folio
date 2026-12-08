@@ -423,6 +423,7 @@ function docsHeader(outRel)
 <a class="topbar-docs" href="${r('docs/index.html')}">Docs</a>
 ${searchBox()}
 <nav class="topbar-links" aria-label="Site">
+<a class="nav-download" href="${r('docs/download.html')}">Download</a>
 <a href="${r('changelog.html')}">${VERSION}</a>
 </nav>
 ${repoTools()}
@@ -507,12 +508,21 @@ ${edit}
 </footer>`;
 }
 
+/** Sections about one product, coloured as the landing page colours its button: Studio yellow, Unreal blue. */
+const PRODUCT_HEADINGS = {
+	'docs/download.md': { 'folio-studio': 'studio', 'folio-in-unreal': 'unreal' },
+};
+
 function docPage({ src, outRel, md, nav, flat, titleOverride, editSrc = src, extraClass = '' })
 {
 	let { html, toc } = renderMarkdown(md, src, outRel);
 	if (src === 'docs/README.md')
 	{
 		html = docsHomeHtml(html, nav, outRel);
+	}
+	for (const [id, product] of Object.entries(PRODUCT_HEADINGS[src] ?? {}))
+	{
+		html = html.replace(`<h2 id="${id}">`, `<h2 id="${id}" class="product product-${product}">`);
 	}
 	const title = titleOverride ?? pageTitle(src);
 	return head({ title: `${title} · Folio`, description: pageDescription(md), outRel, bodyClass: `docs ${extraClass}`.trim() })
@@ -570,9 +580,15 @@ function landingPage(nav)
 	const introTokens = new Marked().lexer(top.body).filter((t) => t.type === 'paragraph');
 	const lead = introTokens[0];
 	const tagline = /^\*\*(.+?)\*\*\s*/.exec(lead.text);
-	const leadRest = tagline ? lead.text.slice(tagline[0].length) : lead.text;
 	const firstVideo = introTokens.find((t) => VIDEO_URL.test(t.text.trim()));
 	const outro = introTokens.filter((t) => t !== lead && t !== firstVideo).map((t) => t.raw).join('\n');
+
+	// The download panel: the Download section's link, and its sentence after the link.
+	const download = findSection(tree, 'Download');
+	const downloadPara = new Marked().lexer(download.body).find((t) => t.type === 'paragraph');
+	const downloadLink = /^\*\*\[[^\]]+\]\(([^)]+)\)\*\*:?\s*/.exec(downloadPara.text);
+	const downloadHref = resolveHref(downloadLink[1], 'docs/overview.md', outRel);
+	const downloadNote = downloadPara.text.slice(downloadLink[0].length);
 
 	const start = findSection(tree, 'Get started');
 	const startLexed = new Marked().lexer(start.body);
@@ -584,13 +600,12 @@ function landingPage(nav)
 		return link ? { href: resolveHref(link.href, 'docs/overview.md', outRel), label: link.text, desc: stripTags(new Marked().parseInline(row[1].text)) } : null;
 	}).filter(Boolean);
 
-	// One job per ink: red is the single action, blue goes somewhere, yellow is where traps live.
-	const ink = (l, i) => (i === 0 ? 'red' : /troubleshoot|gap/i.test(l.label) ? 'yellow' : 'blue');
-	const buttons = startLinks.map((l, i) => `<li class="ctl ctl-${ink(l, i)}${i === 0 ? ' ctl-start' : ''}">
-<a href="${escapeHtml(l.href)}"><span class="ctl-cap" aria-hidden="true"></span><span class="ctl-label">${i === 0 ? '<b>Start</b>' : ''}${escapeHtml(l.label.replace(/\.md$/, ''))}</span></a>
+	// One job per ink: red is the download, blue goes somewhere, yellow is where traps live.
+	const ink = (l) => (/troubleshoot|gap/i.test(l.label) ? 'yellow' : 'blue');
+	const buttons = startLinks.map((l) => `<li class="ctl ctl-${ink(l)}">
+<a href="${escapeHtml(l.href)}"><span class="ctl-cap" aria-hidden="true"></span><span class="ctl-label">${escapeHtml(l.label.replace(/\.md$/, ''))}</span></a>
 <p>${escapeHtml(l.desc)}</p></li>`).join('\n');
 
-	const showcase = findSection(tree, 'Showcase');
 	const why = findSection(tree, 'Why Folio');
 	const production = findSection(tree, 'Production Features');
 	const inBox = findSection(tree, 'In the box');
@@ -629,6 +644,7 @@ function landingPage(nav)
 <nav class="marquee-nav" aria-label="Site">
 <a class="mn-home" href="${r('index.html')}" aria-current="page">Folio <span>${VERSION}</span></a>
 <a href="${r('docs/index.html')}">Docs</a>
+<a class="nav-download" href="${downloadHref}">Download</a>
 <a href="${r('docs/studio.html')}">Studio</a>
 <a href="${r('docs/known_gaps.html')}">Known gaps</a>
 <a href="${r('changelog.html')}">Changelog</a>
@@ -652,18 +668,14 @@ ${repoTools()}
 </div>
 <div class="deck">
 <div class="instruction-card">
-${render(leadRest)}
+<a class="download" href="${downloadHref}"><span class="ctl-cap" aria-hidden="true"></span><span class="download-text"><b>Download</b><span>Folio and Folio Studio ${VERSION} for Windows</span></span></a>
+${render(downloadNote.charAt(0).toUpperCase() + downloadNote.slice(1)).replace('<p>', '<p class="download-note">')}
 ${requirement ? `<p class="req">${new Marked().parseInline(requirement.text)}</p>` : ''}
 </div>
 <ul class="controls" aria-label="Get started">
 ${buttons}
 </ul>
 </div>
-</section>
-
-<section class="showcase" aria-labelledby="showcase">
-<h2 id="showcase" class="band-head">Showcase</h2>
-<div class="showcase-body">${render(showcase.body)}</div>
 </section>
 
 <section class="game-select" aria-labelledby="in-the-box">

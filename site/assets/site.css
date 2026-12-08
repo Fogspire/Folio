@@ -1038,6 +1038,12 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 .download:hover .download-text span { text-decoration: underline; text-underline-offset: 3px; }
 .instruction-card .download-note { margin: 16px 0 .9em; font-size: 15px; color: var(--ink-2); }
 
+/* Support: one line under the deck, where a visitor who has just downloaded reads on. */
+.support { max-width: 1180px; margin: 0 auto; padding: 18px clamp(18px, 3vw, 44px) 0; color: var(--on-black-2); font-size: 15px; text-align: center; }
+.support p { margin: 0; }
+.support a { color: var(--on-black); text-underline-offset: 3px; }
+.support a:hover { color: var(--yellow); }
+
 .controls
 {
 	list-style: none;

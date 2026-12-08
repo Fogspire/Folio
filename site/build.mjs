@@ -424,6 +424,7 @@ function docsHeader(outRel)
 ${searchBox()}
 <nav class="topbar-links" aria-label="Site">
 <a class="nav-download" href="${r('docs/download.html')}">Download</a>
+<a href="${r('index.html')}#support-folio">Support</a>
 <a href="${r('changelog.html')}">${VERSION}</a>
 </nav>
 ${repoTools()}
@@ -649,6 +650,7 @@ function landingPage(nav)
 <a href="${r('docs/studio.html')}">Studio</a>
 <a href="${r('docs/known_gaps.html')}">Known gaps</a>
 <a href="${r('changelog.html')}">Changelog</a>
+<a href="${r('index.html')}#support-folio">Support</a>
 </nav>
 ${repoTools()}
 </header>
@@ -677,6 +679,7 @@ ${requirement ? `<p class="req">${new Marked().parseInline(requirement.text)}</p
 ${buttons}
 </ul>
 </div>
+${support ? `<div class="support" id="support-folio">${render(support.body)}</div>` : ''}
 </section>
 
 <section class="game-select" aria-labelledby="in-the-box">
@@ -707,8 +710,6 @@ ${platformHtml.replace('<h2 id="platform-support">', '<h2 id="platform-support" 
 <h2 id="license">License</h2>
 ${render(outro)}
 ${render(license.body)}
-${support ? `<h3 id="support-folio">Support Folio</h3>
-${render(support.body)}` : ''}
 </section>
 
 <section class="manual-sheet latest" aria-labelledby="changelog">

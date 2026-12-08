@@ -12,9 +12,23 @@ namespace
 {
 	TArray<TPair<uint64, TSharedPtr<Folio::FScreenElement, ESPMode::ThreadSafe>>> HeldScreenElements;
 
-	/** Released recordings' draws, kept for their arrays' capacity. A few are enough: one per busy document a frame. */
-	TArray<TArray<FFolioDraw>> RecycledDraws;
-	constexpr int32 MaxRecycledDraws = 16;
+	/**
+	 * Released recordings' draws, kept for their arrays' capacity: one list per busy document a frame, and one per
+	 * changing marker, so a hundred nameplates need a hundred. Held to a byte budget rather than a count.
+	 */
+	TArray<TPair<TArray<FFolioDraw>, SIZE_T>> RecycledDraws;
+	SIZE_T RecycledBytes = 0;
+	constexpr SIZE_T MaxRecycledBytes = 4 * 1024 * 1024;
+
+	SIZE_T DrawsBytes(const TArray<FFolioDraw>& Draws)
+	{
+		SIZE_T Bytes = Draws.GetAllocatedSize();
+		for (const FFolioDraw& Draw : Draws)
+		{
+			Bytes += Draw.Vertices.GetAllocatedSize() + Draw.Indices.GetAllocatedSize();
+		}
+		return Bytes;
+	}
 
 	TAutoConsoleVariable<bool> CVarPaintSingleElement(
 		TEXT("folio.Paint.SingleElement"), true,
@@ -93,9 +107,14 @@ void Folio::FScreenElement::ReleaseDraws()
 	for (FScreenDrawsPtr& List : Lists)
 	{
 		// Unique means nothing reads these draws any more: no marker keeps them and the render thread is done.
-		if (List.IsUnique() && RecycledDraws.Num() < MaxRecycledDraws)
+		if (List.IsUnique())
 		{
-			RecycledDraws.Add(MoveTemp(*List));
+			const SIZE_T Bytes = DrawsBytes(*List);
+			if (RecycledBytes + Bytes <= MaxRecycledBytes)
+			{
+				RecycledBytes += Bytes;
+				RecycledDraws.Emplace(MoveTemp(*List), Bytes);
+			}
 		}
 	}
 	Lists.Reset();
@@ -105,7 +124,13 @@ void Folio::FScreenElement::ReleaseDraws()
 TArray<FFolioDraw> Folio::TakeRecycledDraws()
 {
 	check(IsInGameThread());
-	return RecycledDraws.IsEmpty() ? TArray<FFolioDraw>() : RecycledDraws.Pop(EAllowShrinking::No);
+	if (RecycledDraws.IsEmpty())
+	{
+		return TArray<FFolioDraw>();
+	}
+	TPair<TArray<FFolioDraw>, SIZE_T> Taken = RecycledDraws.Pop(EAllowShrinking::No);
+	RecycledBytes -= Taken.Value;
+	return MoveTemp(Taken.Key);
 }
 
 void Folio::HoldScreenElement(const TSharedPtr<FScreenElement, ESPMode::ThreadSafe>& Element)

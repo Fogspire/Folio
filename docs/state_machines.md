@@ -141,8 +141,8 @@ FString State = Widget->GetMachineState(TEXT("door"));
 **View > Show State Machine** shows the machine chosen in **Machine**: any `.fsm` in the project, or a `<machine>` in the open document. **New** creates one in `UI/machines`, and so does **New State Machine** on a folder in **Files**. **Delete** moves a machine's file to the trash and names the documents whose `folio-machine` still points at it.
 
 - Drag a state to move it. Double-click empty space, or click **Add State**, to add one.
-- Drag with the middle mouse button to pan the graph.
-- Right-click a state, a transition or empty space for what you can do with it, such as setting the initial state or adding a state where you clicked.
+- Drag with the middle or right mouse button to pan the graph.
+- Right-click a state, a transition or empty space without moving the mouse for what you can do with it, such as setting the initial state or adding a state where you clicked.
 - Drag from the dot on a state's right edge to another state to add a transition.
 - Click a state to edit it, and its transitions, on the right. Click a transition to select it. Delete removes the selection.
 - **Inputs** lists the inputs, and adds or changes them.

@@ -104,9 +104,10 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 	const [drag, setDrag] = useState<{ state: string; dx: number; dy: number; x: number; y: number; moved: boolean } | null>(null);
 	const [link, setLink] = useState<{ from: string; x: number; y: number } | null>(null);
 	const svg = useRef<SVGSVGElement>(null);
-	// The graph's offset in the view, moved by dragging with the middle button.
+	// The graph's offset in the view, moved by dragging with the middle or right button. A right-click
+	// that does not move opens the menu for what it was on, once the button comes up.
 	const [pan, setPan] = useState({ x: 0, y: 0 });
-	const [panning, setPanning] = useState<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
+	const [panning, setPanning] = useState<{ x: number; y: number; from: { x: number; y: number }; menu: (() => void) | null } | null>(null);
 
 	const at = (name: string) => (drag?.state === name ? { x: drag.x, y: drag.y } : positions.get(name) ?? { x: 0, y: 0 });
 	const initial = initialState(machine);
@@ -123,8 +124,15 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 
 	useEffect(() => {
 		if (!panning) return;
-		const move = (event: MouseEvent) => setPan({ x: panning.from.x + event.clientX - panning.x, y: panning.from.y + event.clientY - panning.y });
-		const up = () => setPanning(null);
+		let moved = false;
+		const move = (event: MouseEvent) => {
+			moved ||= Math.abs(event.clientX - panning.x) + Math.abs(event.clientY - panning.y) > 3;
+			setPan({ x: panning.from.x + event.clientX - panning.x, y: panning.from.y + event.clientY - panning.y });
+		};
+		const up = () => {
+			setPanning(null);
+			if (!moved) panning.menu?.();
+		};
 		window.addEventListener('mousemove', move);
 		window.addEventListener('mouseup', up);
 		return () => {
@@ -187,6 +195,16 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 			onSelect(null);
 		}
 	};
+	// The menu for whatever a right-click landed on: a transition, a state, or empty space.
+	const menuFor = (event: React.MouseEvent) => {
+		const hit = (event.target as Element).closest('[data-state]');
+		const name = hit?.getAttribute('data-state') ?? null;
+		const transition = hit?.getAttribute('data-transition');
+		const at = point(event);
+		if (name !== null && transition != null) return () => { onSelect({ state: name, transition: Number(transition) }); transitionMenu(name, Number(transition)); };
+		if (name !== null) return () => { onSelect({ state: name, transition: null }); stateMenu(name); };
+		return () => { onSelect(null); backgroundMenu(at); };
+	};
 	const backgroundMenu = async (at: { x: number; y: number }) => {
 		const chosen = await popup([
 			{ id: 'add', label: 'Add State Here' },
@@ -215,20 +233,16 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 			ref={svg}
 			className={'machine-graph' + (panning ? ' panning' : '')}
 			onMouseDown={(event) => {
-				if (event.button === 1) {
+				if (event.button === 1 || event.button === 2) {
 					// Otherwise Chromium starts its own autoscroll.
 					event.preventDefault();
-					event.stopPropagation();
-					setPanning({ x: event.clientX, y: event.clientY, from: pan });
+					setPanning({ x: event.clientX, y: event.clientY, from: pan, menu: event.button === 2 ? menuFor(event) : null });
 					return;
 				}
 				if (event.target === svg.current) onSelect(null);
 			}}
-			onContextMenu={(event) => {
-				event.preventDefault();
-				onSelect(null);
-				backgroundMenu(point(event));
-			}}
+			// The menu opens from the right-click above, so a right-drag can pan.
+			onContextMenu={(event) => event.preventDefault()}
 			onDoubleClick={(event) => {
 				if (event.target !== svg.current) return;
 				addStateAt(point(event));
@@ -282,7 +296,8 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 						key={state.name + ':' + index}
 						className={'machine-edge' + (selected ? ' selected' : '')}
 						onMouseDown={(event) => { if (event.button !== 0) return; event.stopPropagation(); onSelect({ state: state.name, transition: index }); }}
-						onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); onSelect({ state: state.name, transition: index }); transitionMenu(state.name, index); }}
+						data-state={state.name}
+						data-transition={index}
 					>
 						<title>{`${state.name} → ${transition.target}: line ${transition.line}`}</title>
 						<path d={path} className="hit" />
@@ -308,7 +323,7 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 							onSelect({ state: state.name, transition: null });
 							setDrag({ state: state.name, dx: q.x - p.x, dy: q.y - p.y, x: p.x, y: p.y, moved: false });
 						}}
-						onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); onSelect({ state: state.name, transition: null }); stateMenu(state.name); }}
+						data-state={state.name}
 					>
 						<title>{(current ? `${state.name}: the state it is in now` : state.name) + (state.classes ? `
 .${state.classes.split(' ').join(' .')}` : '')}</title>

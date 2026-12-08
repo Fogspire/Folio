@@ -262,7 +262,14 @@ export async function elementMenu(id: string) {
 	if (chosen) runCommand(chosen);
 }
 
+let menuStandIn: ((items: MenuItem[]) => Promise<string | null>) | null = null;
+
+/** For scripted tests: menus go to this instead of the native menu, which a test cannot click. Null restores it. */
+export function interceptMenus(standIn: ((items: MenuItem[]) => Promise<string | null>) | null) {
+	menuStandIn = standIn;
+}
+
 /** Shows a context menu and returns the id chosen. */
 export function popup(items: MenuItem[]): Promise<string | null> {
-	return host.contextMenu(items);
+	return menuStandIn ? menuStandIn(items) : host.contextMenu(items);
 }

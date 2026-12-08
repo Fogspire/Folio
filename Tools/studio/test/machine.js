@@ -120,6 +120,30 @@ expect((await session.getModel(machinePath)).getValue() === moved, 'and Redo mov
 commands.runCommand('undo');
 await wait(300);
 
+// The right button pans when it moves, and opens the menu for what it was on when it does not.
+let menus = [];
+commands.interceptMenus(async (items) => { menus.push(items.filter((item) => item.label).map((item) => item.label)); return null; });
+stateBox = firstNode();
+document.querySelector('.machine-node rect').dispatchEvent(new MouseEvent('mousedown', mouse(stateBox.left + 20, stateBox.top + 10, 2)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mousemove', mouse(stateBox.left + 80, stateBox.top + 10, 2)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mouseup', mouse(stateBox.left + 80, stateBox.top + 10, 2)));
+await wait(100);
+expect(Math.round(firstNode().left - stateBox.left) === 60 && menus.length === 0, 'a right-drag pans and opens no menu');
+stateBox = firstNode();
+document.querySelector('.machine-node rect').dispatchEvent(new MouseEvent('mousedown', mouse(stateBox.left + 20, stateBox.top + 10, 2)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mouseup', mouse(stateBox.left + 20, stateBox.top + 10, 2)));
+await wait(100);
+expect(menus.length === 1 && menus[0].includes('Remove State'), 'a right-click on a state opens its menu (' + (menus[0] ?? []).join(', ') + ')');
+graph.dispatchEvent(new MouseEvent('mousedown', mouse(graph.getBoundingClientRect().right - 10, graph.getBoundingClientRect().bottom - 10, 2)));
+await wait(50);
+window.dispatchEvent(new MouseEvent('mouseup', mouse(graph.getBoundingClientRect().right - 10, graph.getBoundingClientRect().bottom - 10, 2)));
+await wait(100);
+expect(menus.length === 2 && menus[1].includes('Add State Here'), 'and on empty space, the graph\'s menu');
+commands.interceptMenus(null);
+
 // Editing writes the text, and nothing else in it moves.
 const before = (await session.getModel(machinePath)).getValue();
 const addState = [...document.querySelectorAll('.machine-panel .toolbar .button')].find((button) => button.textContent === 'Add State');
@@ -146,6 +170,7 @@ expect(running[0].state === 'open', 'and the running machine keeps the state it 
 // Select a state to edit it in the side panel.
 const node = [...document.querySelectorAll('.machine-node')].find((each) => each.textContent.includes('closed'));
 node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: node.getBoundingClientRect().x + 20, clientY: node.getBoundingClientRect().y + 20 }));
+await wait(50);
 window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 await wait(300);
 expect(document.querySelectorAll('.machine-transition').length === 2, 'selecting a state lists its transitions');

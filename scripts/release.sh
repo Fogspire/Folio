@@ -81,7 +81,7 @@ for engine in "${engines[@]}"; do
 p = os.path.join(os.environ.get("APPDATA", ""), "PluginKit", "settings.json")
 root = json.load(open(p)).get("outputRoot") if os.path.isfile(p) else None
 print(root or os.path.join(os.path.expanduser("~"), "Documents", "PluginKit"))')"
-	powershell -NoProfile -Command "Remove-Item -Recurse -Force -LiteralPath '$output_root\Folio\$engine' -ErrorAction SilentlyContinue"
+	powershell -NoProfile -Command "Remove-Item -Recurse -Force -LiteralPath '$output_root\Folio\$engine' -ErrorAction SilentlyContinue" || true
 	report="$out/pluginkit_$engine.json"
 	if ! "$pluginkit" build "$repo_root" --engines "$engine" --zip binaries --json >"$report"; then
 		folio_die "PluginKit failed for $engine. Its report is $report, and its log is named there."

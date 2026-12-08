@@ -20,6 +20,7 @@
 #include "Framework/Application/SlateUser.h"
 #include "GameFramework/InputSettings.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "UObject/Package.h"
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>

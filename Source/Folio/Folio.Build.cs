@@ -24,6 +24,11 @@ public class Folio : ModuleRules
 			// tree. Folio builds no UI with UMG; this is the boundary, not a dependency of the
 			// renderer or the text engine.
 			"UMG",
+			// Folio's public headers include these, so a game module that includes them needs their headers too.
+			"RmlUiLibrary",
+			"FolioCore",
+			// For UFolioSettings, which is where a project sets a default once rather than per document.
+			"DeveloperSettings",
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]
@@ -35,8 +40,6 @@ public class Folio : ModuleRules
 			// path, which is why this only became necessary with world-space documents.
 			"Renderer",
 			"Projects",
-			// For UFolioSettings, which is where a project sets a default once rather than per document.
-			"DeveloperSettings",
 			// For writing a surface render to a PNG, which is how the engine's output becomes
 			// comparable with the preview tool's.
 			"ImageWrapper",
@@ -55,8 +58,6 @@ public class Folio : ModuleRules
 			// Controller art, for projects that have licensed it. Folio draws its own glyphs when
 			// this finds nothing, so the dependency buys a source rather than requiring one.
 			"CommonInput",
-			"RmlUiLibrary",
-			"FolioCore",
 		});
 
 		// For <web>. Headers only, and the module is loaded by name at runtime: linking it would put Chromium

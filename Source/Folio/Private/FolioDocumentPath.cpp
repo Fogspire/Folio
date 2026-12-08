@@ -12,11 +12,12 @@
 #include "UObject/PropertyTag.h"
 #include "Misc/Paths.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Components/ActorComponent.h"
+#include "GameFramework/Actor.h"
+#include "UObject/Package.h"
 
 #if WITH_EDITOR
-#include "Components/ActorComponent.h"
 #include "Engine/Level.h"
-#include "GameFramework/Actor.h"
 #include "Logging/MessageLog.h"
 #include "Misc/DataValidation.h"
 #include "Misc/UObjectToken.h"

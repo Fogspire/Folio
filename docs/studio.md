@@ -15,6 +15,8 @@ cd <YourProject>/Plugins/Folio
 
 The first run installs dependencies and takes a minute. On Windows run it from Git Bash.
 
+**On Windows without Node,** double-click `Install Folio Studio.cmd` in the Folio folder. It downloads the Folio Studio that matches your Folio version and adds it to the desktop and the Start menu. The same build is on the [releases page](https://github.com/Fogspire/Folio/releases) as `FolioStudio_<version>_Win64.zip`.
+
 Run from a plugin inside a project, it opens that project and the first document it finds. To open another, pass the folder that contains `UI/` (`./scripts/studio.sh run <folder>`) or use **File > Open Project**.
 
 Then:

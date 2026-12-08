@@ -20,6 +20,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "SceneView.h"
+#include "Engine/World.h"
 
 TArray<UFolioMarkerDocument*> UFolioMarkerDocument::LiveMarkers;
 

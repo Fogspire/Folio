@@ -15,6 +15,8 @@
 #include "SceneInterface.h"
 #include "ScreenPass.h"
 #include "SystemTextures.h"
+#include "GlobalRenderResources.h"
+#include "TextureResource.h"
 
 namespace
 {

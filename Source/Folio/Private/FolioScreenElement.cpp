@@ -7,6 +7,7 @@
 #include "RenderGraphBuilder.h"
 #include "RenderUtils.h"
 #include "RHIStaticStates.h"
+#include "GlobalRenderResources.h"
 
 namespace
 {

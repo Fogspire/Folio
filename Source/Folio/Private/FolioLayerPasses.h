@@ -6,6 +6,7 @@
 #include "GlobalShader.h"
 #include "RenderGraphFwd.h"
 #include "RenderGraphResources.h"
+#include "Rendering/RenderingCommon.h"
 #include "ShaderParameterStruct.h"
 
 class FSlateWindowElementList;
@@ -96,7 +97,7 @@ namespace Folio
 	 * the result back into the same rectangle. Slate holds the element weakly: the caller keeps what this
 	 * returns alive until the render thread has drawn it.
 	 */
-	TSharedPtr<class ICustomSlateElement, ESPMode::ThreadSafe> DrawBackdropPasses(FSlateWindowElementList& ElementList,
+	TSharedPtr<ICustomSlateElement, ESPMode::ThreadSafe> DrawBackdropPasses(FSlateWindowElementList& ElementList,
 		int32 LayerId, const FIntRect& WindowRect, TArray<FLayerPass> Passes, float PixelScale);
 
 	/** Seconds since the application started, as a pass's Time sees it. */

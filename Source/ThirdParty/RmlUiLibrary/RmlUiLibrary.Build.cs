@@ -41,7 +41,8 @@ public class RmlUiLibrary : ModuleRules
 	/// </summary>
 	private string StalePatches(string LibraryPath)
 	{
-		if (!Path.GetFullPath(LibraryPath).StartsWith(Path.GetFullPath(ModuleDirectory)))
+		// A binary release ships the libraries without the patches, so there is nothing to compare them with.
+		if (!Path.GetFullPath(LibraryPath).StartsWith(Path.GetFullPath(ModuleDirectory)) || !Directory.Exists(PatchDirectory))
 		{
 			return null;
 		}

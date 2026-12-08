@@ -18,6 +18,8 @@ Copy or clone Folio to:
 <YourProject>/Plugins/Folio/
 ```
 
+**On Windows you can skip building.** Download `Folio_<version>_UE5.8_Win64.zip` from the [releases page](https://github.com/Fogspire/Folio/releases), unzip it into `<YourProject>/Plugins/Folio/`, and go to step 3. The editor runs it as it is. Packaging a game still compiles Folio, so that needs Visual Studio.
+
 ## 2. Build the libraries Folio needs
 
 Folio compiles RmlUi and msdfgen from source against your engine's toolchain. This is a one-off. On Windows, run it from a Git Bash prompt:

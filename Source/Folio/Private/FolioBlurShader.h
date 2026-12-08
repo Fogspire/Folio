@@ -7,6 +7,7 @@
 
 class FRHICommandListImmediate;
 class FRHITexture;
+class UTextureRenderTarget2D;
 
 /**
  * The blur behind box-shadow and filter: blur().
@@ -48,7 +49,7 @@ namespace Folio
 	 * blur in its own pixels would run out of taps at half the distance and end in a visible edge;
 	 * stepping keeps the kernel covering the same distance in the document either way.
 	 */
-	void BlurRenderTarget(class UTextureRenderTarget2D* Target, float Sigma, float Step = 1.0f);
+	void BlurRenderTarget(UTextureRenderTarget2D* Target, float Sigma, float Step = 1.0f);
 
 	/**
 	 * The same blur recorded into a graph the caller is building, in place on Texture.

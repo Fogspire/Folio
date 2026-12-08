@@ -6,6 +6,8 @@
 
 #include "CoreMinimal.h"
 
+#include "InputCoreTypes.h"
+
 #include "FolioWorldDocument.generated.h"
 
 class FFolioDocumentHost;

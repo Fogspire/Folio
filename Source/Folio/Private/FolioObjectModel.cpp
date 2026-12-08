@@ -7,6 +7,7 @@
 #include "INotifyFieldValueChanged.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "UObject/UnrealType.h"
+#include "UObject/TextProperty.h"
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/StringUtilities.h>

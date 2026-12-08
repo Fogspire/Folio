@@ -14,6 +14,7 @@
 #include "RenderingThread.h"
 #include "Rendering/DrawElements.h"
 #include "TextureResource.h"
+#include "Rendering/RenderingCommon.h"
 
 IMPLEMENT_GLOBAL_SHADER(FFolioGlowPS, "/Folio/FolioGlow.usf", "MainPS", SF_Pixel);
 

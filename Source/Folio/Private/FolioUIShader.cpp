@@ -1,4 +1,5 @@
 #include "FolioUIShader.h"
+#include "PipelineStateCache.h"
 
 IMPLEMENT_GLOBAL_SHADER(FFolioUIVS, "/Folio/FolioUI.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FFolioUIPS, "/Folio/FolioUI.usf", "MainPS", SF_Pixel);

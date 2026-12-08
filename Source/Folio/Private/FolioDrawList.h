@@ -4,9 +4,9 @@
 #include "FolioRmlUi.h"
 #include "FolioUIShader.h"
 #include "Rendering/RenderingCommon.h"
+#include "Engine/Texture.h"
 #include "UObject/StrongObjectPtr.h"
 
-class UTexture;
 
 /**
  * One recorded draw, in the neutral form both replays read.

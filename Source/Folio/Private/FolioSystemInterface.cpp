@@ -3,6 +3,7 @@
 #include "FolioModule.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Internationalization/Text.h"
+#include "HAL/PlatformTime.h"
 
 double FFolioSystemInterface::GetElapsedTime()
 {

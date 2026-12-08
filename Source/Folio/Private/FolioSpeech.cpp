@@ -12,6 +12,7 @@ THIRD_PARTY_INCLUDES_START
 #include <sapi.h>
 THIRD_PARTY_INCLUDES_END
 #include "Windows/HideWindowsPlatformTypes.h"
+#include "HAL/PlatformTime.h"
 
 namespace
 {

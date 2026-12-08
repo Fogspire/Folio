@@ -26,6 +26,7 @@
 #include "TextureResource.h"
 #include "Textures/SlateShaderResource.h"
 #include "WebBrowserModule.h"
+#include "UObject/Package.h"
 
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Context.h>

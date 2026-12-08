@@ -44,6 +44,9 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SWeakWidget.h"
 #include "Widgets/SWindow.h"
+#include "TextureResource.h"
+#include "Misc/FileHelper.h"
+#include "TimerManager.h"
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>

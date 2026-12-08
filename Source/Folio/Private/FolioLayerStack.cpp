@@ -18,6 +18,7 @@
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
 #include "TextureResource.h"
+#include "GlobalRenderResources.h"
 
 namespace
 {

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "FolioRmlUi.h"
 #include "UObject/WeakObjectPtr.h"
+#include "FieldNotificationId.h"
 
 #include <RmlUi/Core/DataModelHandle.h>
 

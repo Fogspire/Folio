@@ -76,6 +76,12 @@ for engine in "${engines[@]}"; do
 	"$script_dir/build_ue_libs.sh" --engine-dir "$root/Engine" --toolset "$toolset"
 
 	echo "== Unreal $engine: plugin"
+	# A failed build can leave read-only files (git objects) in PluginKit's output, which it then cannot delete.
+	output_root="$(python -c 'import json, os, sys
+p = os.path.join(os.environ.get("APPDATA", ""), "PluginKit", "settings.json")
+root = json.load(open(p)).get("outputRoot") if os.path.isfile(p) else None
+print(root or os.path.join(os.path.expanduser("~"), "Documents", "PluginKit"))')"
+	powershell -NoProfile -Command "Remove-Item -Recurse -Force -LiteralPath '$output_root\Folio\$engine' -ErrorAction SilentlyContinue"
 	report="$out/pluginkit_$engine.json"
 	if ! "$pluginkit" build "$repo_root" --engines "$engine" --zip binaries --json >"$report"; then
 		folio_die "PluginKit failed for $engine. Its report is $report, and its log is named there."

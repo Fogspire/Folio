@@ -1,0 +1,89 @@
+From: Folio
+Subject: [PATCH] Data expressions run without allocating a stack or copying popped strings
+
+    Every data view that updates runs its expression, and each run built a fresh
+    interpreter stack, copied each popped operand (a string operand allocated again),
+    and copied the left operand of a concatenation. A sampling profile of busy party
+    frames put expression runs at 4.6% of the game thread.
+
+    Finished interpreters leave their stack to the next run on the thread, pops move,
+    and a concatenation appends to the left register's string, which is overwritten
+    anyway. Results are unchanged.
+
+    Removable if upstream reuses interpreter stacks.
+
+diff --git a/Source/Core/DataExpression.cpp b/Source/Core/DataExpression.cpp
+index c49b23a9..59fe28f2 100644
+--- a/Source/Core/DataExpression.cpp
++++ b/Source/Core/DataExpression.cpp
+@@ -896,7 +896,20 @@ class DataInterpreter {
+ public:
+ 	DataInterpreter(const Program& program, const AddressList& addresses, DataExpressionInterface expression_interface) :
+ 		program(program), addresses(addresses), expression_interface(expression_interface)
+-	{}
++	{
++		if (!spare_stacks.empty())
++		{
++			stack = std::move(spare_stacks.back());
++			spare_stacks.pop_back();
++		}
++	}
++
++	~DataInterpreter()
++	{
++		stack.clear();
++		if (spare_stacks.size() < 8)
++			spare_stacks.push_back(std::move(stack));
++	}
+ 
+ 	bool Error(const String& message) const
+ 	{
+@@ -940,20 +953,22 @@ private:
+ 	Variant R, L;
+ 	Vector<Variant> stack;
+ 
++	// Stacks of finished interpreters on this thread: an expression runs for every data view that updates, and a new
++	// stack each time costs it an allocation or more. Nested runs (a getter evaluating another expression) take their own.
++	static thread_local Vector<Vector<Variant>> spare_stacks;
++
+ 	const Program& program;
+ 	const AddressList& addresses;
+ 	DataExpressionInterface expression_interface;
+ 
+ 	// Joins two operands as strings, reading a string operand in place instead of copying it first.
+-	static String Concatenate(const Variant& left, const Variant& right)
++	// The left operand is a register about to be overwritten, so its string is taken rather than copied.
++	static String Concatenate(Variant& left, const Variant& right)
+ 	{
+-		String left_converted, right_converted;
+-		const String& left_string = left.GetType() == Variant::STRING ? left.GetReference<String>() : (left_converted = left.Get<String>());
++		String right_converted;
+ 		const String& right_string =
+ 			right.GetType() == Variant::STRING ? right.GetReference<String>() : (right_converted = right.Get<String>());
+-		String result;
+-		result.reserve(left_string.size() + right_string.size());
+-		result += left_string;
++		String result = left.GetType() == Variant::STRING ? std::move(const_cast<String&>(left.GetReference<String>())) : left.Get<String>();
+ 		result += right_string;
+ 		return result;
+ 	}
+@@ -979,8 +994,8 @@ private:
+ 			switch (reg)
+ 			{
+ 				// clang-format off
+-			case Register::R:  R = stack.back(); stack.pop_back(); break;
+-			case Register::L:  L = stack.back(); stack.pop_back(); break;
++			case Register::R:  R = std::move(stack.back()); stack.pop_back(); break;
++			case Register::L:  L = std::move(stack.back()); stack.pop_back(); break;
+ 				// clang-format on
+ 			default: return Error(CreateString("Invalid register %d.", int(reg)));
+ 			}
+@@ -1177,6 +1192,8 @@ bool DataExpression::Parse(const DataExpressionInterface& expression_interface,
+ 	return true;
+ }
+ 
++thread_local Vector<Vector<Variant>> DataInterpreter::spare_stacks;
++
+ bool DataExpression::Run(const DataExpressionInterface& expression_interface, Variant& out_value)
+ {
+ 	static const Program no_program;

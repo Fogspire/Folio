@@ -28,6 +28,10 @@ Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 
 Windows is supported. macOS and Linux are beta. Nintendo Switch runs on a devkit. See [platform support](docs/overview.md#platform-support) for the editor, tools and shipping targets.
 
+## Support Folio
+
+Folio is free. If it saves you time, you can support its development on [GitHub Sponsors](https://github.com/sponsors/vaei) or [Ko-fi](https://ko-fi.com/jaredtaylor).
+
 ## License
 
 [MIT with the Commons Clause](LICENSE): use and change Folio in any game, commercial or not. Selling Folio, or a product or service whose value is mostly Folio, is not allowed. See [License](docs/overview.md#license) for forks, contributions and commercial licensing.

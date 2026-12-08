@@ -326,3 +326,7 @@ To build Folio's tools or work on Folio itself, see [Building Folio](building.md
 For a commercial license, open an issue or ask the author.
 
 Contributions are accepted only with the right for the author to relicense them, so a commercial license can cover the whole of Folio.
+
+## Support Folio
+
+Folio is free. If it saves you time, you can support its development on [GitHub Sponsors](https://github.com/sponsors/vaei) or [Ko-fi](https://ko-fi.com/jaredtaylor).

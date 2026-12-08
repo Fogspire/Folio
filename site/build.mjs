@@ -611,6 +611,7 @@ function landingPage(nav)
 	const inBox = findSection(tree, 'In the box');
 	const platform = findSection(tree, 'Platform support');
 	const license = findSection(tree, 'License');
+	const support = findSection(tree, 'Support Folio');
 	const latest = sectionTree(read('CHANGELOG.md')).children[0].children[0];
 
 	const stages = why.children.map((c, i) =>
@@ -706,6 +707,8 @@ ${platformHtml.replace('<h2 id="platform-support">', '<h2 id="platform-support" 
 <h2 id="license">License</h2>
 ${render(outro)}
 ${render(license.body)}
+${support ? `<h3 id="support-folio">Support Folio</h3>
+${render(support.body)}` : ''}
 </section>
 
 <section class="manual-sheet latest" aria-labelledby="changelog">

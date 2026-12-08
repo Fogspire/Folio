@@ -2573,7 +2573,7 @@ select {
 }
 
 .machine-node .classes {
-	fill: var(--text-faint);
+	fill: var(--text-dim);
 	font: 11px var(--mono);
 }
 

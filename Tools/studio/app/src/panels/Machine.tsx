@@ -14,6 +14,13 @@ const NODE_H = 40;
 const COLUMN = 250;
 const ROW = 96;
 const MARGIN = 32;
+// How many characters fit across a node, for the name and for the classes under it.
+const NAME_CHARS = 16;
+const CLASS_CHARS = 17;
+
+function fit(text: string, chars: number): string {
+	return text.length > chars ? text.slice(0, chars - 1) + '…' : text;
+}
 
 /** A machine Studio can edit: a `.fsm` file, or the nth `<machine>` inside a document. */
 interface Source {
@@ -237,11 +244,12 @@ function Graph({ machine, running, selection, onSelect, apply }: {
 							setDrag({ state: state.name, dx: q.x - p.x, dy: q.y - p.y, x: p.x, y: p.y, moved: false });
 						}}
 					>
-						<title>{current ? `${state.name}: the state it is in now` : state.name}</title>
+						<title>{(current ? `${state.name}: the state it is in now` : state.name) + (state.classes ? `
+.${state.classes.split(' ').join(' .')}` : '')}</title>
 						<rect width={NODE_W} height={NODE_H} rx={6} />
 						{state.name === initial && <circle className="initial" cx={-10} cy={NODE_H / 2} r={4} />}
-						<text x={12} y={NODE_H / 2 + 4} className="name">{state.name}</text>
-						{state.classes && <text x={NODE_W - 8} y={NODE_H / 2 + 4} textAnchor="end" className="classes">.{state.classes.split(' ')[0]}</text>}
+						<text x={12} y={state.classes ? 17 : NODE_H / 2 + 4} className="name">{fit(state.name, NAME_CHARS)}</text>
+						{state.classes && <text x={12} y={31} className="classes">{fit('.' + state.classes.split(' ').join(' .'), CLASS_CHARS)}</text>}
 						<circle
 							className="connector"
 							cx={NODE_W}

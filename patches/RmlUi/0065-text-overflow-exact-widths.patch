@@ -1,0 +1,63 @@
+From: Folio
+Subject: [PATCH] text-overflow tests lines against their fractional width
+
+    Layout places a line from its width in fractional pixels, but the overflow test measured it
+    with the font engine's rounded width, up to half a pixel wider. Right-aligned text that fit
+    exactly was cut to an ellipsis: "x2" in a 72dp cell drew as "x...". The test and the
+    abbreviation loop now measure with GetStringWidthExact.
+
+    Removable if upstream measures text-overflow in fractional pixels.
+
+diff --git a/Source/Core/ElementText.cpp b/Source/Core/ElementText.cpp
+--- a/Source/Core/ElementText.cpp
++++ b/Source/Core/ElementText.cpp
+@@ -618,9 +618,16 @@ void ElementText::GenerateGeometry(Rende
+ 	const auto text_overflows_at = [&](const Line& line, float x, float width) {
+ 		return line.rtl_paragraph ? frame_x + x < text_overflow.overflow_left : frame_x + x + width > text_overflow.overflow_width;
+ 	};
+-	const auto text_overflows_on_line = [&](const Line& line) { return text_overflows_at(line, line.position.x, (float)line.width); };
++	// Measured as layout measured it, in fractional pixels. The rounded width can be up to half a pixel wider than the
++	// space layout gave the line, which would cut text that fits.
++	const auto exact_width = [&](const Line& line, StringView text) {
++		return GetFontEngineInterface()->GetStringWidthExact(font_face_handle, text, LineShapingContext(line));
++	};
++	const auto text_overflows_on_line = [&](const Line& line) {
++		return text_overflows_at(line, line.position.x, exact_width(line, line.text));
++	};
+ 	const auto text_beyond_clip = [&](const Line& line) {
+-		return line.rtl_paragraph ? frame_x + line.position.x + line.width <= text_overflow.overflow_left
++		return line.rtl_paragraph ? frame_x + line.position.x + exact_width(line, line.text) <= text_overflow.overflow_left
+ 								  : frame_x + line.position.x >= text_overflow.overflow_width;
+ 	};
+ 
+@@ -645,7 +652,8 @@ void ElementText::GenerateGeometry(Rende
+ 			const bool rtl_piece = (line.direction == Style::Direction::Rtl);
+ 			const bool from_logical_end = (line.direction == Style::Direction::Auto || rtl_piece == line.rtl_paragraph);
+ 			// The line keeps its laid-out position, since geometry is generated again whenever the font changes.
+-			const float fixed_right = line.position.x + float(line.width);
++			float width = exact_width(line, line.text);
++			const float fixed_right = line.position.x + width;
+ 			Vector2f position = line.position;
+ 
+ 			String abbreviated_text;
+@@ -659,7 +667,7 @@ void ElementText::GenerateGeometry(Rende
+ 			// If we have text overflow, reduce the string one character at a time, add the ellipsis or custom string, and
+ 			// try again until it fits. @performance Can be improved by e.g. logarithmic search. Consider combining it with
+ 			// the word-breaking algorithm of 'GenerateLine'.
+-			while (text_overflows_at(line, position.x, (float)line.width) && view && view.get() != line.text.c_str() && view.get() != line.text.c_str() + line.text.size())
++			while (text_overflows_at(line, position.x, width) && view && view.get() != line.text.c_str() && view.get() != line.text.c_str() + line.text.size())
+ 			{
+ 				abbreviated_text.reserve(line.text.size() + text_overflow.overflow_text.size());
+ 				if (from_logical_end)
+@@ -674,9 +682,9 @@ void ElementText::GenerateGeometry(Rende
+ 					abbreviated_text.append(view.get(), line.text.c_str() + line.text.size());
+ 					++view;
+ 				}
+-				line.width = GetFontEngineInterface()->GetStringWidth(font_face_handle, abbreviated_text, LineShapingContext(line));
++				width = exact_width(line, abbreviated_text);
+ 				if (line.rtl_paragraph)
+-					position.x = fixed_right - float(line.width);
++					position.x = fixed_right - width;
+ 				text_submit_view = abbreviated_text;
+ 			}
+ 

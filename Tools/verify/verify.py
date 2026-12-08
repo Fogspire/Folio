@@ -405,6 +405,23 @@ def main() -> int:
         else:
             harness.ok(f"{stem} breaks the same at dp ratio 1 and 2")
 
+    # Right-aligned counts that fit draw the same with text-overflow: ellipsis as with clip.
+    overflow_doc = tests_dir / "text_overflow_fit.rml"
+    if not overflow_doc.is_file():
+        harness.fail("missing text_overflow_fit.rml")
+    else:
+        ellipsis_png, clip_png = out / "text_overflow_fit.ellipsis.png", out / "text_overflow_fit.clip.png"
+        for stale in (ellipsis_png, clip_png):
+            stale.unlink(missing_ok=True)
+        harness.run([str(overflow_doc), "--no-assets-wanted", "--size", "300x400", "--dp-ratio", "1",
+                     "--bake", f"#ellipsis={ellipsis_png}", "--bake", f"#clip={clip_png}"])
+        if not ellipsis_png.is_file() or not clip_png.is_file():
+            harness.fail("text_overflow_fit: no bake")
+        elif ellipsis_png.read_bytes() != clip_png.read_bytes():
+            harness.fail("text-overflow: ellipsis cuts right-aligned text that fits")
+        else:
+            harness.ok("text-overflow: ellipsis leaves right-aligned text that fits whole")
+
     # --- Path hit testing -------------------------------------------------------------------
 
     # A path takes a click only where it is drawn, so its box centre lands on the path or falls through to what is under.

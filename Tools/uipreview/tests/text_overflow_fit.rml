@@ -1,0 +1,26 @@
+<rml>
+<head>
+	<title>text-overflow on text that fits</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			Right-aligned counts in cells wider than they are. verify.py bakes the column with an ellipsis and the column
+			without, and they must match: text that fits is never cut.
+		*/
+		body { width: 100%; height: 100%; background-color: #000000; color: #ffffff; font-size: 20dp; }
+		.column { position: absolute; top: 0; width: 72dp; }
+		#ellipsis { left: 0; }
+		#ellipsis div { text-overflow: ellipsis; }
+		#clip { left: 100dp; }
+		.column div { display: block; text-align: right; white-space: nowrap; overflow: hidden; }
+	</style>
+</head>
+<body>
+	<div class="column" id="ellipsis">
+		<div>x1</div><div>x2</div><div>x3</div><div>x4</div><div>x5</div><div>x6</div><div>x7</div><div>x8</div><div>x9</div><div>x12</div><div>x40</div><div>x99</div>
+	</div>
+	<div class="column" id="clip">
+		<div>x1</div><div>x2</div><div>x3</div><div>x4</div><div>x5</div><div>x6</div><div>x7</div><div>x8</div><div>x9</div><div>x12</div><div>x40</div><div>x99</div>
+	</div>
+</body>
+</rml>

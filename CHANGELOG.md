@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 * Furigana, pinyin and other readings with `<ruby>` and `<rt>`, and `{ruby:}` in a `<text>`. See [text and fonts](docs/text_and_fonts.md#furigana-and-other-ruby)
 * A screen reader reads a `<text>` as one line, however many styles it is built from
+* A new logo and plugin icon, drawn by Folio from `Resources/Logo/UI/logo.rml`
+* Folio Studio's desktop and Start menu shortcuts show a changed icon after **File > Create Shortcuts**
 
 ## 2.0.0
 * Prebuilt downloads for Windows: Folio for Unreal 5.8 and Folio Studio, on the releases page. See [download](docs/download.md)

@@ -759,6 +759,9 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 	box-shadow: 0 1px 0 #24242b;
 }
 .sitebar .marquee-nav { flex: 1 1 auto; min-width: 0; }
+/* The clone command gives way first, then the links the docs and footer also carry, so the site links stay on one row. */
+@media (max-width: 2100px) { .sitebar .clone { display: none; } }
+@media (max-width: 1100px) { .marquee-nav .nav-minor { display: none; } }
 
 .marquee-nav
 {

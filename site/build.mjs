@@ -520,7 +520,7 @@ function footerHtml(outRel, editSrc)
 	return `<footer class="foot">
 <div class="foot-inner">
 ${edit}
-<p>Folio ${VERSION} by Fogspire. <a href="${REPO}/blob/${BRANCH}/LICENSE" rel="noopener">MIT with the Commons Clause</a>. <a href="${r('changelog.html')}">Changelog</a> · <a href="${REPO}/issues" rel="noopener">Issues</a></p>
+<p>Folio ${VERSION} by Fogspire. <a href="${REPO}/blob/${BRANCH}/LICENSE" rel="noopener">MIT with the Commons Clause</a>. <a href="${r('changelog.html')}">Changelog</a> · <a href="${REPO}/issues" rel="noopener">Issues</a> · <a href="${r('docs/press.html')}">Press kit</a></p>
 </div>
 </footer>`;
 }
@@ -669,8 +669,9 @@ function landingPage(nav)
 <a href="${r('docs/index.html')}">Docs</a>
 <a class="nav-download" href="${downloadHref}">Download</a>
 <a href="${r('docs/studio.html')}">Studio</a>
-<a href="${r('docs/known_gaps.html')}">Known gaps</a>
-<a href="${r('changelog.html')}">Changelog</a>
+<a class="nav-minor" href="${r('docs/known_gaps.html')}">Known gaps</a>
+<a class="nav-minor" href="${r('changelog.html')}">Changelog</a>
+<a href="${r('docs/press.html')}">Press kit</a>
 ${supportButton()}
 </nav>
 ${repoTools()}
@@ -874,7 +875,7 @@ function build()
 
 function serve(port = 4173)
 {
-	const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.gif': 'image/gif', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+	const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 	http.createServer((req, res) =>
 	{
 		let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

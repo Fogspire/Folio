@@ -30,9 +30,19 @@ Folio draws a game's menus, HUDs and in-world UI from RML and RCSS, which work l
 
 ## Logo
 
-[![The Folio icon: a window frame with the word FOLIO](press/folio_icon_256.png)](press/folio_icon_512.png)
+The logo is a Folio document, drawn and exported by Folio. Its source is [`Resources/Logo/UI/logo.rml`](../Resources/Logo/UI/logo.rml).
 
-Click it for the 512×512 version.
+[![The Folio wordmark in red with a black shade, on transparent](press/folio_wordmark.png)](press/folio_wordmark.png)
+
+The wordmark on transparent, 2020×600. Use it on a light background.
+
+[![The Folio wordmark on a backlit yellow marquee in a black frame](press/folio_marquee.png)](press/folio_marquee.png)
+
+The wordmark on its marquee, 2800×1040. Use it on a dark background or as a banner.
+
+[![The Folio icon: a red F with a black shade on a yellow square](press/folio_icon_256.png)](press/folio_icon_1024.png)
+
+The icon. Click it for the 1024×1024 version.
 
 ## Screenshots
 

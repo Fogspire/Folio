@@ -36,7 +36,7 @@ Developers read docs beside Unreal, Folio Studio, or an editor, often on a secon
 
 ## Brand Commitments
 
-- Name "Folio", made by Fogspire. Plugin icon: Resources/Icon256.png (a window frame with the word FOLIO).
+- Name "Folio", made by Fogspire. Plugin icon: Resources/Icon256.png (a red F with a black shade on the marquee yellow), drawn by Folio from Resources/Logo/UI/logo.rml.
 - Voice: terse, direct, honest about limits ("Honest limits", known gaps page).
 
 ## Evidence on Hand

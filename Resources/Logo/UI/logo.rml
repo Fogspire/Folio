@@ -1,0 +1,40 @@
+<rml>
+<head>
+	<meta name="folio-interactive" content="false"/>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+body { background-color: #00000000; font-family: Bungee; }
+.mark { position: relative; display: inline-block; }
+.shade, .face { white-space: nowrap; line-height: 1; }
+.shade { position: absolute; left: 0; top: 0; }
+.face { position: relative; }
+.shade { color: #111114; }
+.face { color: #e1251b; }
+
+/* The wordmark alone, for laying over anything. */
+#wordmark { position: absolute; left: 40dp; top: 40dp; width: 1010dp; height: 300dp; }
+#wordmark .mark { font-size: 280dp; letter-spacing: -3dp; }
+
+/* The marquee: backlit yellow in a black frame, as on the site. */
+#band { position: absolute; left: 40dp; top: 420dp; width: 1400dp; height: 520dp; border-radius: 20dp;
+	background-color: #0b0b0d; padding: 14dp; box-sizing: border-box; }
+#band .glass { position: relative; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; border-radius: 10dp; background-color: #f8c21c; border: 3dp #3a3a40; overflow: hidden; }
+#band .light { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+	decorator: radial-gradient(circle at 50% 40%, #fff7d6, #fff7d600 62%); }
+#band .mark { font-size: 280dp; letter-spacing: -3dp; margin-left: -22dp; margin-top: -10dp; }
+
+/* The icon: an F on a square of the same marquee. */
+#icon { position: absolute; left: 1500dp; top: 40dp; width: 512dp; height: 512dp; border-radius: 96dp;
+	background-color: #0b0b0d; padding: 22dp; box-sizing: border-box; }
+#icon .glass { position: relative; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; border-radius: 76dp; background-color: #f8c21c; border: 4dp #3a3a40; overflow: hidden; }
+#icon .light { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+	decorator: radial-gradient(circle at 45% 35%, #fff7d6, #fff7d600 66%); }
+#icon .mark { font-size: 380dp; margin-left: -28dp; margin-top: -12dp; }
+	</style>
+</head>
+<body>
+<div id="wordmark"><div class="mark"><div class="shade" style="left: 22dp; top: 22dp;" data-noloc>FOLIO</div><div class="shade" style="left: 21dp; top: 21dp;" data-noloc>FOLIO</div><div class="shade" style="left: 20dp; top: 20dp;" data-noloc>FOLIO</div><div class="shade" style="left: 19dp; top: 19dp;" data-noloc>FOLIO</div><div class="shade" style="left: 18dp; top: 18dp;" data-noloc>FOLIO</div><div class="shade" style="left: 17dp; top: 17dp;" data-noloc>FOLIO</div><div class="shade" style="left: 16dp; top: 16dp;" data-noloc>FOLIO</div><div class="shade" style="left: 15dp; top: 15dp;" data-noloc>FOLIO</div><div class="shade" style="left: 14dp; top: 14dp;" data-noloc>FOLIO</div><div class="shade" style="left: 13dp; top: 13dp;" data-noloc>FOLIO</div><div class="shade" style="left: 12dp; top: 12dp;" data-noloc>FOLIO</div><div class="shade" style="left: 11dp; top: 11dp;" data-noloc>FOLIO</div><div class="shade" style="left: 10dp; top: 10dp;" data-noloc>FOLIO</div><div class="shade" style="left: 9dp; top: 9dp;" data-noloc>FOLIO</div><div class="shade" style="left: 8dp; top: 8dp;" data-noloc>FOLIO</div><div class="shade" style="left: 7dp; top: 7dp;" data-noloc>FOLIO</div><div class="shade" style="left: 6dp; top: 6dp;" data-noloc>FOLIO</div><div class="shade" style="left: 5dp; top: 5dp;" data-noloc>FOLIO</div><div class="shade" style="left: 4dp; top: 4dp;" data-noloc>FOLIO</div><div class="shade" style="left: 3dp; top: 3dp;" data-noloc>FOLIO</div><div class="shade" style="left: 2dp; top: 2dp;" data-noloc>FOLIO</div><div class="shade" style="left: 1dp; top: 1dp;" data-noloc>FOLIO</div><div class="face" data-noloc>FOLIO</div></div></div>
+<div id="band"><div class="glass"><div class="light"></div><div class="mark"><div class="shade" style="left: 22dp; top: 22dp;" data-noloc>FOLIO</div><div class="shade" style="left: 21dp; top: 21dp;" data-noloc>FOLIO</div><div class="shade" style="left: 20dp; top: 20dp;" data-noloc>FOLIO</div><div class="shade" style="left: 19dp; top: 19dp;" data-noloc>FOLIO</div><div class="shade" style="left: 18dp; top: 18dp;" data-noloc>FOLIO</div><div class="shade" style="left: 17dp; top: 17dp;" data-noloc>FOLIO</div><div class="shade" style="left: 16dp; top: 16dp;" data-noloc>FOLIO</div><div class="shade" style="left: 15dp; top: 15dp;" data-noloc>FOLIO</div><div class="shade" style="left: 14dp; top: 14dp;" data-noloc>FOLIO</div><div class="shade" style="left: 13dp; top: 13dp;" data-noloc>FOLIO</div><div class="shade" style="left: 12dp; top: 12dp;" data-noloc>FOLIO</div><div class="shade" style="left: 11dp; top: 11dp;" data-noloc>FOLIO</div><div class="shade" style="left: 10dp; top: 10dp;" data-noloc>FOLIO</div><div class="shade" style="left: 9dp; top: 9dp;" data-noloc>FOLIO</div><div class="shade" style="left: 8dp; top: 8dp;" data-noloc>FOLIO</div><div class="shade" style="left: 7dp; top: 7dp;" data-noloc>FOLIO</div><div class="shade" style="left: 6dp; top: 6dp;" data-noloc>FOLIO</div><div class="shade" style="left: 5dp; top: 5dp;" data-noloc>FOLIO</div><div class="shade" style="left: 4dp; top: 4dp;" data-noloc>FOLIO</div><div class="shade" style="left: 3dp; top: 3dp;" data-noloc>FOLIO</div><div class="shade" style="left: 2dp; top: 2dp;" data-noloc>FOLIO</div><div class="shade" style="left: 1dp; top: 1dp;" data-noloc>FOLIO</div><div class="face" data-noloc>FOLIO</div></div></div></div>
+<div id="icon"><div class="glass"><div class="light"></div><div class="mark"><div class="shade" style="left: 28dp; top: 28dp;" data-noloc>F</div><div class="shade" style="left: 27dp; top: 27dp;" data-noloc>F</div><div class="shade" style="left: 26dp; top: 26dp;" data-noloc>F</div><div class="shade" style="left: 24dp; top: 24dp;" data-noloc>F</div><div class="shade" style="left: 23dp; top: 23dp;" data-noloc>F</div><div class="shade" style="left: 22dp; top: 22dp;" data-noloc>F</div><div class="shade" style="left: 20dp; top: 20dp;" data-noloc>F</div><div class="shade" style="left: 19dp; top: 19dp;" data-noloc>F</div><div class="shade" style="left: 18dp; top: 18dp;" data-noloc>F</div><div class="shade" style="left: 16dp; top: 16dp;" data-noloc>F</div><div class="shade" style="left: 15dp; top: 15dp;" data-noloc>F</div><div class="shade" style="left: 14dp; top: 14dp;" data-noloc>F</div><div class="shade" style="left: 13dp; top: 13dp;" data-noloc>F</div><div class="shade" style="left: 11dp; top: 11dp;" data-noloc>F</div><div class="shade" style="left: 10dp; top: 10dp;" data-noloc>F</div><div class="shade" style="left: 9dp; top: 9dp;" data-noloc>F</div><div class="shade" style="left: 7dp; top: 7dp;" data-noloc>F</div><div class="shade" style="left: 6dp; top: 6dp;" data-noloc>F</div><div class="shade" style="left: 5dp; top: 5dp;" data-noloc>F</div><div class="shade" style="left: 3dp; top: 3dp;" data-noloc>F</div><div class="shade" style="left: 2dp; top: 2dp;" data-noloc>F</div><div class="shade" style="left: 1dp; top: 1dp;" data-noloc>F</div><div class="face" data-noloc>F</div></div></div></div>
+</body>
+</rml>

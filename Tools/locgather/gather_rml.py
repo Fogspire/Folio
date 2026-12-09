@@ -31,7 +31,7 @@ SKIP_TAGS = {"style", "script", "head", "title"}
 # one name is written once.
 TERMS_NAMESPACE = "Folio.Terms"
 
-DIRECTIVES = {"tag", "delay", "pause", "br"}
+DIRECTIVES = {"tag", "delay", "pause", "ruby", "br"}
 
 
 def read_terms(ui_root: pathlib.Path) -> tuple[dict[str, str], set[str], list["Finding"]]:
@@ -177,7 +177,15 @@ def parse_markup(markup: str) -> Markup:
 
             if name not in DIRECTIVES:
                 out.errors.append(f"'{literal}' is not a directive. There are {{delay:}}, "
-                                  f"{{pause:}}, {{br}} and {{tag:}}")
+                                  f"{{pause:}}, {{ruby:}}, {{br}} and {{tag:}}")
+                continue
+
+            # A reading is not part of the text, so it never reaches plain.
+            if name == "ruby":
+                if "ruby" in directives:
+                    out.errors.append(f"'{literal}' inside another {{ruby:}}. Close the first with {{/}}")
+                else:
+                    directives.append(name)
                 continue
 
             try:
@@ -196,8 +204,8 @@ def parse_markup(markup: str) -> Markup:
 
     for style in styles:
         out.errors.append(f"'<{style}>' was never closed. Close it with </>")
-    if directives:
-        out.errors.append("a '{delay:}' was never closed. Close it with {/}")
+    for directive in directives:
+        out.errors.append(f"a '{{{directive}:}}' was never closed. Close it with {{/}}")
 
     out.plain = " ".join(out.plain.split())
     return out
@@ -377,6 +385,9 @@ def write_notes(path: pathlib.Path, gathered: dict, terms: dict[str, str],
         "",
         "**`{delay:0.2}`, `{pause:0.5}`, `{br}`** control how fast the text types and where it",
         "breaks. Keep them, put them where they read correctly, and change nothing else about them.",
+        "",
+        "**`{ruby:reading}base{/}`** sets a reading above the base, as furigana or pinyin. Add it",
+        "wherever your language wants a reading shown, and leave it out where it does not.",
         "",
     ]
 

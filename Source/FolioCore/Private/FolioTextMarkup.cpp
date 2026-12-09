@@ -2,6 +2,7 @@
 
 #include "FolioCore/FolioHost.h"
 #include "FolioCore/FolioTerms.h"
+#include "FolioCore/FolioTrace.h"
 
 #include <algorithm>
 #include <cctype>
@@ -96,6 +97,11 @@ namespace Folio::TextMarkup
 			FParsed Out;
 			std::vector<std::string> Styles;
 			std::vector<float> Delays;
+			/// What each open `{...}` is, so `{/}` closes the nearest of either kind.
+			std::vector<bool> OpenIsRuby;
+
+			/// The reading of the `{ruby:}` being written, or empty outside one.
+			std::string Ruby;
 
 			FRun Open;
 			std::string OpenClasses;
@@ -132,6 +138,7 @@ namespace Folio::TextMarkup
 
 			Open = FRun();
 			Open.Classes = OpenClasses;
+			Open.Ruby = Ruby;
 			Open.FirstChar = Out.CharCount;
 			bRunOpen = true;
 		}
@@ -150,6 +157,13 @@ namespace Folio::TextMarkup
 			const std::string Classes = CurrentClasses();
 			if (Classes == OpenClasses)
 			{
+				return;
+			}
+
+			// A ruby base is one run, so its reading sits over all of it. The classes change after it.
+			if (!Ruby.empty())
+			{
+				Error("a style changes inside '{ruby:" + Ruby + "}'. Put the style around the {ruby:} instead");
 				return;
 			}
 
@@ -172,8 +186,14 @@ namespace Folio::TextMarkup
 				return;
 			}
 
+			// Space at the start of a ruby base is indentation, not part of what the reading covers.
+			if (!Ruby.empty() && !bRunOpen)
+			{
+				return;
+			}
+
 			// A run that is only a space lays out as nothing, so it goes on the end of the run before.
-			if (bStyleChanging && !bRunOpen && !Out.Runs.empty() && !Out.Runs.back().bBreak)
+			if (bStyleChanging && !bRunOpen && !Out.Runs.empty() && !Out.Runs.back().bBreak && Out.Runs.back().Ruby.empty())
 			{
 				Open = Out.Runs.back();
 				Out.Runs.pop_back();
@@ -226,6 +246,12 @@ namespace Folio::TextMarkup
 
 		void FParser::Break()
 		{
+			if (!Ruby.empty())
+			{
+				Error("'{br}' inside '{ruby:" + Ruby + "}'. A reading sits over one line");
+				return;
+			}
+
 			// The space either side of a break would otherwise open the next line with one.
 			bSpacePending = false;
 			CloseRun();
@@ -299,12 +325,28 @@ namespace Folio::TextMarkup
 
 			if (Inner == "/")
 			{
-				if (Delays.empty())
+				if (OpenIsRuby.empty())
 				{
 					Error("'{/}' closes a directive that was never opened");
 					return;
 				}
-				Delays.pop_back();
+
+				if (OpenIsRuby.back())
+				{
+					// Its own run, so the text after it is not under the reading.
+					bSpacePending = false;
+					if (!bRunOpen || Open.CharCount == 0)
+					{
+						Error("'{ruby:" + Ruby + "}' has no text under it");
+					}
+					CloseRun();
+					Ruby.clear();
+				}
+				else
+				{
+					Delays.pop_back();
+				}
+				OpenIsRuby.pop_back();
 				return;
 			}
 
@@ -339,7 +381,7 @@ namespace Folio::TextMarkup
 				}
 
 				const std::string Restore = OpenClasses;
-				if (!Entry->Class.empty())
+				if (!Entry->Class.empty() && Ruby.empty())
 				{
 					FlushSpace(true);
 					CloseRun();
@@ -357,6 +399,22 @@ namespace Folio::TextMarkup
 				return;
 			}
 
+			if (Name == "ruby")
+			{
+				if (!Ruby.empty())
+				{
+					Error("'" + Literal + "' inside '{ruby:" + Ruby + "}'. Close the first with {/}");
+					return;
+				}
+
+				// The space before it stays outside, with the text it followed.
+				FlushSpace(true);
+				CloseRun();
+				Ruby = Value;
+				OpenIsRuby.push_back(true);
+				return;
+			}
+
 			char* End = nullptr;
 			const float Seconds = std::strtof(Value.c_str(), &End);
 			if (End == Value.c_str() || Seconds < 0.0f)
@@ -368,6 +426,7 @@ namespace Folio::TextMarkup
 			if (Name == "delay")
 			{
 				Delays.push_back(Seconds);
+				OpenIsRuby.push_back(false);
 				return;
 			}
 
@@ -377,7 +436,7 @@ namespace Folio::TextMarkup
 				return;
 			}
 
-			Error("'" + Literal + "' is not a directive. There are {delay:}, {pause:}, {br} and {tag:}");
+			Error("'" + Literal + "' is not a directive. There are {delay:}, {pause:}, {ruby:}, {br} and {tag:}");
 			AppendText(Literal);
 		}
 
@@ -433,6 +492,10 @@ namespace Folio::TextMarkup
 			{
 				Error("a '{delay:}' was never closed. Close it with {/}");
 			}
+			if (!Ruby.empty())
+			{
+				Error("'{ruby:" + Ruby + "}' was never closed. Close it with {/}");
+			}
 
 			CloseRun();
 			return std::move(Out);
@@ -441,6 +504,8 @@ namespace Folio::TextMarkup
 
 	FParsed Parse(const std::string& Markup)
 	{
+		FOLIO_TRACE_SCOPE("Folio/ParseTextMarkup");
+
 		FParser Parser(Markup);
 		return Parser.Run();
 	}

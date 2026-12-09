@@ -720,7 +720,12 @@ namespace Folio::Text
 					continue;
 				}
 
-				Rml::ElementPtr Span = Rml::Factory::InstanceElement(this, "span", "span", Rml::XMLAttributes());
+				// A ruby run is the same `<ruby>`, `<rb>` and `<rt>` a document writes, so folio.rcss
+				// lays both out the same way.
+				const bool bRuby = !Run.Ruby.empty();
+				Rml::ElementPtr Span = bRuby
+					? Rml::Factory::InstanceElement(this, "ruby", "ruby", Rml::XMLAttributes())
+					: Rml::Factory::InstanceElement(this, "span", "span", Rml::XMLAttributes());
 				if (!Span)
 				{
 					continue;
@@ -731,16 +736,15 @@ namespace Folio::Text
 					Span->SetClassNames(Run.Classes);
 				}
 
-				// Instanced rather than assigned as inner RML: the run's text is text, and giving
-				// it to a parser again would read a stray '<' as an element and '{{' as a binding.
-				Rml::ElementPtr TextNode = Rml::Factory::InstanceElement(Span.get(), "#text", "#text",
-					Rml::XMLAttributes());
-				if (auto* AsText = static_cast<Rml::ElementText*>(TextNode.get()))
+				if (bRuby)
 				{
-					AsText->SetText(Run.Text);
+					Span->AppendChild(MakeTextElement(Span.get(), "rb", Run.Text));
+					Span->AppendChild(MakeTextElement(Span.get(), "rt", Run.Ruby));
 				}
-
-				Span->AppendChild(std::move(TextNode));
+				else
+				{
+					Span->AppendChild(MakeTextNode(Span.get(), Run.Text));
+				}
 				AppendChild(std::move(Span));
 			}
 			bBuilding = false;
@@ -757,6 +761,28 @@ namespace Folio::Text
 				// Hidden from the first frame, so a line never flashes whole before it types.
 				HideRuns(true);
 			}
+		}
+
+		/// Instanced rather than assigned as inner RML: the run's text is text, and giving it to a
+		/// parser again would read a stray '<' as an element and '{{' as a binding.
+		static Rml::ElementPtr MakeTextNode(Rml::Element* Parent, const std::string& Text)
+		{
+			Rml::ElementPtr TextNode = Rml::Factory::InstanceElement(Parent, "#text", "#text", Rml::XMLAttributes());
+			if (auto* AsText = static_cast<Rml::ElementText*>(TextNode.get()))
+			{
+				AsText->SetText(Text);
+			}
+			return TextNode;
+		}
+
+		static Rml::ElementPtr MakeTextElement(Rml::Element* Parent, const char* Tag, const std::string& Text)
+		{
+			Rml::ElementPtr Element = Rml::Factory::InstanceElement(Parent, Tag, Tag, Rml::XMLAttributes());
+			if (Element)
+			{
+				Element->AppendChild(MakeTextNode(Element.get(), Text));
+			}
+			return Element;
 		}
 
 		/// Turns the parsed delays into an absolute time per character. Separate from the parse
@@ -929,7 +955,9 @@ namespace Folio::Text
 			}
 		}
 
-		void HarvestElement(Rml::Element* Element, int FirstChar)
+		/// bReading is set under an `<rt>`, whose characters are not in the schedule and all appear
+		/// with the first character of their base.
+		void HarvestElement(Rml::Element* Element, int FirstChar, bool bReading = false)
 		{
 			if (Element == nullptr)
 			{
@@ -938,17 +966,18 @@ namespace Folio::Text
 
 			if (Element->GetTagName() == "#text")
 			{
-				HarvestText(static_cast<Rml::ElementText*>(Element), FirstChar);
+				HarvestText(static_cast<Rml::ElementText*>(Element), FirstChar, bReading);
 				return;
 			}
 
+			const bool bChildReading = bReading || Element->GetTagName() == "rt";
 			for (int Index = 0; Index < Element->GetNumChildren(); ++Index)
 			{
-				HarvestElement(Element->GetChild(Index), FirstChar);
+				HarvestElement(Element->GetChild(Index), FirstChar, bChildReading);
 			}
 		}
 
-		void HarvestText(Rml::ElementText* Text, int RunFirstChar)
+		void HarvestText(Rml::ElementText* Text, int RunFirstChar, bool bReading = false)
 		{
 			const Rml::FontFaceHandle Face = Text->GetFontFaceHandle();
 			if (Face == 0 || Text->GetLines().empty())
@@ -1001,7 +1030,7 @@ namespace Folio::Text
 						++Guard;
 					}
 
-					const int Absolute = RunFirstChar + SourceChar;
+					const int Absolute = bReading ? RunFirstChar : RunFirstChar + SourceChar;
 					Segment.Codepoints.push_back(char32_t(*Rml::StringIteratorU8(Line.text.data() + Byte,
 						Line.text.data() + Byte, Line.text.data() + Byte + Length)));
 					Segment.Times.push_back(Absolute >= 0 && Absolute < int(CharTimes.size())

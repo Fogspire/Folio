@@ -14,6 +14,10 @@ namespace Folio::TextMarkup
 		/// Space separated, in the order the tags opened, so `<angry><whisper>` reads
 		/// `angry whisper` and the later one wins where they disagree.
 		std::string Classes;
+		/// The reading `{ruby:}` sets above this run's text: furigana, pinyin or any other
+		/// annotation. Empty for none. A ruby run is one run however its text is styled, because
+		/// the reading belongs to the whole base.
+		std::string Ruby;
 		/// A `{br}`, which carries no text and becomes a line break.
 		bool bBreak = false;
 		/// Where this run's first character sits in the parsed text, counting codepoints.
@@ -59,7 +63,9 @@ namespace Folio::TextMarkup
 	/// reads better. A backslash escapes any of `< > { } \`.
 	///
 	/// Directives are `delay` (seconds per character within it), `pause` (seconds once, before the
-	/// next character) and `br` (a line break). Whitespace is collapsed, so markup can be indented
+	/// next character), `ruby` (a reading set above what it encloses, as `{ruby:かんじ}漢字{/}`)
+	/// and `br` (a line break). A reading is not part of the text: it has no characters in the
+	/// schedule and none in Plain, and appears with the first character of its base. Whitespace is collapsed, so markup can be indented
 	/// in a document the way the rest of it is.
 	FOLIOCORE_API FParsed Parse(const std::string& Markup);
 

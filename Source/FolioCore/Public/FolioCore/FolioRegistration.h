@@ -6,6 +6,7 @@
 #include "FolioCore/FolioFontEffects.h"
 #include "FolioCore/FolioLineGraph.h"
 #include "FolioCore/FolioPath.h"
+#include "FolioCore/FolioRuby.h"
 #include "FolioCore/FolioScale.h"
 #include "FolioCore/FolioTextElement.h"
 
@@ -29,6 +30,7 @@ namespace Folio
 		RegisterFolioScale();
 		RegisterFolioFlipbook();
 		Text::RegisterFolioText();
+		Ruby::RegisterFolioRuby();
 	}
 
 	/** Frees the instancers. After Rml::Shutdown, because RmlUi holds raw pointers to them. */

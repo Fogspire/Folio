@@ -151,6 +151,39 @@ bool FFolioTextMarkupTest::RunTest(const FString&)
 		TestEqual(TEXT("a close with nothing open is an error"), int32(Parsed.Errors.size()), 1);
 	}
 
+	{
+		const FParsed Parsed = Parse(reinterpret_cast<const char*>(u8"\u3053\u308c\u306f {ruby:\u304b\u3093\u3058}\u6f22\u5b57{/}\u3067\u3059"));
+		if (TestEqual(TEXT("ruby is three runs"), int32(Parsed.Runs.size()), 3))
+		{
+			const FRun& Ruby = Parsed.Runs[1];
+			TestEqual(TEXT("the base is its own run"), FString(UTF8_TO_TCHAR(Ruby.Text.c_str())), FString(TEXT("\u6f22\u5b57")));
+			TestEqual(TEXT("carrying the reading"), FString(UTF8_TO_TCHAR(Ruby.Ruby.c_str())), FString(TEXT("\u304b\u3093\u3058")));
+			TestTrue(TEXT("and the run after it does not"), Parsed.Runs[2].Ruby.empty());
+		}
+		TestEqual(TEXT("a reading has no characters"), Parsed.CharCount, 8);
+		TestEqual(TEXT("and is not in the plain text"), FString(UTF8_TO_TCHAR(Parsed.Plain.c_str())),
+			FString(TEXT("\u3053\u308c\u306f \u6f22\u5b57\u3067\u3059")));
+		TestEqual(TEXT("and is not an error"), int32(Parsed.Errors.size()), 0);
+	}
+
+	{
+		const FParsed Parsed = Parse("a{delay:0.2}{ruby:x}b{/}c{/}d");
+		if (TestEqual(TEXT("ruby and delay nest"), Parsed.CharCount, 4))
+		{
+			TestEqual(TEXT("the base keeps the delay"), Parsed.Delays[1], 0.2f);
+			TestEqual(TEXT("and so does the text after the ruby closes"), Parsed.Delays[2], 0.2f);
+			TestTrue(TEXT("until the delay closes"), Parsed.Delays[3] < 0.0f);
+		}
+		TestEqual(TEXT("and nothing is wrong"), int32(Parsed.Errors.size()), 0);
+	}
+
+	{
+		TestEqual(TEXT("a ruby inside a ruby is an error"), int32(Parse("{ruby:a}{ruby:b}x{/}{/}").Errors.size()), 2);
+		TestEqual(TEXT("so is a style that changes inside one"), int32(Parse("{ruby:a}x<em>y</>{/}").Errors.size()), 1);
+		TestEqual(TEXT("and one never closed"), int32(Parse("{ruby:a}x").Errors.size()), 1);
+		TestEqual(TEXT("and one with nothing under it"), int32(Parse("{ruby:a}{/}").Errors.size()), 1);
+	}
+
 	return true;
 }
 

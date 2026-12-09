@@ -99,6 +99,11 @@ def main() -> int:
     folio_effects = re.findall(r"\bAdd\(\s*" + STRING, effects)
     folio_filters = re.findall(r"\bAdd\(\s*" + STRING, filters)
 
+    core_headers = "\n".join(path.read_text(encoding="utf-8") for path in core.glob("*.h"))
+    # An element FolioCore reads with a node handler of its own, such as <ruby>, with the parts it lays out.
+    parsed = lambda text: [name for tag in re.findall(r"RegisterNodeHandler\(\s*" + STRING, text)
+                           for name in ([tag, "rb", "rt"] if tag == "ruby" else [tag])]
+
     vocabulary = {
         "properties": dict(sorted(properties.items())),
         "shorthands": dict(sorted(shorthands.items())),
@@ -107,7 +112,7 @@ def main() -> int:
         "fontEffects": sorted(set(instanced(factory, "FontEffect") + folio_effects)),
         # Shared by transition and animation, which parse through their own keyword table.
         "animationKeywords": re.findall(r"\{\s*" + STRING + r"\s*,\s*\{(?:KeywordType|Tween)", animation),
-        "elements": sorted(name for name in set(instanced(factory, "Element") + instanced("\n".join(path.read_text(encoding="utf-8") for path in core.glob("*.h")), "Element")) if name[0].isalpha()),
+        "elements": sorted(name for name in set(instanced(factory, "Element") + instanced(core_headers, "Element") + parsed(core_headers)) if name[0].isalpha()),
     }
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

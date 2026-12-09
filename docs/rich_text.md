@@ -27,6 +27,7 @@ A line of dialogue has emphasis in the middle, names that have to read the same 
 | `{tag:Some.Thing}` | Substitutes a name from `UI/terms`. Does not enclose anything. |
 | `{delay:0.2}slow{/}` | Every character inside waits 0.2s. The one after it goes back to the rate. |
 | `{pause:0.5}` | Waits once, before the next character. |
+| `{ruby:かんじ}漢字{/}` | Sets a reading above what it encloses, such as furigana or pinyin. The reading appears with the first character of its base. See [ruby](text_and_fonts.md#furigana-and-other-ruby). |
 | `{br}` | A line break. |
 | `\<` `\>` `\{` `\}` `\\` | The literal character. |
 
@@ -212,6 +213,7 @@ Terms are gathered into their own namespace, `Folio.Terms`, keyed by tag. A name
 - **One `data-loc` covers the whole line**, so a `<text>` cannot contain an `<img>`, a binding or any other element. It is prose.
 - **`{{ }}` data expressions do not work inside it.** The braces belong to the markup. Bind the whole line with `data-attr-folio-markup` instead (see [Binding it to a data model](#binding-it-to-a-data-model)), or use a term or `SetMarkup` from game code.
 - **`text-transform` and the reveal disagree.** The reveal walks the laid-out characters against the ones it parsed; a transform that changes their length makes it fall back to revealing in order, which is usually but not always right.
+- **A style can't start or end inside a `{ruby:}`.** The reading covers the whole base, so put the style around the `{ruby:}` instead.
 - **Right-to-left text reveals left to right.** Bidi is a [known gap](known_gaps.md) in the text engine generally.
 
 ## See also

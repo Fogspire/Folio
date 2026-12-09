@@ -1,5 +1,7 @@
 #pragma once
 
+#include "FolioCore/FolioTextElement.h"
+
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
@@ -282,22 +284,41 @@ namespace Folio
 			&& Computed.pointer_events() == Rml::Style::PointerEvents::None;
 	}
 
-	/** Decoration the author has taken out of the tree, and everything inside it. */
+	/**
+	 * Decoration the author has taken out of the tree, and everything inside it. A ruby reading is
+	 * always out: it says the base again in kana or pinyin, and a reader voices the base itself.
+	 */
 	inline bool IsHiddenFromAccessibility(Rml::Element* Element)
 	{
-		return Element && Element->HasAttribute("folio-hidden");
+		return Element && (Element->HasAttribute("folio-hidden") || Element->GetTagName() == "rt");
 	}
 
-	/** The element's own text, collapsed and trimmed. Empty when it has none directly inside it. */
+	inline std::string TextWithin(Rml::Element* Element);
+
+	/**
+	 * The element's own text, collapsed and trimmed. Empty when it has none directly inside it. A
+	 * `<ruby>` counts as its own text, so a sentence with furigana is read as one sentence, and a
+	 * `<text>` is its whole line however many styles it is built from.
+	 */
 	inline std::string OwnText(Rml::Element* Element)
 	{
+		if (const Text::FElementRichText* Rich = Text::AsRichText(Element))
+		{
+			return Detail::Trim(Detail::Collapse(Rich->GetPlainText()));
+		}
+
 		std::string Joined;
 
 		for (int i = 0; i < Element->GetNumChildren(); ++i)
 		{
-			if (Rml::ElementText* Text = rmlui_dynamic_cast<Rml::ElementText*>(Element->GetChild(i)))
+			Rml::Element* Child = Element->GetChild(i);
+			if (Rml::ElementText* Text = rmlui_dynamic_cast<Rml::ElementText*>(Child))
 			{
 				Joined += Text->GetText();
+			}
+			else if (Child->GetTagName() == "ruby")
+			{
+				Joined += TextWithin(Child);
 			}
 		}
 
@@ -918,7 +939,8 @@ namespace Folio
 		 */
 		inline void Walk(Rml::Element* Element, FWalkContext& Context, std::vector<FSemanticNode>& Out)
 		{
-			if (!Element || IsHiddenFromAccessibility(Element) || IsWidgetInternal(Element))
+			// A ruby is read as part of its parent's own text.
+			if (!Element || IsHiddenFromAccessibility(Element) || IsWidgetInternal(Element) || Element->GetTagName() == "ruby")
 			{
 				return;
 			}
@@ -940,7 +962,8 @@ namespace Folio
 
 			FSemanticNode Node = MakeNode(Element, Role, &Context);
 
-			if (!RoleIsControl(Role))
+			// A <text>'s runs are already in its own text.
+			if (!RoleIsControl(Role) && !Text::IsRichText(Element))
 			{
 				for (int i = 0; i < Element->GetNumChildren(); ++i)
 				{

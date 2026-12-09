@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+* Furigana, pinyin and other readings with `<ruby>` and `<rt>`, and `{ruby:}` in a `<text>`. See [text and fonts](docs/text_and_fonts.md#furigana-and-other-ruby)
+* A screen reader reads a `<text>` as one line, however many styles it is built from
+
 ## 2.0.0
 * Prebuilt downloads for Windows: Folio for Unreal 5.8 and Folio Studio, on the releases page. See [download](docs/download.md)
 * A screen that changes every frame costs about the same as its UMG twin, and an idle one less. Each document reaches Slate as one element drawn on the render thread. See [benchmarks](docs/benchmarks.md)

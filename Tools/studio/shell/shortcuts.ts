@@ -1,4 +1,5 @@
 // Puts Folio Studio where the desktop starts programs from, so it opens without a terminal.
+import * as crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -27,8 +28,13 @@ function windows(launch: Launch): string[] {
 	header.writeUInt16LE(32, 12);
 	header.writeUInt32LE(png.length, 14);
 	header.writeUInt32LE(22, 18);
-	const ico = path.join(launch.scratch, 'folio-studio.ico');
+	// Named for its contents: Windows caches a shortcut's icon by path, so a new icon at the old path never shows.
+	const hash = crypto.createHash('sha1').update(png).digest('hex').slice(0, 8);
+	const ico = path.join(launch.scratch, `folio-studio-${hash}.ico`);
 	fs.mkdirSync(launch.scratch, { recursive: true });
+	for (const old of fs.readdirSync(launch.scratch)) {
+		if (/^folio-studio.*\.ico$/.test(old) && path.join(launch.scratch, old) !== ico) fs.rmSync(path.join(launch.scratch, old), { force: true });
+	}
 	fs.writeFileSync(ico, Buffer.concat([header, png]));
 
 	const places = launch.into ? [launch.into] : [

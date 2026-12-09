@@ -23,6 +23,7 @@ Two habits cover it:
 | **[Upgrading from 1.x](upgrading_2.md)** | What looks and behaves differently in 2.0, and how to get the old look back. |
 | **[Folio Studio](studio.md)** | A visual editor on Windows, macOS and Linux: select, drag, resize and restyle on the real renderer, with every edit written back as text. |
 | **[Folio Studio reference](studio_reference.md)** | Every panel, mouse action, shortcut and setting. |
+| **[Working with a UI artist](team_workflow.md)** | The artist builds the screens that ship in Studio, and a programmer connects each one to the game through a schema. |
 | **[Setting up VSCode](vscode.md)** | Highlighting for `.rml` and `.rcss`, if you write markup in VSCode. |
 | **[Testing a document](testing_a_document.md)** | `uipreview`, `--strict`, screenshots, and the checks that stop a broken stylesheet shipping. |
 | **[Assigning a document](assigning_documents.md)** | The editor picker, portable paths, and how a wrong one is reported. |

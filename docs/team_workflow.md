@@ -20,6 +20,8 @@ The two of you meet at one file per screen: a schema listing the values the scre
 
 The artist only needs the programmer again when a screen needs a new value or command. Add it to the schema, regenerate the base class and implement it.
 
+A Blueprint can be the view model instead. Give it variables named as in the schema, and functions or custom events named as its commands, then bind it with the **Bind View Model** node. Skip step 3, which generates C++ only. Folio re-reads a plain Blueprint's values every frame. A Blueprint derived from `MVVMViewModelBase`, with **Field Notify** set on its variables, updates only on a change.
+
 If the game already has view model classes, skip step 1: play the screens once in the Unreal editor and choose **Folio > Export View Model Schemas**. That writes a schema for each class that was bound.
 
 ## If something is wrong

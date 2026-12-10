@@ -1,0 +1,19 @@
+From: Folio
+Subject: [PATCH] CMake: policies up to 3.10
+
+    CMake warns that compatibility with versions below 3.10 will be removed.
+
+    Removable once the pinned release asks for 3.10 or later.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -110,7 +110,7 @@
+ 
+ # To minimize the number of cmake_policy() workarounds,
+ # CMake >= 3 is requested.
+-cmake_minimum_required(VERSION 3.0...3.5)
++cmake_minimum_required(VERSION 3.0...3.10)
+ 
+ if (NOT CMAKE_VERSION VERSION_LESS 3.3)
+   # Allow symbol visibility settings also on static libraries. CMake < 3.3

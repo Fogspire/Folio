@@ -1,5 +1,6 @@
 ﻿#include "FolioWorldDocument.h"
 
+#include "FolioAsyncUpdate.h"
 #include "FolioDocumentHost.h"
 #include "FolioDocumentPath.h"
 #include "FolioInput.h"
@@ -24,6 +25,7 @@
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
 #include "TextureResource.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -208,7 +210,7 @@ void UFolioWorldDocument::OnUnregister()
 void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick TickType,
 	FActorComponentTickFunction* ThisTickFunction)
 {
-	FOLIO_RML_SCOPE();
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldDocument::TickComponent);
 
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
@@ -216,6 +218,85 @@ void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick 
 	{
 		return;
 	}
+
+	// The worker owns RmlUi while the world ticks, so nothing here may take the lock: the rest of the frame
+	// happens in FinishWorkerUpdates once the actors have ticked.
+	bOnWorker = Folio::Async::UsesWorker(UpdateThread) && Host->IsLaidOut();
+	if (bOnWorker)
+	{
+		static const bool bHooked = [] {
+			FWorldDelegates::OnWorldPostActorTick.AddStatic(&UFolioWorldDocument::FinishWorkerUpdates);
+			return true;
+		}();
+		(void)bHooked;
+
+		PendingDeltaTime += DeltaTime;
+		return;
+	}
+
+	FOLIO_RML_SCOPE();
+
+	TickInput();
+
+	float RenderScale = 1.0f;
+	const FIntPoint TargetSize = PrepareFrame(RenderScale);
+
+	// Nothing changed otherwise, so the recording from last time still describes the document.
+	if (Host->Update(DeltaTime, 1.0f, RenderScale))
+	{
+		DrawUpdated(TargetSize);
+	}
+}
+
+void UFolioWorldDocument::FinishWorkerUpdates(UWorld* World, ELevelTick, float)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldDocument::FinishWorkerUpdates);
+
+	const auto Ticked = [World](const UFolioWorldDocument* Document)
+	{
+		return Document && Document->bOnWorker && Document->Host.IsValid() && Document->GetWorld() == World;
+	};
+
+	// A world with none of them leaves the worker running beside whatever comes next.
+	if (!LiveDocuments.ContainsByPredicate(Ticked))
+	{
+		return;
+	}
+
+	Folio::Async::Wait();
+
+	FOLIO_RML_SCOPE();
+
+	// A copy, because a surface change is broadcast from inside the loop and a listener may unregister one.
+	for (UFolioWorldDocument* Document : TArray<UFolioWorldDocument*>(LiveDocuments))
+	{
+		if (!Ticked(Document))
+		{
+			continue;
+		}
+
+		// Set again by its next tick, so one that stops ticking stops asking for updates.
+		Document->bOnWorker = false;
+
+		FFolioDocumentHost& Host = *Document->Host;
+		if (Host.TakeRequestedUpdate())
+		{
+			Document->DrawUpdated(Document->RequestedTargetSize);
+		}
+
+		Document->TickInput();
+
+		float RenderScale = 1.0f;
+		Document->RequestedTargetSize = Document->PrepareFrame(RenderScale);
+		Host.RequestUpdate(Document->PendingDeltaTime, 1.0f, RenderScale);
+		Folio::Async::NoteRequest();
+		Document->PendingDeltaTime = 0.0f;
+	}
+}
+
+void UFolioWorldDocument::TickInput()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldDocument::TickInput);
 
 	// Anything no frame is reading any more goes here, on the game thread. See Retired.
 	Retired.RemoveAll([](const TSharedPtr<const FFolioDrawList>& List) { return List.IsUnique(); });
@@ -230,7 +311,10 @@ void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick 
 	UpdateKeyboardFocus();
 	UpdateCursor();
 	DrawDebugSurface();
+}
 
+FIntPoint UFolioWorldDocument::PrepareFrame(float& OutRenderScale)
+{
 	const bool bSurface = DrawMode == EFolioWorldDrawMode::Surface;
 	const FIntPoint Document = GetDocumentSize();
 	const FIntPoint TargetSize = bSurface ? DesiredSurfaceSize() : Document;
@@ -249,14 +333,13 @@ void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick 
 
 	// One document pixel expressed in target pixels, which only the background antialiasing needs: the
 	// distance fields resolve their own edges and need no telling.
-	const float RenderScale = float(Document.Y) / float(FMath::Max(1, TargetSize.Y));
+	OutRenderScale = float(Document.Y) / float(FMath::Max(1, TargetSize.Y));
+	return TargetSize;
+}
 
-	if (!Host->Update(DeltaTime, 1.0f, RenderScale))
-	{
-		// Nothing changed, so the recording from last time still describes the document. Re-recording it
-		// would be the same work the invalidation path exists to avoid.
-		return;
-	}
+void UFolioWorldDocument::DrawUpdated(const FIntPoint TargetSize)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioWorldDocument::DrawUpdated);
 
 	Rml::Context* Context = Host->GetContext();
 	FFolioRenderInterface* Renderer = FFolioModule::Get().GetRenderInterface();
@@ -265,7 +348,7 @@ void UFolioWorldDocument::TickComponent(const float DeltaTime, const ELevelTick 
 		return;
 	}
 
-	if (bSurface)
+	if (DrawMode == EFolioWorldDrawMode::Surface)
 	{
 		RenderToSurface(TargetSize);
 		return;
@@ -593,6 +676,7 @@ void UFolioWorldDocument::UpdateCursor()
 		Made->SetProperty("border-width", "2dp");
 		Made->SetProperty("border-color", "#ffffffcc");
 		Made->SetProperty("box-shadow", "0 0 3dp 1dp #000000a0");
+		Made->SetProperty("display", "none");
 
 		Cursor = Document->AppendChild(std::move(Made));
 	}

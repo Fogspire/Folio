@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "FolioDocumentPath.h"
+#include "FolioUpdateThread.h"
 
 #include "CoreMinimal.h"
 
@@ -160,6 +161,16 @@ public:
 	/** Whether the document updates and draws in the level viewport, rather than only in play. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Folio", meta=(Keywords="tick"))
 	bool bUpdateInEditor = true;
+
+	/**
+	 * Where this document runs its update (style, layout and animation).
+	 *
+	 * Worker frees that time on the game thread, and what the document shows, including its response to the
+	 * pointer, is then one frame behind the game. Recording the draw stays on the game thread. Game Thread by
+	 * default, whatever the project setting says for screens. See docs/performance_profiling.md.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Folio|Performance")
+	EFolioUpdateThread UpdateThread = EFolioUpdateThread::GameThread;
 
 	/**
 	 * Drives the pointer from where the local player is looking, with no input wiring at all.
@@ -483,6 +494,21 @@ private:
 	 */
 	void ReleaseRecordings();
 
+	/** Data models, pointer, keyboard focus and cursor: what has to reach the document before its update. */
+	void TickInput();
+
+	/** Sizes the document for this frame and returns the target size and the render scale to update at. */
+	FIntPoint PrepareFrame(float& OutRenderScale);
+
+	/** Records the updated document for the world pass, or renders it into the surface in Surface mode. */
+	void DrawUpdated(FIntPoint TargetSize);
+
+	/**
+	 * After the world's actors tick: draws what the worker updated, then feeds input and asks for the next
+	 * update of every document of that world updating on the worker. Game thread, worker finished.
+	 */
+	static void FinishWorkerUpdates(UWorld* World, ELevelTick TickType, float DeltaSeconds);
+
 	/** Renders the document into an offscreen target of the given size. Surface mode only. */
 	void RenderToSurface(FIntPoint Size);
 
@@ -612,6 +638,15 @@ private:
 	 * wrong thread.
 	 */
 	TArray<TSharedPtr<const FFolioDrawList>> Retired;
+
+	/** Whether this frame's update runs on the worker. */
+	bool bOnWorker = false;
+
+	/** Time ticked since the last worker update was asked for. */
+	float PendingDeltaTime = 0.0f;
+
+	/** The target size the pending worker update was asked for at, which its draw goes into. */
+	FIntPoint RequestedTargetSize = FIntPoint::ZeroValue;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UObject>> BoundSources;

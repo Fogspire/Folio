@@ -13,8 +13,8 @@
  * ticking widgets, and the document is drawn on the game thread as before. What the player sees is one
  * frame older than the game state.
  *
- * A marker document updates on the worker when its own Update Thread asks, and only then. World-space
- * documents update on the game thread.
+ * Marker and world-space documents update on the worker when their own Update Thread asks, and only then.
+ * A world-space document asks after the world's actors tick, so its update runs during the next world tick.
  */
 namespace Folio::Async
 {

@@ -478,6 +478,12 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 		return;
 	}
 
+	// Draws nothing, and a replay binding its UTexture before the resource is up samples white.
+	if (Texture != 0 && Texture == TransparentTexture)
+	{
+		return;
+	}
+
 	const TUniquePtr<FCompiledGeometry>* Found = Geometries.Find(Handle);
 	if (!Found || !Found->IsValid())
 	{
@@ -1774,34 +1780,12 @@ void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operat
 
 Rml::LayerHandle FFolioRenderInterface::PushLayer()
 {
-	// A layer is an offscreen target composited back into whatever is below it, and a recording has
-	// nothing below it. Refusing the layer means the effect that wanted it draws nothing rather than
-	// drawing into a target nobody reads - and the geometry inside it still reaches the recording,
-	// because every draw path falls through to the recording when no layer is open.
-	// A screen recording draws the layer offscreen instead, as a surface does: that is how a box-shadow makes its
-	// texture. A layer that would composite back into the recording makes the recording lossy instead.
-	if (DrawList && bRecordingQuiet)
+	// A recording draws its layers offscreen, as a surface does: that is how a box-shadow makes its texture. A
+	// layer that composites back into a screen recording makes it lossy, and into a world one is recorded as a quad.
+	if (DrawList)
 	{
 		SuspendedDrawList = DrawList;
 		DrawList = nullptr;
-	}
-
-	if (DrawList)
-	{
-		bRecordingLossy = true;
-		static bool bWarned = false;
-		if (!bWarned && !bRecordingQuiet)
-		{
-			bWarned = true;
-			UE_LOG(LogFolio, Warning,
-				TEXT("a world-space document used a layer effect - box-shadow, filter, backdrop-filter or "
-					"mask-image - which needs an offscreen target this path does not have. The effect is "
-					"skipped and the element still draws. Use a render-target surface for a document that "
-					"needs them."));
-		}
-
-		RecordedLayerMarks.Add(DrawList->Num());
-		return 0;
 	}
 
 	// A layer over another one matches it, because the two share a space: geometry is recorded against
@@ -1849,9 +1833,9 @@ void FFolioRenderInterface::CompositeLayers(const Rml::LayerHandle Source, const
 	{
 		return;
 	}
-	// Into the bottom layer is into the recording, which has nothing to composite with. Layer into layer is a
+	// Into the bottom layer is into the recording, which a screen recording cannot take. Layer into layer is a
 	// box-shadow making its texture, which works offscreen.
-	if (SuspendedDrawList && Layers.Num() <= 1)
+	if (SuspendedDrawList && bRecordingQuiet && Layers.Num() <= 1)
 	{
 		bRecordingLossy = true;
 		return;
@@ -1925,9 +1909,14 @@ void FFolioRenderInterface::CompositeLayers(const Rml::LayerHandle Source, const
 		return;
 	}
 
-	// Below the bottom layer is Slate, not another target.
+	// Below the bottom layer is Slate, or a world document's recording, not another target.
 	if (Layers.Num() <= 1)
 	{
+		if (SuspendedDrawList)
+		{
+			RecordLayerComposite(Sigma, Colour, Mask, Passes);
+			return;
+		}
 		CompositeLayerToSlate(Sigma, Colour, Mask, Passes);
 		return;
 	}
@@ -2172,6 +2161,46 @@ void FFolioRenderInterface::CompositeLayerToSlate(const float BlurSigma,
 	DrawGeometry(Quad, Rml::Vector2f(0.0f, 0.0f), Composite.Handle, FVector2f(1.0f, 1.0f));
 
 	bHasTransform = bSavedTransform;
+}
+
+void FFolioRenderInterface::RecordLayerComposite(const float BlurSigma,
+	const TArrayView<const Folio::FColourFilter> Colour, UTextureRenderTarget2D* Mask,
+	const TConstArrayView<Folio::FLayerPass> Passes)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioRenderInterface::RecordLayerComposite);
+
+	FIntPoint At = LayerOrigin;
+	UTextureRenderTarget2D* Target = Layers.DetachCurrent(BlurSigma, Colour, Mask, &At, Passes);
+	if (!Target)
+	{
+		return;
+	}
+
+	const FVector2f Origin(At.X, At.Y);
+	const FVector2f Size(Target->SizeX, Target->SizeY);
+
+	TArray<FSlateVertex> Vertices;
+	Vertices.Reserve(4);
+	auto AddCorner = [&Vertices](const FVector2f Position, const FVector2f Uv)
+	{
+		FSlateVertex& Out = Vertices.AddDefaulted_GetRef();
+		Out.Position = Position;
+		Out.TexCoords[0] = Uv.X;
+		Out.TexCoords[1] = Uv.Y;
+		Out.TexCoords[2] = 1.0f;
+		Out.TexCoords[3] = 1.0f;
+		Out.MaterialTexCoords = Uv;
+		Out.Color = FColor::White;
+	};
+
+	AddCorner(Origin, FVector2f(0.0f, 0.0f));
+	AddCorner(FVector2f(Origin.X + Size.X, Origin.Y), FVector2f(1.0f, 0.0f));
+	AddCorner(Origin + Size, FVector2f(1.0f, 1.0f));
+	AddCorner(FVector2f(Origin.X, Origin.Y + Size.Y), FVector2f(0.0f, 1.0f));
+
+	// No transform: the layer's contents were drawn with it already.
+	SuspendedDrawList->AddTriangles(Vertices, { 0, 1, 2, 0, 2, 3 }, Target, FVector2f::ZeroVector,
+		bRecordMaskEnabled, bRecordMaskInverted);
 }
 
 void FFolioRenderInterface::PopLayer()

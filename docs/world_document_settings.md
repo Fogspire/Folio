@@ -8,8 +8,8 @@ Every draw mode, property, call and console command of the **Folio World Documen
 
 | Mode | Drawn | Sharp at any distance | Gets bloom, DOF, grading | TAA/TSR smear | Layer effects |
 | --- | --- | --- | --- | --- | --- |
-| **After Tonemap** (default) | After the tonemapper, depth-tested against the scene | Yes | No | No | Skipped, with a warning |
-| **In Scene** | Into the scene as world-space triangles, before post-processing | Yes | Yes | Yes | Skipped, with a warning |
+| **After Tonemap** (default) | After the tonemapper, depth-tested against the scene | Yes | No | No | All but `backdrop-filter` |
+| **In Scene** | Into the scene as world-space triangles, before post-processing | Yes | Yes | Yes | All but `backdrop-filter` |
 | **Surface** | Into an offscreen render target a material on your mesh samples | No, softer | Bloom and grading; no DOF with `M_FolioSurface`, which draws after depth of field | Yes | Yes |
 
 ### After Tonemap
@@ -29,7 +29,7 @@ For a diegetic screen that should sit *in* the world: a grimy monitor lit by the
 
 ### Surface
 
-The only mode with layer effects (`box-shadow`, `filter`, `backdrop-filter`, `mask-image`) and the only one for curved or non-planar geometry. The whole document composites as one translucent unit. It is visibly softer than the other two in play, on every document, because the document is resolved at the target's resolution and then resampled. A layer also costs about `3/255` of brightness from the 8-bit sRGB round trip, visible only side by side.
+The only mode with `backdrop-filter` and the only one for curved or non-planar geometry. The whole document composites as one translucent unit. It is visibly softer than the other two in play, on every document, because the document is resolved at the target's resolution and then resampled. A layer also costs about `3/255` of brightness from the 8-bit sRGB round trip, visible only side by side.
 
 ## Component properties
 
@@ -43,6 +43,7 @@ The only mode with layer effects (`box-shadow`, `filter`, `backdrop-filter`, `ma
 | **Behind Translucency** | off | After Tonemap only: fades the document under translucency in front of it. See [After Tonemap](#after-tonemap). |
 | **After Post Process Materials** | off | After Tonemap only: draws after the after-tonemap post process materials, so a fade or vignette made by one never covers it. For a menu over the game. |
 | **Max Surface Scale** | 2 | Surface only: the largest the target may be, as a multiple of the document's size (0.25 to 4). A memory bound, not a quality target. |
+| **Update Thread** | Game Thread | Where the document runs its update (style, layout, animation). **Worker** moves it off the game thread, and what it shows is then a frame behind the game. See [updating off the game thread](performance_profiling.md#update-screens-off-the-game-thread). |
 | **Update In Editor** | on | Loads, updates and draws in the level viewport. Turn it off for a document that should only exist in play, or one whose animation is distracting. |
 | **Pointer From Player View** | off | Traces from the local player's view each frame and drives the pointer. |
 | **Pointer Uses Mesh UV** | off | Traces the mesh and reads the UV hit instead of intersecting the component's rectangle. Costs a trace per frame. |

@@ -76,14 +76,14 @@ namespace Folio::Async
 
 			Wait();
 
-			// Nothing kicked this frame (a platform with no cursor never ticks input pre-processors), so
-			// the requests are run here instead of being left to pile up.
+			// No world ticked this frame, so the requests are run here instead of being left to pile up.
+			// After a kick, any request left is a world document's from after it, for the next one.
 			if (!bKicked && bRequested)
 			{
 				UpdateRequested();
+				bRequested = false;
 			}
 			bKicked = false;
-			bRequested = false;
 
 			RunDeferred();
 			OnFinished().Broadcast();
@@ -147,15 +147,22 @@ namespace Folio::Async
 
 	void Kick()
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(Folio_AsyncKick);
+
 		check(IsInGameThread());
 
-		if (!PreTickHandle.IsValid() || !bRequested)
+		if (!PreTickHandle.IsValid())
+		{
+			return;
+		}
+
+		bKicked = true;
+		if (!bRequested)
 		{
 			return;
 		}
 
 		Wait();
-		bKicked = true;
 		bRequested = false;
 		Running = UE::Tasks::Launch(TEXT("Folio.Update"), [] { UpdateRequested(); });
 	}

@@ -13,7 +13,7 @@ Every setting, draw mode and console command is in **[world document settings](w
 3. Set **World Size** to the surface's size in world units, before the component's scale.
 4. Point the component at the viewer: the surface lies in its local XY and faces along local Z.
 
-It shows in the level viewport straight away (**Update In Editor** is on by default), and markup and stylesheet edits hot reload with no PIE restart. Leave **Draw Mode** on `After Tonemap` unless the document needs layer effects or a curved mesh; see [draw modes](world_document_settings.md#draw-modes).
+It shows in the level viewport straight away (**Update In Editor** is on by default), and markup and stylesheet edits hot reload with no PIE restart. Leave **Draw Mode** on `After Tonemap` unless the document needs `backdrop-filter` or a curved mesh; see [draw modes](world_document_settings.md#draw-modes).
 
 To see a document without placing anything, in PIE:
 
@@ -27,7 +27,7 @@ That spawns it 2 m in front of the camera, pitched up and turned off axis so pro
 
 ## Show it on a mesh (Surface mode)
 
-Surface mode renders the document into a `UTextureRenderTarget2D` for a material on your mesh to sample. It is the only mode with layer effects (`box-shadow`, `filter`, `backdrop-filter`, `mask-image`) and the only one for curved geometry, and it is softer than the other two.
+Surface mode renders the document into a `UTextureRenderTarget2D` for a material on your mesh to sample. It is the only mode with `backdrop-filter` and the only one for curved geometry, and it is softer than the other two.
 
 1. **Set `Draw Mode` to `Surface`** on the component. Nothing appears until step 3.
 2. **Make a material instance of `M_FolioSurface`** (`/Folio/M_FolioSurface`, one texture parameter, **`Element`**) and assign it to the mesh. Tick Two Sided on the instance if the surface can be seen from behind. To build your own material, see [the Surface material](world_document_settings.md#the-surface-material).
@@ -76,7 +76,7 @@ folio.WorldTest: 'UI/screens/terminal.rml' laid out at 1000x600, rendered into a
 
 - Target **smaller** than on screen: raise **Max Surface Scale** (default 2, up to 4).
 - Target well **above** it: the surface is minified, and more resolution does not help.
-- The two close and still soft: the mesh is scene geometry, rendered at the scene's resolution through the project's temporal upscaler. Use `After Tonemap` unless you need layer effects.
+- The two close and still soft: the mesh is scene geometry, rendered at the scene's resolution through the project's temporal upscaler. Use `After Tonemap` unless you need `backdrop-filter`.
 
 Raising **Pixels Per Unit** also helps, but re-lays-out the document, so check the design still fits. Make sure the material adds no mip bias and samples bilinear. In the level viewport there is no player camera, so the target stays at the document's own size and looks softer than in play.
 

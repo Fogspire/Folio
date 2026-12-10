@@ -422,6 +422,10 @@ private:
 	/** Hands a saved layer to RmlUi as an ordinary texture. */
 	Rml::TextureHandle RegisterRenderTarget(class UTextureRenderTarget2D* Target);
 
+	/** Composites the bottom layer into a world document's recording, as one quad textured with the result. */
+	void RecordLayerComposite(float BlurSigma, TArrayView<const Folio::FColourFilter> Colour,
+		class UTextureRenderTarget2D* Mask, TConstArrayView<Folio::FLayerPass> Passes);
+
 	/**
 	 * Draws the bottom layer into Slate, which is what sits below it.
 	 *

@@ -62,7 +62,7 @@ public:
 	 * widgets whose Update Thread is Project Default.
 	 *
 	 * Game code that calls into a document while the worker runs waits for it. World-space and marker
-	 * documents still update on the game thread. `folio.UpdateOffGameThread` overrides this.
+	 * documents have their own Update Thread, Game Thread by default. `folio.UpdateOffGameThread` overrides this.
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Performance")
 	bool bUpdateOffGameThread = false;

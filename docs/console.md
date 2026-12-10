@@ -60,7 +60,7 @@ See **[documents in the world](world_documents.md)**.
 | `stat Folio` | What the UI costs per frame. Start here. |
 | `folio.Invalidation` | Whether the skip-if-unchanged path is on. Turn it off to tell whether a bug is the invalidation or the document. |
 | `folio.Invalidation.Trace` | Why a document is not idling. A screen that never settles is usually one element still transitioning something invisible. |
-| `folio.UpdateOffGameThread` | `1` updates every screen and marker on a worker thread, a frame behind, and `0` updates them all on the game thread. `-1` uses each widget's and marker's **Update Thread** and the project setting. See [updating off the game thread](performance_profiling.md#update-screens-off-the-game-thread). |
+| `folio.UpdateOffGameThread` | `1` updates every screen, marker and world-space document on a worker thread, a frame behind, and `0` updates them all on the game thread. `-1` uses each one's **Update Thread** and the project setting. See [updating off the game thread](performance_profiling.md#update-screens-off-the-game-thread). |
 | `folio.Layout.Cache` | Whether layout reuses the result of a part of a document that has not changed. It is on by default. Turn it off to tell whether something placed wrongly is the cache. |
 | `folio.Layout.CacheVerify` | Lays out every pass a second time without the layout cache and logs an error for any element that lands differently. Doubles the cost of layout. |
 | `folio.Paint.Replay` | Whether a document that has not updated hands Slate its last paint again instead of drawing it. It is on by default. Turn it off to tell whether a stale frame is the replay. |

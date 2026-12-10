@@ -38,9 +38,10 @@ If layout and animation show up under `Folio_Update` on the game thread, you can
 
 The cost is a frame of latency. What a screen shows, including the response to a click or a key, is one frame behind the game. That is why it is off by default. A HUD that only reports state is usually fine a frame behind, and a menu the player drives with the cursor may not be, so you can choose per widget. `SetUpdateThread` changes it at runtime.
 
-- A marker document (`UFolioMarkerDocument`) has its own **Update Thread**, Game Thread by default whatever the project setting says. Set it to Worker for markers that change every frame. A hundred changing nameplates then spend about 1 ms of their update on the worker. Its position still follows the camera in the same frame. World-space documents always update on the game thread.
+- A marker document (`UFolioMarkerDocument`) has its own **Update Thread**, Game Thread by default whatever the project setting says. Set it to Worker for markers that change every frame. A hundred changing nameplates then spend about 1 ms of their update on the worker. Its position still follows the camera in the same frame.
+- A world-space document (`UFolioWorldDocument`) also has its own **Update Thread**, Game Thread by default. On Worker, its update runs while the world ticks and Folio records the result after the actors tick, so the scene draws it a frame behind, the same as a screen. Pointer input to it is a frame behind too.
 - Game code that calls into a document while the worker is running waits for it to finish. Calls through `UFolioWidget` and the document host take the lock for you. Code that reaches into the RmlUi DOM directly has to take `FOLIO_RML_SCOPE()` itself.
-- `folio.UpdateOffGameThread 1` or `0` puts every screen and marker on the worker or on the game thread while you compare the two in Insights. `-1` goes back to what each widget, marker and the project setting say.
+- `folio.UpdateOffGameThread 1` or `0` puts every screen, marker and world-space document on the worker or on the game thread while you compare the two in Insights. `-1` goes back to what each widget, marker, world-space document and the project setting say.
 
 ## Set a value that changes every frame from C++
 

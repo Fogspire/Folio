@@ -6,7 +6,7 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **A blur's edges differ slightly between renderers.** `filter: blur` and `backdrop-filter: blur` use a different kernel in each, so the band where a blur meets an unblurred edge can differ by up to about 20 levels out of 255, and more at the edge of the screen. The colour inside the blur matches.
 
-**In the world, layer effects work only in Surface mode.** In `After Tonemap` and `In Scene` the four properties are skipped with one warning naming them, and the element draws unfiltered and unmasked. Use **Surface** mode for a world document that needs them, and judge them with `examples/mask_image.rml`.
+**In the world, `backdrop-filter` works only in Surface mode.** In `After Tonemap` and `In Scene` it is skipped and the element draws over an unfiltered backdrop. `box-shadow`, `filter` and `mask-image` work in every mode.
 
 **A layer costs about 3/255 of brightness.** The 8-bit sRGB round trip through the render target lands it slightly darker than the same colour drawn directly, visible only side by side. Nothing to do; it is not worth a wider target format.
 
@@ -94,7 +94,7 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **Mock data does not hot reload in the engine.** A change to `UI/mock/<model>.json` is not picked up by a running game. Reopen the document; Studio and `uipreview` do reload it.
 
-**Surface mode is softer than the other draw modes.** It resolves the document at its render target's resolution rather than at final pixels. Use `After Tonemap` unless you need layer effects or non-planar geometry, and raise `Max Surface Scale` past 2 for a surface the player walks up to; see **[documents in the world](world_documents.md#if-it-looks-wrong)**.
+**Surface mode is softer than the other draw modes.** It resolves the document at its render target's resolution rather than at final pixels. Use `After Tonemap` unless you need `backdrop-filter` or non-planar geometry, and raise `Max Surface Scale` past 2 for a surface the player walks up to; see **[documents in the world](world_documents.md#if-it-looks-wrong)**.
 
 **The marker component has not been profiled.** Each `UFolioMarkerDocument` is one document and one context; idle ones skip their update, animating ones each lay out every frame. Measure with `stat Folio` before designing around a number; see **[performance](performance_profiling.md)**.
 

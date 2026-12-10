@@ -84,8 +84,6 @@ void main()
 
 **The preview draws it unfiltered and logs `has no preview program`.** Add `UI/filters/<name>.frag`.
 
-**A world document draws the element unfiltered, and the log says it `used a layer effect`.** After Tonemap and In Scene have no offscreen target to filter in. Set the document's **Draw Mode** to **Surface**, or move the element to a document drawn to the screen.
-
 **The effect is cut off in a straight line.** The layer is grown by the pass's reach, which is three times its largest length argument. Override `GetReach` to return how far, in document pixels, the pass draws past the element.
 
 **An animated pass only moves when something else changes.** Override `IsAnimated` to return true. Its layer is then redrawn every frame instead of reused from the cache.

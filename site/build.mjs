@@ -538,7 +538,7 @@ function footerHtml(outRel, editSrc)
 	return `<footer class="foot">
 <div class="foot-inner">
 ${edit}
-<p>Folio ${VERSION} by Fogspire. <a href="${REPO}/blob/${BRANCH}/LICENSE" rel="noopener">MIT with the Commons Clause</a>. <a href="${r('changelog.html')}">Changelog</a> · <a href="${REPO}/issues" rel="noopener">Issues</a> · <a href="${r('docs/press.html')}">Press kit</a></p>
+<p>Folio ${VERSION} by Fogspire. <a href="${REPO}/blob/${BRANCH}/LICENSE" rel="noopener">MIT with the Commons Clause</a>. <a href="${r('changelog.html')}">Changelog</a> · <a href="${REPO}/issues" rel="noopener">Issues</a> · <a href="${r('docs/press.html')}">Press kit</a> · <a href="https://x.com/vaei00" rel="noopener">@vaei00 on X</a></p>
 </div>
 </footer>`;
 }

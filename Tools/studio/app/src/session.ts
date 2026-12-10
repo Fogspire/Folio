@@ -271,8 +271,21 @@ async function mirror(hostDirectory: string, wasmDirectory: string): Promise<voi
 	if (!(await host.exists(hostDirectory))) return;
 
 	await engineBoot;
-	const files: { path: string; data: Uint8Array }[] = await host.readTree(hostDirectory);
-	for (const file of files) engine.writeFile(wasmDirectory + '/' + file.path, file.data);
+	const files: TreeFile[] = await host.readTree(hostDirectory);
+	// Read in batches of about this much, so a project with gigabytes under UI/ loads rather than failing in one reply.
+	const batchBytes = 32 * 1024 * 1024;
+	for (let start = 0; start < files.length;) {
+		let end = start;
+		let bytes = 0;
+		while (end < files.length && (end === start || bytes + files[end].size <= batchBytes)) bytes += files[end++].size;
+		const batch = files.slice(start, end);
+		const data: (Uint8Array | null)[] = await host.readTreeFiles(hostDirectory, batch.map((file) => file.path));
+		batch.forEach((file, index) => {
+			const contents = data[index];
+			if (contents) engine.writeFile(wasmDirectory + '/' + file.path, contents);
+		});
+		start = end;
+	}
 	mounts.push({ host: hostDirectory, wasm: wasmDirectory });
 	host.watch(hostDirectory);
 }

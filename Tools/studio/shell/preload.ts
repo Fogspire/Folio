@@ -16,6 +16,7 @@ const host = {
 	openProject: (root: string) => ipcRenderer.invoke('open-project', root),
 	listTree: (directory: string) => ipcRenderer.invoke('list-tree', directory),
 	readTree: (directory: string) => ipcRenderer.invoke('read-tree', directory),
+	readTreeFiles: (directory: string, paths: string[]) => ipcRenderer.invoke('read-tree-files', directory, paths),
 	readFile: (target: string) => ipcRenderer.invoke('read-file', target),
 	writeFile: (target: string, data: string | Uint8Array) => ipcRenderer.invoke('write-file', target, data),
 	exists: (target: string) => ipcRenderer.invoke('exists', target),

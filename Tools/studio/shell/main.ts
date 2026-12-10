@@ -429,9 +429,17 @@ function registerIpc() {
 
 	ipcMain.handle('read-tree', (_event, directory: string) => {
 		const base = assertAllowed(directory);
-		return listTree(base)
-			.filter((file) => file.size <= MAX_MIRRORED_FILE_BYTES)
-			.map((file) => ({ path: file.path, data: fs.readFileSync(path.join(base, file.path)) }));
+		return listTree(base).filter((file) => file.size <= MAX_MIRRORED_FILE_BYTES);
+	});
+
+	// A few at a time, after read-tree has listed them: one reply holding a whole project's files fails past a gigabyte
+	// or so, and takes Studio down with it.
+	ipcMain.handle('read-tree-files', (_event, directory: string, paths: string[]) => {
+		const base = assertAllowed(directory);
+		return paths.map((relative) => {
+			const target = path.resolve(base, relative);
+			return isInside(base, target) ? fs.readFileSync(target) : null;
+		});
 	});
 
 	ipcMain.handle('read-file', (_event, target: string) => {

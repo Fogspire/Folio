@@ -13,7 +13,7 @@ import { BACKGROUNDS } from '../settings';
 import { TimelineTracks } from './TimelineTracks';
 import { ColourPicker } from '../ColourPicker';
 import {
-	advanceTimeline, canvasScale, clockWatchers, changedPlayerSettings, ColourVision, copyLibraryDocument, DEFAULT_PLAYER, discoverThemes, documentRootPath, engine, findNode,
+	advanceTimeline, askExportAnimation, canvasScale, clockWatchers, changedPlayerSettings, ColourVision, copyLibraryDocument, DEFAULT_PLAYER, discoverThemes, documentRootPath, engine, findNode,
 	isLibraryDocument, MIN_ZOOM, restart, seekTimeline, select, setCulture, setEditing, setHover, setPlayer, setRenderScale, setTimelinePlaying, setViewport, setZoom, store,
 	toggleTimeline, updateSettings,
 } from '../session';
@@ -834,7 +834,10 @@ function TimelineBar() {
 	return (
 		<>
 		<div className="toolbar timeline">
-			<button className="button" title="Back to the first frame" onClick={() => { seekTimeline(0); setTimelinePlaying(true); }}>Restart</button>
+			<span className="row">
+				<button className="button" title="Back to the first frame" onClick={() => { seekTimeline(0); setTimelinePlaying(true); }}>Restart</button>
+				<button className="button" title="Write the timeline out as a video, a GIF or numbered PNGs" onClick={askExportAnimation}>Export…</button>
+			</span>
 			<button className="button" onClick={() => setTimelinePlaying(!timeline.playing)}>{timeline.playing ? 'Pause' : 'Play'}</button>
 			<input
 				className="timeline-scrub"
@@ -854,12 +857,12 @@ function TimelineBar() {
 				<input
 					type="number"
 					min={0.1}
-					max={30}
+					max={120}
 					step={0.5}
 					value={duration}
 					onChange={(event) => {
 						const value = Number(event.target.value);
-						if (value >= 0.1 && value <= 30) updateSettings({ timelineDuration: value });
+						if (value >= 0.1 && value <= 120) updateSettings({ timelineDuration: value });
 					}}
 				/>
 			</label>

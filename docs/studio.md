@@ -63,6 +63,7 @@ From classes you already have: play the screens once in the Unreal editor, then 
 | An edit to a property seems ignored | The value is set by a rule Folio ships, shown in italics. Studio writes an override to your own rule instead. Check the rule order in your stylesheet. |
 | A resize changed other elements too | The size was set by a rule, so every element sharing that rule resized. Hold Shift to resize only this one, or turn this off in **Edit > Preferences**. |
 | Bake to PNG refuses an element | It draws a layer effect (`box-shadow`, `filter`, `backdrop-filter`, `mask-image`), which the engine draws differently. Bake it in the editor with `folio.Bake`; see [performance and profiling](performance_profiling.md#bake-a-layer-effect). |
+| Export Animation offers only PNG sequence | `ffmpeg` is not on the PATH. Install it and restart Studio. |
 | A blur that reaches the edge of the screen looks slightly different from the game | A known difference. See [known gaps](known_gaps.md). Everything else matches `uipreview` to within two colour levels. |
 
 To see what the renderer printed while loading a document, start Studio from a terminal: its diagnostics go to **Problems**, and anything else to that terminal.

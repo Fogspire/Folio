@@ -27,6 +27,12 @@ export interface Settings {
 	bakeBackground: string;
 	/** The colour last picked as Custom, kept while another background is chosen. */
 	bakeCustomColour: string;
+	/** What Export Animation writes: numbered PNGs, or a video or GIF through ffmpeg. */
+	exportFormat: 'png' | 'mp4' | 'gif';
+	exportFps: number;
+	exportSamples: number;
+	/** As bakeBackground. A video has no transparency, so 'none' is drawn over black there. */
+	exportBackground: string;
 	/** What the canvas draws the document over: 'none' for a checkerboard showing transparency, or #rrggbb. */
 	canvasBackground: string;
 	canvasCustomColour: string;
@@ -50,6 +56,10 @@ export const DEFAULT_SETTINGS: Settings = {
 	bakeSamples: 2,
 	bakeBackground: 'none',
 	bakeCustomColour: '#3c78b4',
+	exportFormat: 'mp4',
+	exportFps: 60,
+	exportSamples: 1,
+	exportBackground: 'none',
 	canvasBackground: '#000000',
 	canvasCustomColour: '#3c78b4',
 	keys: {},

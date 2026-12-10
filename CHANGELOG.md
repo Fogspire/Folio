@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* Folio Studio exports the timeline to an MP4, a GIF or numbered PNGs with **File > Export Animation**. See [Studio reference](docs/studio_reference.md#export-animation)
+
 ## 2.2.0
 * A world document can run its update on a worker thread with **Update Thread** set to **Worker**. What it shows is then a frame behind the game. See [world document settings](docs/world_document_settings.md)
 * `box-shadow`, `filter` and `mask-image` work on world documents in **After Tonemap** and **In Scene**. Only `backdrop-filter` still needs **Surface**

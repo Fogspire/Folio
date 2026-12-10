@@ -44,6 +44,11 @@ const host = {
 		ipcRenderer.invoke('save-file', title, defaultPath, extension, data),
 	/** Resolves with an error message, or an empty string when it opened. */
 	openSaved: (target: string, how: 'open' | 'reveal'): Promise<string> => ipcRenderer.invoke('open-saved', target, how),
+	findFfmpeg: (): Promise<string | null> => ipcRenderer.invoke('find-ffmpeg'),
+	framesFolder: (): Promise<string> => ipcRenderer.invoke('frames-folder'),
+	pickSavePath: (title: string, defaultPath: string, extension: string): Promise<string | null> => ipcRenderer.invoke('pick-save-path', title, defaultPath, extension),
+	/** Resolves with an error message, or an empty string when it was written. */
+	encodeFrames: (folder: string, fps: number, target: string, format: 'mp4' | 'gif'): Promise<string> => ipcRenderer.invoke('encode-frames', folder, fps, target, format),
 	defaultShell: (): Promise<string> => ipcRenderer.invoke('default-shell'),
 	trash: (target: string): Promise<boolean> => ipcRenderer.invoke('trash', target),
 	terminalInput: (id: number, data: string) => ipcRenderer.send('terminal-input', id, data),

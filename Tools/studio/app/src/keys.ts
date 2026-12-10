@@ -25,6 +25,7 @@ export const COMMANDS: CommandInfo[] = [
 	command('File', 'new-from-recipe', 'New Document from Recipe', 'app', 'Ctrl+N'),
 	command('File', 'save-all', 'Save All', 'app', 'Ctrl+S'),
 	command('File', 'revert-all', 'Revert Unsaved Changes', 'app'),
+	command('File', 'export-animation', 'Export Animation', 'app'),
 	command('File', 'create-shortcuts', 'Create Shortcuts', 'app'),
 	command('File', 'rebuild-restart', 'Rebuild and Restart', 'app'),
 	command('File', 'quit', 'Exit', 'app', 'Ctrl+Q'),

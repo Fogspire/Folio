@@ -178,7 +178,8 @@ run_tests() {
 	scratch="$(mktemp -d)"
 	mkdir -p "$scratch/edit/UI/screens" "$scratch/shell/UI/screens" "$scratch/data" "$scratch/activity/UI/screens" "$scratch/sprites/UI/screens"
 	mkdir -p "$scratch/player/UI/screens" "$scratch/player/UI/mock" "$scratch/colour/UI/screens" "$scratch/images/UI/screens" "$scratch/images/UI/art"
-	mkdir -p "$scratch/machine/UI/screens" "$scratch/machine/UI/machines" "$scratch/timeline/UI/screens"
+	mkdir -p "$scratch/machine/UI/screens" "$scratch/machine/UI/machines" "$scratch/timeline/UI/screens" "$scratch/export/UI/screens"
+	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/export/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/timeline/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/machine/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/skill_tree.rml" "$scratch/player/UI/screens/skill_tree.rml"
@@ -221,6 +222,8 @@ run_tests() {
 	run_scripted machine "$scratch/machine" UI/screens/test.rml
 	echo "Timeline"
 	run_scripted timeline "$scratch/timeline" UI/screens/test.rml
+	echo "Export animation"
+	run_scripted export "$scratch/export" UI/screens/test.rml
 	echo "Renderer crash"
 	run_scripted crash "$scratch/activity" UI/screens/test.rml
 

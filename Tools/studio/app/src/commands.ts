@@ -8,7 +8,7 @@ import { commandForKey, commandInfo, comboOf, keysFor, toAccelerator } from './k
 import { formatActiveFile } from './lang/editor';
 import { monaco } from './monaco';
 import {
-	answerDialog, askBake, canvasScale, checkFlashing, checkForUpdatesNow, findNode, openFile, openProject, pickProject, quit, rebuildAndRestart, revertAll, saveAll, select, setEditing, setMode, setZoom, store, toggleTimeline, toggleUpdateCheck,
+	answerDialog, askBake, askExportAnimation, canvasScale, checkFlashing, checkForUpdatesNow, findNode, openFile, openProject, pickProject, quit, rebuildAndRestart, revertAll, saveAll, select, setEditing, setMode, setZoom, store, toggleTimeline, toggleUpdateCheck,
 } from './session';
 
 export const REPO_URL = 'https://github.com/Fogspire/Folio';
@@ -173,6 +173,7 @@ export function runCommand(command: string, argument?: string) {
 		case 'revert-all': return void revertAll();
 		case 'rebuild-restart': return void rebuildAndRestart();
 		case 'toggle-timeline': return toggleTimeline();
+		case 'export-animation': return askExportAnimation();
 		case 'create-shortcuts':
 			host.createShortcuts().then((made) => store.set({ status: typeof made === 'string' ? made : made.length ? 'Created ' + made.join(', ') : 'Nowhere to put a shortcut' }));
 			return;

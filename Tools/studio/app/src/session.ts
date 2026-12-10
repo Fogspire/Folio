@@ -901,6 +901,100 @@ export async function bakeElement(id: string, chosen?: string, samples = 1, back
 	}
 }
 
+export interface ExportOptions {
+	format: 'png' | 'mp4' | 'gif';
+	fps: number;
+	seconds: number;
+	samples: number;
+	background: string | null;
+}
+
+/** Where a running export has got to, read by its progress dialog. */
+export const exportProgress = createStore({ running: false, frame: 0, frames: 0, encoding: false, cancelled: false });
+
+export function askExportAnimation() {
+	if (engine.isOpen) store.set({ dialog: { kind: 'export' } });
+}
+
+export function cancelExport() {
+	if (exportProgress.get().running) exportProgress.set({ cancelled: true });
+}
+
+/** The most samples a document this size can be drawn with, held under the renderer's pixel limit. */
+export function maxExportSamples(): number {
+	const { width, height } = store.get();
+	return Math.max(1, Math.floor(Math.sqrt(MAX_RENDER_PIXELS / (width * height))));
+}
+
+/**
+ * Draws the document from its first frame on the timeline's clock and writes each frame: as numbered
+ * PNGs into a folder, or through ffmpeg into a video or GIF. `target` skips asking where.
+ */
+export async function exportAnimation(options: ExportOptions, target?: string) {
+	const { project, document } = store.get();
+	if (!project || !document || !engine.isOpen || exportProgress.get().running) return;
+	const name = stem(document);
+	const video = options.format !== 'png';
+
+	if (!target) {
+		const picked = video
+			? await host.pickSavePath('Export Animation', join(project.root, 'Saved', 'Folio', name + '.' + options.format), options.format)
+			: await host.pickFolder('Export frames into', join(project.root, 'Saved', 'Folio', name));
+		if (!picked) return;
+		target = picked;
+	}
+	const folder = video ? await host.framesFolder() : target;
+	const frameName = (index: number) => video ? `frame_${String(index).padStart(5, '0')}.png` : `${name}_${String(index).padStart(4, '0')}.png`;
+	if (!video && await host.exists(join(folder, frameName(0)))) {
+		if (await ask('Frames exist already', `${frameName(0)} and the frames after it in ${basename(folder)}/ will be replaced.`, ['Cancel', 'Replace']) !== 'Replace') return;
+	}
+
+	const frames = Math.max(1, Math.round(options.seconds * options.fps));
+	// A video has no alpha, and transparent pixels would come out as whatever colour they carry.
+	const background = options.background ?? (video ? '#000000' : null);
+	const hadTimeline = store.get().timeline !== null;
+	exportProgress.set({ running: true, frame: 0, frames, encoding: false, cancelled: false });
+	store.set({ dialog: { kind: 'exporting' }, timeline: { time: 0, playing: false } });
+	engine.setRenderScale(Math.min(options.samples, maxExportSamples()));
+	reopen();
+
+	let error = '';
+	let time = 0;
+	for (let frame = 0; frame < frames && !exportProgress.get().cancelled; frame++) {
+		const next = frame / options.fps;
+		for (let step = time + TIMELINE_STEP; step < next; step += TIMELINE_STEP) engine.step(timelineBase + step);
+		time = next;
+		store.set({ timeline: { time, playing: false } });
+		engine.frame(timelineBase + time);
+		const shot = engine.screenshot();
+		if (!shot) {
+			error = 'The renderer did not give back frame ' + frame + '. Problems may say why.';
+			break;
+		}
+		await host.writeFile(join(folder, frameName(frame)), await finishBake(shot, options.samples, background));
+		exportProgress.set({ frame: frame + 1 });
+	}
+
+	const cancelled = exportProgress.get().cancelled;
+	if (video && !error && !cancelled) {
+		exportProgress.set({ encoding: true });
+		error = await host.encodeFrames(folder, options.fps, target, options.format as 'mp4' | 'gif');
+	}
+	exportProgress.set({ running: false });
+	engine.setRenderScale(store.get().renderScale);
+	store.set({ dialog: null, timeline: hadTimeline ? { time: 0, playing: false } : null });
+	reopen();
+
+	const where = isUnder(project.root, target) ? relativeTo(project.root, target) : target;
+	if (cancelled) return setStatus('Export cancelled');
+	if (error) return void await ask('The animation was not exported', error, ['OK']);
+	const summary = video ? `Exported ${frames} frames to ${where}` : `Exported ${frames} frames into ${where}/`;
+	setStatus(summary);
+	const choice = await ask(summary, `${options.seconds} s at ${options.fps} fps, ${store.get().width} × ${store.get().height}.`, video ? ['Open', 'Show in Folder', 'OK'] : ['Show in Folder', 'OK'], 'OK');
+	if (choice === 'Open' || (choice === 'Show in Folder' && video)) host.openSaved(target, choice === 'Open' ? 'open' : 'reveal');
+	else if (choice === 'Show in Folder') host.reveal(join(target, frameName(0)));
+}
+
 /** The documents directly in a folder, not in the folders under it. */
 export function documentsIn(directory: string): string[] {
 	return store.get().projectFiles.filter((file) => extension(file) === '.rml' && key(dirname(file)) === key(directory));

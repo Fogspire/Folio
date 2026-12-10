@@ -4,7 +4,7 @@ import { fuzzyMatch } from './fuzzy';
 import { host } from './host';
 import { assignKey, COMMANDS, commandInfo, comboOf, displayKey, keysFor, resetKey } from './keys';
 import { extension, isUnder, relativeTo } from './paths';
-import { answerDialog, bakeElement, bakeFolder, openDocument, openFile, store, updateSettings } from './session';
+import { answerDialog, bakeElement, bakeFolder, cancelExport, exportAnimation, exportProgress, maxExportSamples, openDocument, openFile, store, updateSettings } from './session';
 import { BACKGROUNDS, DEFAULT_SETTINGS } from './settings';
 import { ColourPicker } from './ColourPicker';
 
@@ -13,6 +13,8 @@ export type Dialog =
 	| { kind: 'keys' }
 	| { kind: 'assign'; command: string }
 	| { kind: 'bake'; id: string; name: string; folder?: string }
+	| { kind: 'export' }
+	| { kind: 'exporting' }
 	| { kind: 'go-to-file' }
 	| { kind: 'messages' }
 	| { kind: 'notice'; title: string; detail: string; buttons: string[]; default: string };
@@ -21,13 +23,13 @@ function close() {
 	answerDialog(null);
 }
 
-function Frame({ title, wide, children }: { title: string; wide?: boolean; children: React.ReactNode }) {
+function Frame({ title, wide, onClose = close, children }: { title: string; wide?: boolean; onClose?: () => void; children: React.ReactNode }) {
 	return (
-		<div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+		<div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
 			<div className={'dialog' + (wide ? ' wide' : '')} role="dialog" aria-label={title}>
 				<header>
 					<h2>{title}</h2>
-					<button className="link" onClick={close}>Close</button>
+					<button className="link" onClick={onClose}>Close</button>
 				</header>
 				{children}
 			</div>
@@ -342,6 +344,124 @@ function Bake({ id, name, folder }: { id: string; name: string; folder?: string 
 	);
 }
 
+const FORMATS: [ExportFormat, string][] = [['mp4', 'MP4 video'], ['gif', 'GIF'], ['png', 'PNG sequence']];
+const RATES = [24, 30, 60];
+type ExportFormat = 'png' | 'mp4' | 'gif';
+
+/** Choices for exporting the timeline as frames or a video, before asking where. */
+function Export() {
+	const settings = store.use((state) => state.settings);
+	const width = store.use((state) => state.width);
+	const height = store.use((state) => state.height);
+	const [ffmpeg, setFfmpeg] = useState<string | null | undefined>(undefined);
+	useEffect(() => { host.findFfmpeg().then(setFfmpeg); }, []);
+
+	const background = settings.exportBackground;
+	const isCustom = background !== 'none' && !BACKGROUNDS.some(([value]) => value === background);
+	const format: ExportFormat = ffmpeg === null ? 'png' : settings.exportFormat;
+	const video = format !== 'png';
+	const samplesLimit = maxExportSamples();
+	const samples = Math.min(settings.exportSamples, samplesLimit);
+	const frames = Math.max(1, Math.round(settings.timelineDuration * settings.exportFps));
+
+	return (
+		<Frame title="Export Animation">
+			<div className="dialog-body">
+				<label className="field-row">
+					<span>Format</span>
+					<select value={format} onChange={(event) => updateSettings({ exportFormat: event.target.value as ExportFormat })}>
+						{FORMATS.map(([value, label]) => <option key={value} value={value} disabled={value !== 'png' && ffmpeg === null}>{label}</option>)}
+					</select>
+				</label>
+				<label className="field-row">
+					<span>Length</span>
+					<input
+						type="number"
+						min={0.1}
+						max={120}
+						step={0.5}
+						value={settings.timelineDuration}
+						onChange={(event) => {
+							const value = Number(event.target.value);
+							if (value >= 0.1 && value <= 120) updateSettings({ timelineDuration: value });
+						}}
+					/>
+					<span className="unit">s</span>
+				</label>
+				<label className="field-row">
+					<span>Frame rate</span>
+					<select value={settings.exportFps} onChange={(event) => updateSettings({ exportFps: Number(event.target.value) })}>
+						{RATES.map((rate) => <option key={rate} value={rate}>{rate} fps</option>)}
+					</select>
+				</label>
+				<label className="field-row">
+					<span>Samples</span>
+					<select value={samples} onChange={(event) => updateSettings({ exportSamples: Number(event.target.value) })}>
+						{SAMPLES.map((count) => <option key={count} value={count} disabled={count > samplesLimit}>{count === 1 ? '1 (as drawn)' : count + ' each way'}</option>)}
+					</select>
+				</label>
+				<label className="field-row">
+					<span>Background</span>
+					<select
+						value={isCustom ? 'custom' : background}
+						onChange={(event) => updateSettings({ exportBackground: event.target.value === 'custom' ? settings.bakeCustomColour : event.target.value })}
+					>
+						{BACKGROUNDS.map(([value, label]) => <option key={value} value={value}>{value === 'none' && video ? 'None (black in video)' : label}</option>)}
+					</select>
+					{isCustom && (
+						<ColourPicker
+							value={background}
+							alpha={false}
+							title="Pick the background colour"
+							onPreview={(value) => {
+								if (!BACKGROUNDS.some(([preset]) => preset === value)) updateSettings({ exportBackground: value });
+							}}
+							onCancel={(original) => updateSettings({ exportBackground: original })}
+							onCommit={(value) => updateSettings({ exportBackground: value, bakeCustomColour: value })}
+						/>
+					)}
+				</label>
+				<p className="dim">{frames} frames at {width} × {height}, from the document's first frame with the player settings the canvas shows. The length is the timeline's.</p>
+				{ffmpeg === null && <p className="dim">MP4 and GIF need ffmpeg on the PATH. Install it and restart Studio, or export PNGs and encode them yourself.</p>}
+			</div>
+			<footer>
+				<span />
+				<span className="row">
+					<button className="button" onClick={close}>Cancel</button>
+					<button
+						className="button primary"
+						autoFocus
+						disabled={ffmpeg === undefined}
+						onClick={() => {
+							answerDialog(null);
+							exportAnimation({ format, fps: settings.exportFps, seconds: settings.timelineDuration, samples, background: background === 'none' ? null : background });
+						}}
+					>
+						Export…
+					</button>
+				</span>
+			</footer>
+		</Frame>
+	);
+}
+
+/** An export under way, which Cancel stops after the frame it is on. */
+function Exporting() {
+	const { frame, frames, encoding } = exportProgress.use((state) => state);
+	return (
+		<Frame title="Exporting Animation" onClose={cancelExport}>
+			<div className="dialog-body">
+				<progress className="export-progress" value={encoding ? undefined : frame} max={frames} />
+				<p className="dim">{encoding ? 'Encoding…' : `Frame ${frame} of ${frames}`}</p>
+			</div>
+			<footer>
+				<span />
+				<button className="button" onClick={cancelExport} disabled={encoding}>Cancel</button>
+			</footer>
+		</Frame>
+	);
+}
+
 /** Text with the characters at the given indices marked. */
 function Highlighted({ text, indices, offset }: { text: string; indices: number[]; offset: number }) {
 	const marked = new Set(indices.map((index) => index - offset));
@@ -434,6 +554,8 @@ export function Dialogs() {
 	if (dialog.kind === 'keys') return <Keys />;
 	if (dialog.kind === 'go-to-file') return <GoToFile />;
 	if (dialog.kind === 'messages') return <Messages />;
+	if (dialog.kind === 'export') return <Export />;
+	if (dialog.kind === 'exporting') return <Exporting />;
 	if (dialog.kind === 'bake') return <Bake id={dialog.id} name={dialog.name} folder={dialog.folder} />;
 	if (dialog.kind === 'notice') return <Notice title={dialog.title} detail={dialog.detail} buttons={dialog.buttons} preferred={dialog.default} />;
 	return <Assign command={dialog.command} />;

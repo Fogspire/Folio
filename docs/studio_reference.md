@@ -67,6 +67,16 @@ Right-click an element, then **Bake to PNG**, to render it alone to an image, so
 
 Right-click an `.rml` in **Files** to bake the whole document, or a folder to bake every document in it to a PNG of the same name, into that folder or one you choose. A layer effect has to be baked in the editor with `folio.Bake`; see [bake a layer effect](performance_profiling.md#bake-a-layer-effect).
 
+## Export Animation
+
+Click **Export…** on the timeline, or use **File > Export Animation**, to render the document from its first frame to an MP4, a GIF or numbered PNGs. Each frame is drawn at the time it belongs to, so a slow export still plays at full speed.
+
+- **Length** is the timeline's length, up to 120 seconds.
+- **Frame rate** is 24, 30 or 60 frames per second.
+- **Samples** and **Background** work as they do for Bake to PNG. A video has no transparency, so with no background it is drawn over black.
+
+MP4 and GIF need `ffmpeg` on the PATH. Without it, only PNG sequence is offered, and you can encode the frames yourself. Frames are drawn with the size and player settings the canvas shows.
+
 ## Pack sprites
 
 ![The Sprites panel with a character's frames packed into an atlas](images/studio_sprites.png)

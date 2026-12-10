@@ -1,5 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme, net, protocol, shell } from 'electron';
+import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createShortcuts } from './shortcuts';
@@ -63,6 +65,29 @@ function assertAllowed(target: string): string {
 	if (isInside(bundledFolio, resolved)) return resolved;
 	for (const folder of pickedFolders) if (isInside(folder, resolved)) return resolved;
 	throw new Error('path is outside the open project: ' + target);
+}
+
+/** ffmpeg on the PATH, or null when there is none. */
+function findFfmpeg(): string | null {
+	const names = process.platform === 'win32' ? ['ffmpeg.exe'] : ['ffmpeg'];
+	for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
+		for (const name of names) {
+			const candidate = path.join(directory.replace(/^"|"$/g, ''), name);
+			if (directory && fs.existsSync(candidate)) return candidate;
+		}
+	}
+	return null;
+}
+
+/** The ffmpeg arguments that turn numbered PNGs into a video or a GIF. */
+function encodeArguments(pattern: string, fps: number, target: string, format: 'mp4' | 'gif'): string[] {
+	const input = ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', pattern];
+	if (format === 'gif') {
+		// A palette made from the frames themselves, so gradients band far less than with the default one.
+		return [...input, '-filter_complex', 'split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a', '-loop', '0', target];
+	}
+	// H.264 in 4:2:0 needs even sides.
+	return [...input, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', target];
 }
 
 function hasFolioContent(directory: string): boolean {
@@ -297,6 +322,8 @@ function buildMenu() {
 				separator,
 				item('Save All', 'save-all'),
 				item('Revert Unsaved Changes', 'revert-all'),
+				separator,
+				item('Export Animation…', 'export-animation'),
 				separator,
 				item('Create Shortcuts', 'create-shortcuts'),
 				...(app.isPackaged ? [] : [item('Rebuild and Restart', 'rebuild-restart')]),
@@ -546,6 +573,41 @@ function registerIpc() {
 		}
 		return shell.openPath(resolved);
 	});
+
+	ipcMain.handle('find-ffmpeg', () => findFfmpeg());
+
+	// A folder of its own in the system's temp, for frames on their way into a video.
+	ipcMain.handle('frames-folder', () => {
+		const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-frames-'));
+		pickedFolders.add(path.resolve(folder));
+		return forward(folder);
+	});
+
+	// Asks where a file will go without writing it yet: an export draws its frames after the person picks.
+	ipcMain.handle('pick-save-path', async (_event, title: string, defaultPath: string, extension: string) => {
+		fs.mkdirSync(path.dirname(defaultPath), { recursive: true });
+		const result = await dialog.showSaveDialog(window!, { title, defaultPath, filters: [{ name: extension.toUpperCase(), extensions: [extension] }] });
+		if (result.canceled || !result.filePath) return null;
+		const target = path.extname(result.filePath) ? result.filePath : result.filePath + '.' + extension;
+		savedFiles.add(path.resolve(target));
+		return forward(target);
+	});
+
+	// Encodes frame_00000.png onwards in a folder from frames-folder, then removes the folder. Resolves with an error, or ''.
+	ipcMain.handle('encode-frames', (_event, folder: string, fps: number, target: string, format: 'mp4' | 'gif') => new Promise<string>((resolve) => {
+		const frames = path.resolve(folder);
+		const resolved = path.resolve(target);
+		const ffmpeg = findFfmpeg();
+		if (!path.basename(frames).startsWith('folio-frames-') || !isInside(os.tmpdir(), frames)) return resolve('not a frames folder');
+		if (!savedFiles.has(resolved)) assertAllowed(resolved);
+		if (!ffmpeg) return resolve('ffmpeg was not found on the PATH');
+		execFile(ffmpeg, encodeArguments(path.join(frames, 'frame_%05d.png'), fps, resolved, format), { windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (error, _stdout, stderr) => {
+			fs.rmSync(frames, { recursive: true, force: true });
+			pickedFolders.delete(frames);
+			if (!error) savedFiles.add(resolved);
+			resolve(error ? (stderr.trim() || error.message) : '');
+		});
+	}));
 
 	ipcMain.handle('default-shell', () => {
 		const { file, args } = terminalShell();

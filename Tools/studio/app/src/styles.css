@@ -644,6 +644,11 @@ select {
 	justify-self: start;
 }
 
+.timeline .row {
+	display: flex;
+	gap: 6px;
+}
+
 .timeline .timeline-scrub {
 	-webkit-appearance: none;
 	appearance: none;
@@ -1237,6 +1242,15 @@ select {
 	flex: none;
 	width: 90px;
 	color: var(--text-dim);
+}
+
+.dialog .field-row span.unit {
+	width: auto;
+}
+
+.dialog .export-progress {
+	width: 100%;
+	margin-bottom: 6px;
 }
 
 .dialog .field-row span.path {

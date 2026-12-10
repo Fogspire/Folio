@@ -367,6 +367,23 @@ function indexPage(md, outRel, title)
 // ---------------------------------------------------------------------------------------------
 // Templates
 
+/**
+ * Page views to PostHog, on the published site only. No cookies (session storage), no autocapture,
+ * no recording and no person profiles, so there is nothing to ask consent for. The project is shared
+ * with Lila's app telemetry: filter on $host = fogspire.github.io.
+ */
+const ANALYTICS = `<script>
+if (location.hostname === 'fogspire.github.io') {
+	window.posthog = []; window.posthog._i = [['phc_AdD8EUXBERjBZgB2Nzd2zN6FYP6CfG2kRXgpJ76ZEwqq', {
+		api_host: 'https://eu.i.posthog.com', persistence: 'sessionStorage', person_profiles: 'identified_only',
+		autocapture: false, capture_pageview: true, capture_pageleave: true, disable_session_recording: true, disable_surveys: true,
+		advanced_disable_flags: true, capture_exceptions: false,
+	}, 'posthog']]; window.posthog.people = []; window.posthog.__SV = 1;
+	const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
+	s.src = 'https://eu-assets.i.posthog.com/static/array.js'; document.head.appendChild(s);
+}
+</script>`;
+
 function head({ title, description, outRel, bodyClass })
 {
 	const r = (p) => relativeUrl(outRel, p);
@@ -385,6 +402,7 @@ function head({ title, description, outRel, bodyClass })
 <link rel="stylesheet" href="${r('assets/site.css')}">
 <script>document.documentElement.classList.add('js')</script>
 <script defer src="${r('assets/site.js')}" data-root="${r('index.html').replace(/index\.html$/, '')}"></script>
+${ANALYTICS}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>

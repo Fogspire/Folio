@@ -540,10 +540,12 @@ private:
 	{
 		Rml::TextureHandle Texture = 0;
 		int32 Users = 0;
+		int64 Bytes = 0;
 	};
 	TMap<uint64, FBakedGradient> BakedGradients;
-	/** Bakes no shader holds any more, oldest first. */
+	/** Bakes no shader holds any more, oldest first, and the bytes they hold between them. */
 	TArray<uint64> UnusedGradients;
+	int64 UnusedGradientBytes = 0;
 	static uint64 GradientKey(const Folio::FGradient& Gradient, FVector2f BoxOrigin, FVector2f BoxSize, FIntPoint TextureSize);
 	void ReleaseBakedGradient(uint64 Key);
 

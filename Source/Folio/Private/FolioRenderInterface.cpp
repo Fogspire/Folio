@@ -2529,10 +2529,12 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetGradientTexture
 			BakedGradients.Remove(Key);
 			return nullptr;
 		}
+		Bake.Bytes = int64(TextureSize.X) * TextureSize.Y * 4;
 	}
 	else if (Bake.Users == 0)
 	{
 		UnusedGradients.RemoveSingle(Key);
+		UnusedGradientBytes -= Bake.Bytes;
 	}
 
 	++Bake.Users;
@@ -2580,15 +2582,19 @@ void FFolioRenderInterface::ReleaseBakedGradient(const uint64 Key)
 
 	// RmlUi releases the old shader before it compiles the new one, so a bake nobody holds is kept
 	// for the next compile of the same gradient. One whose stops or size keep changing bakes every
-	// frame, and its evicted bakes are rewritten rather than left for garbage collection.
-	static constexpr int32 MaxUnused = 32;
+	// frame, and its evicted bakes are rewritten rather than left for garbage collection. Bounded by
+	// bytes rather than count: a screen with more gradients than a count allowed re-baked all of them
+	// whenever their boxes moved between two sizes.
+	static constexpr int64 MaxUnusedBytes = 16 * 1024 * 1024;
 	UnusedGradients.Add(Key);
-	if (UnusedGradients.Num() > MaxUnused)
+	UnusedGradientBytes += Bake->Bytes;
+	while (UnusedGradientBytes > MaxUnusedBytes && UnusedGradients.Num() > 1)
 	{
 		const uint64 Oldest = UnusedGradients[0];
 		UnusedGradients.RemoveAt(0);
 		if (const FBakedGradient* Evicted = BakedGradients.Find(Oldest))
 		{
+			UnusedGradientBytes -= Evicted->Bytes;
 			RetireBake(Evicted->Texture);
 		}
 		BakedGradients.Remove(Oldest);

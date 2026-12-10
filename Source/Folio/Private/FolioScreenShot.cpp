@@ -162,7 +162,7 @@ namespace
 
 			const TSharedPtr<SViewport> Widget = Viewport.GetGameViewportWidget();
 			TArray<FColor> Pixels;
-			FIntVector Size;
+			FIntVector Size = FIntVector::ZeroValue;
 			if (!Widget.IsValid() || !FSlateApplication::Get().TakeScreenshot(Widget.ToSharedRef(), Pixels, Size)
 				|| Pixels.Num() != Size.X * Size.Y || Pixels.IsEmpty())
 			{

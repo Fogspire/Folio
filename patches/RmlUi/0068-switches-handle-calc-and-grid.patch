@@ -1,0 +1,43 @@
+From: Folio
+Subject: [PATCH] Switches handle calc() lengths and the grid properties
+
+    RmlUi builds with /w44062, which warns on a switch that leaves out an enumerator. The grid
+    properties are read from the element when it is laid out, and a tiled decorator's alignment is
+    never a calc() value.
+
+    Removable with the patches that add those enumerators.
+
+diff --git a/Source/Core/DecoratorTiled.cpp b/Source/Core/DecoratorTiled.cpp
+--- a/Source/Core/DecoratorTiled.cpp
++++ b/Source/Core/DecoratorTiled.cpp
+@@ -166,6 +166,8 @@ void DecoratorTiled::Tile::GenerateGeometry(Mesh& mesh, const ComputedValues& co
+ 			case Style::LengthPercentage::Percentage:
+ 				tile_offset[i] = (surface_dimensions[i] - final_tile_dimensions[i]) * align[i].value * 0.01f;
+ 				break;
++			// The instancer only makes lengths and percentages.
++			case Style::LengthPercentage::Calc: break;
+ 			}
+ 		}
+ 		tile_offset = tile_offset.Round();
+diff --git a/Source/Core/ElementStyle.cpp b/Source/Core/ElementStyle.cpp
+--- a/Source/Core/ElementStyle.cpp
++++ b/Source/Core/ElementStyle.cpp
+@@ -1049,6 +1049,18 @@ PropertyIdSet ElementStyle::ComputeValues(Style::ComputedValues& values, const S
+ 		case PropertyId::FlexShrink:
+ 		case PropertyId::FlexWrap:
+ 		case PropertyId::JustifyContent:
++		case PropertyId::GridTemplateColumns:
++		case PropertyId::GridTemplateRows:
++		case PropertyId::GridTemplateAreas:
++		case PropertyId::GridAutoColumns:
++		case PropertyId::GridAutoRows:
++		case PropertyId::GridAutoFlow:
++		case PropertyId::GridColumnStart:
++		case PropertyId::GridColumnEnd:
++		case PropertyId::GridRowStart:
++		case PropertyId::GridRowEnd:
++		case PropertyId::JustifyItems:
++		case PropertyId::JustifySelf:
+ 			break;
+ 		// Navigation properties. Must be manually retrieved with 'GetProperty()'.
+ 		case PropertyId::NavUp:

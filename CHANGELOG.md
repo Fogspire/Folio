@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0
+* A world document can run its update on a worker thread with **Update Thread** set to **Worker**. What it shows is then a frame behind the game. See [world document settings](docs/world_document_settings.md)
+* `box-shadow`, `filter` and `mask-image` work on world documents in **After Tonemap** and **In Scene**. Only `backdrop-filter` still needs **Surface**
+* Large documents are faster. Opening 50,000 elements with an `:nth-child` rule takes 155 ms instead of 458 ms, and changing one row in 7,000 takes 10 ms instead of 118 ms
+* Glyphs are generated on every core, so text that needs 1,258 new glyphs appears in 0.25 s instead of 4 s
+* Many gradients changing size together no longer re-bake every frame
+* `ScrollElement` scrolls a document that has stopped animating
+* Folio Studio opens a project whose `UI/` folder is larger than a gigabyte
+
 ## 2.1.0
 * Furigana, pinyin and other readings with `<ruby>` and `<rt>`, and `{ruby:}` in a `<text>`. See [text and fonts](docs/text_and_fonts.md#furigana-and-other-ruby)
 * A screen reader reads a `<text>` as one line, however many styles it is built from

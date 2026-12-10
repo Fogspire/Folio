@@ -576,6 +576,8 @@ bool UFolioWidget::ScrollElement(const FString& ElementId, const float Fraction)
 	const float Range = Element->GetScrollHeight() - Element->GetClientHeight();
 	Element->SetScrollTop(FMath::Clamp(Fraction, 0.0f, 1.0f) * FMath::Max(Range, 0.0f));
 
+	// Scrolling changes nothing RmlUi reports to the invalidation path, so a settled document would not redraw.
+	Canvas->MarkDirty(TEXT("scroll"));
 	return true;
 }
 

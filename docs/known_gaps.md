@@ -22,6 +22,10 @@ Every known limit, each with what to do instead. What *does* work is in **[UI_CO
 
 **The preview shows the colour of a screen document or an After Tonemap world document.** `uipreview` draws as Slate draws by default, and as an After Tonemap world document draws with `--draw-mode after-tonemap`. An In Scene or Surface document passes through the tonemapper or a lit material first, which the preview cannot reproduce. Check those in the engine.
 
+**Scrolling a long list draws every row.** RmlUi paints every element in a document when it redraws, including rows scrolled out of view, so scrolling a list of 7,000 rows (50,000 elements) costs about 30 ms a frame. Bind only the rows near the view with `data-for` and move that window as the list scrolls.
+
+**Very deep nesting costs more than its size.** Opening 1,000 nested elements takes about 20 ms and 2,000 about 60 ms. Flat structure is cheap: 50,000 elements in a list open in about 160 ms.
+
 ## Text
 
 **Text justification is missing, and so is vertical text.** `text-align: justify` lays out as `start`, and there is no `writing-mode`.

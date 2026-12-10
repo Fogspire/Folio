@@ -35,6 +35,20 @@ SCREEN_CASES = [
     ("umg_party_gi", "Party frames, UMG, global invalidation"),
     ("folio_pause_perdraw", "Pause menu, Folio, folio.Paint.SingleElement 0"),
     ("folio_party_perdraw", "Party frames, Folio, folio.Paint.SingleElement 0"),
+    ("world_busy", "Party frames, world-space document"),
+    ("world_busy_worker", "Party frames, world-space document, update on a worker"),
+    ("tiles_transform", "1000 tiles animating transform"),
+    ("tiles_transform_worker", "1000 tiles animating transform, update on a worker"),
+    ("tiles_size", "1000 tiles animating width, height and padding"),
+    ("tiles_size_worker", "1000 tiles animating width, height and padding, update on a worker"),
+    ("effects_shadow_500", "500 tiles with a blurred box-shadow"),
+    ("effects_filter_500", "500 tiles with a drop-shadow filter"),
+    ("world_effects_500", "500 box-shadow tiles, world-space document"),
+    ("gradients_20", "20 gradients made again every frame"),
+    ("gradients_200", "200 gradients made again every frame"),
+    ("stress_worker", "Screen, 50 markers and a world document, worker switched every frame"),
+    ("large_idle", "50,000 elements on screen, still"),
+    ("scroll_large", "50,000 elements on screen, scrolled every frame"),
 ]
 COUNTS = (1, 10, 50, 100)
 
@@ -53,7 +67,7 @@ def screen_table(median: dict, resolution: str) -> str:
         result = cases.get(key)
         if not result:
             continue
-        folio = key.startswith("folio")
+        folio = not key.startswith("umg")
         lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
             name, fmt(result.get("ins_ui_gt_delta")),
             fmt(result.get("ins_folio_gt")) if folio else "",
@@ -245,6 +259,34 @@ def sharpness(host: pathlib.Path, crop: tuple[int, int, int, int]) -> None:
     out.save(IMAGES / "bench_sharpness.png")
 
 
+def large_table(results: pathlib.Path) -> str:
+    rows = [row for run in read_rows(sorted(results.glob("large_r*_large.csv"))) for row in run]
+    if not rows:
+        return ""
+
+    def median(column: str) -> str:
+        return fmt(statistics.median(float(row[column]) for row in rows), 1)
+
+    return "\n".join([
+        f"One document of {rows[0]['elements']} elements, median of {len(rows)} opens:",
+        "",
+        "| Load (ms) | First layout (ms) | Open, load to layout (ms) | Class change on the body (ms) |",
+        "|---|---|---|---|",
+        f"| {median('load_ms')} | {median('layout_ms')} | {median('open_ms')} | {median('class_change_ms')} |",
+    ])
+
+
+def stress_table(results: pathlib.Path) -> str:
+    path = results / "stress_stress.csv"
+    if not path.is_file():
+        return ""
+    lines = ["| Test | Measure | Value |", "|---|---|---|"]
+    with path.open(newline="") as handle:
+        for row in csv.DictReader(handle):
+            lines.append(f"| {row['test']} | {row['metric']} | {float(row['value']):.3f} |")
+    return "\n".join(lines)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", default=str(HERE / "results"))
@@ -261,6 +303,8 @@ def main() -> int:
             parts.append(f"## Screens, {resolution}p\n\n{screen_table(median, resolution)}\n")
             parts.append(f"## Markers, {resolution}p\n\n{marker_table(median, resolution)}\n")
     parts.append(f"## Load, memory and uipreview\n\n{load_tables(results)}\n")
+    parts.append(f"## A large document\n\n{large_table(results)}\n")
+    parts.append(f"## Stress\n\n{stress_table(results)}\n")
     (results / "summary.md").write_text("\n".join(parts), encoding="utf-8")
 
     IMAGES.mkdir(parents=True, exist_ok=True)

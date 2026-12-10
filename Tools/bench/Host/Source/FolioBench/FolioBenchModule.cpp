@@ -2,6 +2,7 @@
 
 #include "BenchModels.h"
 #include "BenchScreens.h"
+#include "BenchShared.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -11,6 +12,7 @@
 #include "FolioModule.h"
 #include "FolioThreading.h"
 #include "FolioWidget.h"
+#include "FolioWorldDocument.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -28,6 +30,9 @@
 #include "ProfilingDebugging/TraceAuxiliary.h"
 #include "UnrealClient.h"
 
+#include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/ElementDocument.h>
+
 DEFINE_LOG_CATEGORY_STATIC(LogFolioBench, Log, All);
 
 namespace FolioBench
@@ -41,12 +46,19 @@ namespace FolioBench
 		/** folio_party_direct: the widget whose bar transforms are set from C++, and the ids to set them by. */
 		UFolioWidget* DirectParty = nullptr;
 		TArray<FString> DirectIds;
+		/** Marker actors, and the actor holding a world_ case's document. Destroyed on Clear. */
 		TArray<TWeakObjectPtr<AActor>> Markers;
 		TArray<TStrongObjectPtr<UBenchNameplateModel>> Nameplates;
 		bool bBusyMarkers = false;
 		bool bGlobalInvalidation = false;
 		bool bReducedMotion = false;
 		bool bSingleElement = false;
+		/** gradients_N: the screen whose grid is resized every frame, so every gradient is made again. */
+		UFolioWidget* ResizedGrid = nullptr;
+		/** scroll_large: the list scrolled a step every frame. */
+		UFolioWidget* ScrolledList = nullptr;
+		/** stress_worker: folio.UpdateOffGameThread flips every frame. */
+		bool bFlipWorker = false;
 	};
 
 	FScene Scene;
@@ -91,6 +103,10 @@ namespace FolioBench
 		if (Scene.bSingleElement)
 		{
 			SetCVar(TEXT("folio.Paint.SingleElement"), 1);
+		}
+		if (Scene.bFlipWorker)
+		{
+			SetCVar(TEXT("folio.UpdateOffGameThread"), -1);
 		}
 		Scene = FScene();
 	}
@@ -157,6 +173,135 @@ namespace FolioBench
 			Actor->SetActorLocation(Location);
 			Scene.Markers.Add(Actor);
 		}
+	}
+
+	/** Where generated documents are written: outside the repo, and loadable by their absolute path. */
+	FString GeneratedDir()
+	{
+		return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Bench") / TEXT("generated"));
+	}
+
+	/**
+	 * 1000 tiles in a wrapping grid, each animating forever. bTransform animates `transform`, which moves no
+	 * layout; otherwise `width`, `height` and `padding`, which lay the grid out again every frame.
+	 */
+	FString WriteTiles(const bool bTransform)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FolioBench::WriteTiles);
+
+		const TCHAR* Keyframes = bTransform
+			? TEXT("@keyframes pulse { from { transform: scale(0.5); } to { transform: scale(1); } }")
+			: TEXT("@keyframes pulse { from { width: 20dp; height: 18dp; padding: 0dp; } to { width: 36dp; height: 32dp; padding: 2dp; } }");
+
+		FString Rml = FString::Printf(TEXT("<rml>\n<head>\n<style>\n"
+			"body { width: 100%%; height: 100%%; display: flex; flex-wrap: wrap; align-content: flex-start; }\n"
+			".tile { width: 36dp; height: 32dp; margin: 3dp; border-radius: 4dp; background-color: #3a6ea5; }\n"
+			"%s\n</style>\n</head>\n<body>\n"), Keyframes);
+		for (int32 Index = 0; Index < 1000; ++Index)
+		{
+			// Staggered, so the tiles are not all at the same point of the animation.
+			Rml += FString::Printf(TEXT("<div class=\"tile\" style=\"animation: 0.8s cubic-in-out %.2fs infinite alternate pulse\"/>\n"),
+				(Index % 40) * 0.02f);
+		}
+		Rml += TEXT("</body>\n</rml>\n");
+
+		const FString Path = GeneratedDir() / (bTransform ? TEXT("tiles_transform.rml") : TEXT("tiles_size.rml"));
+		FFileHelper::SaveStringToFile(Rml, *Path);
+		return Path;
+	}
+
+	/**
+	 * Count tiles with a layer effect each: a blurred box-shadow, or a drop-shadow filter. Static, so this is what keeping
+	 * that many layers costs once they are made.
+	 */
+	FString WriteEffects(const int32 Count, const bool bFilter)
+	{
+		FString Rml = FString::Printf(TEXT("<rml>\n<head>\n<style>\n"
+			"body { width: 100%%; height: 100%%; display: flex; flex-wrap: wrap; align-content: flex-start; padding: 8dp; }\n"
+			".t { width: 60dp; height: 32dp; margin: 6dp; border-radius: 6dp; background-color: #2a2a33; %s }\n"
+			"</style>\n</head>\n<body>\n"),
+			bFilter ? TEXT("filter: drop-shadow(#000000c0 0 4dp 6dp);") : TEXT("box-shadow: #00000099 0 4dp 10dp;"));
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			// A colour each, so no two layers are the same and none is shared.
+			Rml += FString::Printf(TEXT("<div class=\"t\" style=\"background-color: #%02x%02x%02x\"/>\n"),
+				40 + Index % 200, 40 + (Index * 7) % 200, 60 + (Index * 13) % 180);
+		}
+		Rml += TEXT("</body>\n</rml>\n");
+
+		const FString Path = GeneratedDir() / FString::Printf(TEXT("effects_%s_%d.rml"), bFilter ? TEXT("filter") : TEXT("shadow"), Count);
+		FFileHelper::SaveStringToFile(Rml, *Path);
+		return Path;
+	}
+
+	/** Count tiles with a gradient each, no two alike, in a grid whose width the bench changes every frame. */
+	FString WriteGradients(const int32 Count)
+	{
+		FString Rml = TEXT("<rml>\n<head>\n<style>\n"
+			"#grid { width: 100%; display: flex; flex-wrap: wrap; }\n"
+			".g { width: 4%; height: 40dp; margin: 2dp; }\n"
+			"</style>\n</head>\n<body>\n<div id=\"grid\">\n");
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			Rml += FString::Printf(TEXT("<div class=\"g\" style=\"decorator: linear-gradient(%ddeg, #%02x3050 0%%, #20%02x60 100%%)\"/>\n"),
+				(Index * 37) % 360, 40 + Index % 200, 40 + (Index * 3) % 200);
+		}
+		Rml += TEXT("</div>\n</body>\n</rml>\n");
+
+		const FString Path = GeneratedDir() / FString::Printf(TEXT("gradients_%d.rml"), Count);
+		FFileHelper::SaveStringToFile(Rml, *Path);
+		return Path;
+	}
+
+	/**
+	 * A world-space document square to the camera and filling most of the view: the party frames, changing every
+	 * frame, or with a recipe given, that recipe with its mock data.
+	 */
+	void AddWorldDocument(const bool bWorker, const FString& Recipe = FString(),
+		const EFolioWorldDrawMode DrawMode = EFolioWorldDrawMode::AfterTonemap)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FolioBench::AddWorldDocument);
+
+		UWorld* World = GameWorld();
+		APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
+		if (!Player || !Player->PlayerCameraManager)
+		{
+			UE_LOG(LogFolioBench, Error, TEXT("world_ cases need a player camera"));
+			return;
+		}
+
+		const FVector Eye = Player->PlayerCameraManager->GetCameraLocation();
+		const FRotator View = Player->PlayerCameraManager->GetCameraRotation();
+		const FVector Forward = View.Vector();
+		const FVector Right = FRotationMatrix(View).GetUnitAxis(EAxis::Y);
+
+		// The document's X along the view's right and its Y along the view's up.
+		const FVector Location = Eye + Forward * 400.0;
+		const FVector Up = FRotationMatrix(View).GetUnitAxis(EAxis::Z);
+		const FRotator Facing = FRotationMatrix::MakeFromXY(Right, Up).Rotator();
+
+		AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Facing, Location));
+		UFolioWorldDocument* Document = NewObject<UFolioWorldDocument>(Actor);
+		Document->DrawMode = DrawMode;
+		Document->PixelsPerUnit = 2.0f;
+		Document->UpdateThread = bWorker ? EFolioUpdateThread::Worker : EFolioUpdateThread::GameThread;
+		if (Recipe.IsEmpty())
+		{
+			Document->DocumentPath = FFolioDocumentPath(TEXT("/folio/recipes/party_frames.rml"));
+			Document->WorldSize = FVector2D(480.0, 150.0);
+			Document->BindViewModel(TEXT("party_frames"), MakeParty(), /*bPollEveryFrame*/ true);
+		}
+		else
+		{
+			Document->DocumentPath = FFolioDocumentPath(Recipe.Contains(TEXT("/")) ? Recipe : FString::Printf(TEXT("UI/recipes/%s.rml"), *Recipe));
+			Document->PixelsPerUnit = 4.0f;
+			Document->WorldSize = FVector2D(480.0, 270.0);
+		}
+
+		Actor->SetRootComponent(Document);
+		Document->RegisterComponent();
+		Actor->SetActorLocationAndRotation(Location, Facing);
+		Scene.Markers.Add(Actor);
 	}
 
 	/** Puts up one case. False for a name it does not know. */
@@ -238,6 +383,81 @@ namespace FolioBench
 			AddMarkers(FCString::Atoi(*Parts[2]), Parts[1] == TEXT("busy"), Case.EndsWith(TEXT("_worker")));
 			return true;
 		}
+		else if (Case.StartsWith(TEXT("worldshot_")))
+		{
+			// worldshot_dialogue, worldshot_minimap_inscene: a recipe with its mock data as a world-space document.
+			FString Recipe = Case.Mid(10);
+			const bool bInScene = Recipe.RemoveFromEnd(TEXT("_inscene"));
+			AddWorldDocument(/*bWorker*/ false, Recipe,
+				bInScene ? EFolioWorldDrawMode::InScene : EFolioWorldDrawMode::AfterTonemap);
+			return true;
+		}
+		else if (Case.StartsWith(TEXT("worldexample_")))
+		{
+			// worldexample_tiling, worldexample_shader_filters_inscene: one of the plugin's examples as a world-space document.
+			FString Example = Case.Mid(13);
+			const bool bInScene = Example.RemoveFromEnd(TEXT("_inscene"));
+			AddWorldDocument(/*bWorker*/ false, FString::Printf(TEXT("/folio/examples/%s.rml"), *Example),
+				bInScene ? EFolioWorldDrawMode::InScene : EFolioWorldDrawMode::AfterTonemap);
+			return true;
+		}
+		else if (Case.StartsWith(TEXT("world_effects_")))
+		{
+			// world_effects_500: WriteEffects's box-shadow tiles as a world-space document.
+			AddWorldDocument(/*bWorker*/ false, WriteEffects(FCString::Atoi(*Case.Mid(14)), /*bFilter*/ false));
+			return true;
+		}
+		else if (Case.StartsWith(TEXT("effects_")))
+		{
+			// effects_shadow_500, effects_filter_500.
+			TArray<FString> Parts;
+			Case.ParseIntoArray(Parts, TEXT("_"));
+			if (Parts.Num() < 3)
+			{
+				return false;
+			}
+			AddScreen<UBenchFolioScreen>()->Setup(WriteEffects(FCString::Atoi(*Parts[2]), Parts[1] == TEXT("filter")), FString(),
+				nullptr, /*bInteractive*/ false, EFolioUpdateThread::GameThread);
+		}
+		else if (Case.StartsWith(TEXT("gradients_")))
+		{
+			UBenchFolioScreen* Screen = AddScreen<UBenchFolioScreen>();
+			Screen->Setup(WriteGradients(FCString::Atoi(*Case.Mid(10))), FString(), nullptr, /*bInteractive*/ false,
+				EFolioUpdateThread::GameThread);
+			Scene.ResizedGrid = Screen->GetDocument();
+		}
+		else if (Case == TEXT("large_idle") || Case == TEXT("scroll_large"))
+		{
+			// The 7,142-row list on screen, still or scrolled every frame. Scrolling should cost about what still does.
+			UBenchFolioScreen* Screen = AddScreen<UBenchFolioScreen>();
+			Screen->Setup(WriteLarge(7142, false), FString(), nullptr, /*bInteractive*/ false, EFolioUpdateThread::GameThread);
+			if (Case == TEXT("scroll_large"))
+			{
+				Scene.ScrolledList = Screen->GetDocument();
+			}
+		}
+		else if (Case == TEXT("stress_worker"))
+		{
+			// Every kind of document on the worker at once, with the worker switched on and off every frame.
+			AddScreen<UBenchFolioScreen>()->Setup(TEXT("/folio/recipes/party_frames.rml"), TEXT("party_frames"), MakeParty(),
+				/*bInteractive*/ false, EFolioUpdateThread::Worker);
+			AddMarkers(50, /*bBusy*/ true, /*bWorker*/ true);
+			AddWorldDocument(/*bWorker*/ true);
+			Scene.bFlipWorker = true;
+		}
+		else if (Case.StartsWith(TEXT("world_busy")))
+		{
+			// world_busy, world_busy_worker: the party frames as a world-space document, changing every frame.
+			AddWorldDocument(Case.EndsWith(TEXT("_worker")));
+			return true;
+		}
+		else if (Case.StartsWith(TEXT("tiles_")))
+		{
+			// tiles_transform, tiles_size, either with _worker.
+			const EFolioUpdateThread Thread = Case.Contains(TEXT("_worker")) ? EFolioUpdateThread::Worker : EFolioUpdateThread::GameThread;
+			AddScreen<UBenchFolioScreen>()->Setup(WriteTiles(Case.StartsWith(TEXT("tiles_transform"))), FString(), nullptr,
+				/*bInteractive*/ false, Thread);
+		}
 		else if (Case.StartsWith(TEXT("shot_")))
 		{
 			// shot_speedometer shows that recipe with its mock data, for screenshots.
@@ -285,6 +505,18 @@ namespace FolioBench
 						FVector2D(bAlive ? Member.Resource : 0.0f, 1.0));
 				}
 			}
+		}
+		if (Scene.ScrolledList)
+		{
+			Scene.ScrolledList->ScrollElement(TEXT("list"), float(FMath::Fmod(Clock * 0.05, 1.0)));
+		}
+		if (Scene.ResizedGrid)
+		{
+			Scene.ResizedGrid->SetElementProperty(TEXT("grid"), TEXT("width"), (GFrameCounter % 2) ? TEXT("90%") : TEXT("100%"));
+		}
+		if (Scene.bFlipWorker)
+		{
+			SetCVar(TEXT("folio.UpdateOffGameThread"), int32(GFrameCounter % 2));
 		}
 		if (Scene.bBusyMarkers)
 		{
@@ -539,6 +771,124 @@ namespace FolioBench
 	}
 
 	/**
+	 * A table of Rows rows, each a row element and three cells of text: seven elements a row, counting the
+	 * text. In a scrolling panel, so most of it is laid out but off screen, as a long list or log is.
+	 */
+	FString WriteLarge(const int32 Rows, const bool bFlat)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FolioBench::WriteLarge);
+
+		FString Rml = TEXT("<rml>\n<head>\n<link type=\"text/template\" href=\"/folio/lib/lib.rml\"/>\n<style>\n"
+			"#list { width: 100%; height: 100%; overflow-y: auto; }\n"
+			"#list.flat { height: auto; overflow-y: visible; }\n"
+			".r { display: flex; padding: 2dp 8dp; }\n"
+			".r span { width: 200dp; }\n"
+			"@media (theme: bench-wide) { .r { padding: 4dp 12dp; } }\n"
+			".r:nth-child(odd) { background-color: #ffffff08; }\n"
+			".r.hot { background-color: #f0c67433; }\n"
+			".r:hover { background-color: #ffffff14; }\n"
+			"</style>\n</head>\n<body class=\"screen\">\n");
+		Rml += bFlat ? TEXT("<div id=\"list\" class=\"flat\">\n") : TEXT("<div id=\"list\">\n");
+		for (int32 Row = 0; Row < Rows; ++Row)
+		{
+			Rml += FString::Printf(TEXT("<div class=\"r\"><span>Row %d</span><span>%d.%d</span><span>%s</span></div>\n"),
+				Row, Row * 7 % 1000, Row % 10, Row % 3 ? TEXT("ok") : TEXT("warn"));
+		}
+		Rml += TEXT("</div>\n</body>\n</rml>\n");
+
+		const FString Path = GeneratedDir() / FString::Printf(TEXT("large_%d%s.rml"), Rows, bFlat ? TEXT("_flat") : TEXT(""));
+		FFileHelper::SaveStringToFile(Rml, *Path);
+		return Path;
+	}
+
+	/** Says whether every row was laid out: the last row's place and the list's height should both cover all of them. */
+	void LogLaidOut(Rml::ElementDocument& Document, const TCHAR* When)
+	{
+		Rml::Element* List = Document.GetElementById("list");
+		if (!List || List->GetNumChildren() == 0)
+		{
+			return;
+		}
+		Rml::Element* First = List->GetChild(0);
+		Rml::Element* Last = List->GetChild(List->GetNumChildren() - 1);
+		UE_LOG(LogFolioBench, Display, TEXT("FOLIOBENCH large %s: %d rows, first row height %.1f, last row top %.1f, list scroll height %.1f"),
+			When, List->GetNumChildren(), First->GetOffsetHeight(), Last->GetOffsetTop(), List->GetScrollHeight());
+	}
+
+	int32 CountElements(const Rml::Element* Element)
+	{
+		int32 Count = 1;
+		for (int32 Index = 0; Index < Element->GetNumChildren(true); ++Index)
+		{
+			Count += CountElements(Element->GetChild(Index));
+		}
+		return Count;
+	}
+
+	/**
+	 * bench.Large <label> [rows] [repeats]: one large document. Times creating and loading it, its first
+	 * layout, and an update after a class change on the body that restyles and lays out every row.
+	 */
+	void RunLarge(const TArray<FString>& Args)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FolioBench::RunLarge);
+
+		const FString Label = Args.Num() > 0 ? Args[0] : TEXT("large");
+		const int32 Rows = Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 7142;
+		const int32 Repeats = Args.Num() > 2 ? FCString::Atoi(*Args[2]) : 5;
+		// flat: the rows in the body's flow rather than in a scrolling panel.
+		const bool bFlat = Args.Num() > 3 && Args[3] == TEXT("flat");
+		const FString OutDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Bench") / Label);
+		IFileManager::Get().MakeDirectory(*OutDir, true);
+		const FString Path = WriteLarge(Rows, bFlat);
+
+		// The library's stylesheets and fonts, paid once before anything is timed.
+		{
+			double A, B;
+			bool bLaid;
+			LoadOnce(TEXT("/folio/lib/lib.rml"), A, B, bLaid);
+		}
+
+		FString Csv = TEXT("rows,elements,load_ms,layout_ms,open_ms,class_change_ms\n");
+		for (int32 Repeat = 0; Repeat < Repeats; ++Repeat)
+		{
+			FOLIO_RML_SCOPE();
+			FFolioDocumentHost Host;
+			const double Start = FPlatformTime::Seconds();
+			Host.Create(TEXT("bench"), FIntPoint(1920, 1080));
+			Host.LoadDocument(Path);
+			const double Loaded = FPlatformTime::Seconds();
+			Host.Update(1.0f / 60.0f, 1.0f, 1.0f);
+			const double LaidOut = FPlatformTime::Seconds();
+
+			int32 Elements = 0;
+			double ClassChange = 0.0;
+			if (Rml::ElementDocument* Document = Host.GetDocument())
+			{
+				Elements = CountElements(Document);
+				LogLaidOut(*Document, TEXT("first layout"));
+				TRACE_BEGIN_REGION(TEXT("FolioLargeClassChange"));
+				const double Before = FPlatformTime::Seconds();
+				// Through Folio, which restyles every row as a settings change would. The bench's own copy of RmlUi
+				// is never set up, so it cannot be the one to change the document.
+				FFolioDocumentHost::SetTheme(TEXT("bench-wide"), true);
+				Host.Update(1.0f / 60.0f, 1.0f, 1.0f);
+				ClassChange = (FPlatformTime::Seconds() - Before) * 1000.0;
+				TRACE_END_REGION(TEXT("FolioLargeClassChange"));
+				LogLaidOut(*Document, TEXT("after class change"));
+			}
+			Host.Destroy();
+			FFolioDocumentHost::SetTheme(TEXT("bench-wide"), false);
+
+			Csv += FString::Printf(TEXT("%d,%d,%.3f,%.3f,%.3f,%.3f\n"), Rows, Elements, (Loaded - Start) * 1000.0,
+				(LaidOut - Loaded) * 1000.0, (LaidOut - Start) * 1000.0, ClassChange);
+		}
+
+		FFileHelper::SaveStringToFile(Csv, *(OutDir / (bFlat ? TEXT("large_flat.csv") : TEXT("large.csv"))));
+		UE_LOG(LogFolioBench, Display, TEXT("FOLIOBENCH large written to %s"), *(OutDir / TEXT("large.csv")));
+	}
+
+	/**
 	 * bench.Memory <label> [count]: per recipe, how much the process's committed memory grows while Count
 	 * documents are loaded and laid out, divided by Count. Before the first draw, so compiled geometry and
 	 * textures are not included. Allocator caching makes one sample coarse; run it several times.
@@ -597,7 +947,7 @@ namespace FolioBench
 
 	FAutoConsoleCommand RunCommand(TEXT("bench.Run"),
 		TEXT("bench.Run <label> <case,case,...> [measure s] [settle s] [stay]. Cases: empty, folio_pause, umg_pause, "
-			"folio_party, umg_party, markers_idle_N, markers_busy_N, shot_<recipe>. Suffixes on the screen cases: _gi turns on Slate "
+			"folio_party, umg_party, markers_idle_N, markers_busy_N, world_busy, tiles_transform, tiles_size, shot_<recipe>. Suffixes on the screen cases: _gi turns on Slate "
 			"global invalidation, _worker updates Folio off the game thread, _still turns on reduced motion, _perdraw turns off folio.Paint.SingleElement, _tween eases the UMG party bars over 0.15 s; folio_party_direct sets the Folio bars from C++."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&StartRun));
 	FAutoConsoleCommand ShowCommand(TEXT("bench.Show"), TEXT("bench.Show <case>. Puts one case up and leaves it."),
@@ -612,6 +962,8 @@ namespace FolioBench
 		FConsoleCommandDelegate::CreateStatic(&Clear));
 	FAutoConsoleCommand LoadCommand(TEXT("bench.Load"), TEXT("bench.Load <label> [repeats]. Load and first layout of every recipe."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&RunLoad));
+	FAutoConsoleCommand LargeCommand(TEXT("bench.Large"), TEXT("bench.Large <label> [rows] [repeats]. Open and class change of one large document."),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&RunLarge));
 	FAutoConsoleCommand MemoryCommand(TEXT("bench.Memory"), TEXT("bench.Memory <label> [count]. Memory per document for every recipe."),
 		FConsoleCommandWithArgsDelegate::CreateStatic(&RunMemory));
 }

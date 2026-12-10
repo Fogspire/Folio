@@ -14,7 +14,8 @@ Per case and run:
                folio_gt     Folio's own scopes on the game thread (canvas tick, render, marker ticks)
                folio_worker Folio_AsyncUpdate on worker threads (the off-game-thread update)
                umg_apply    the UMG twin writing new values into its widgets, outside Slate's tick
-               ui_gt        slate_gt + umg_apply + marker ticks: all UI work on the game thread
+               world        a world-space document's tick and FinishWorkerUpdates on the game thread
+               ui_gt        slate_gt + umg_apply + marker ticks + world: all UI work on the game thread
                slate_rt     Slate::DrawWindow_RenderThread plus Folio's layer replays on the render thread
                slate_gpu    the SlateUI pass on the GPU
   *_delta    the same value minus the run's `empty` case (Slate's own cost of an empty viewport, for the ins_ ones)
@@ -37,6 +38,9 @@ import subprocess
 import sys
 
 REGION = "FolioBenchMeasure"
+# A world-space document's game thread work: its tick, and on the worker path the draw and next request after
+# the actors tick, which includes any wait for the worker.
+WORLD_TIMERS = ("FolioWorldDocument::TickComponent", "FolioWorldDocument::FinishWorkerUpdates")
 CSV_COLUMNS = {
     "frame": "FrameTime",
     "gt": "GameThreadTime",
@@ -146,14 +150,16 @@ def read_trace(path: pathlib.Path) -> dict[str, float]:
     out = {
         "ins_frames": frames,
         "ins_slate_gt": per_frame(game, "Slate::Tick (Time and Widgets)"),
-        "ins_folio_gt": per_frame(game, "Folio_CanvasTick", "Folio_Render", "FolioMarkerDocument", "Folio_AsyncFinish"),
+        "ins_folio_gt": per_frame(game, "Folio_CanvasTick", "Folio_Render", "FolioMarkerDocument", "Folio_AsyncFinish",
+                                  *WORLD_TIMERS),
         "ins_folio_marker_tick": per_frame(game, "FolioMarkerDocument"),
+        "ins_folio_world": per_frame(game, *WORLD_TIMERS),
         "ins_folio_worker": per_frame(workers, "Folio_AsyncUpdate"),
         "ins_umg_apply": per_frame(game, "BenchUmgParty::Apply"),
         "ins_slate_rt": per_frame(render, "Slate::DrawWindow_RenderThread", "Folio_ReplayLayer"),
         "ins_slate_gpu": per_frame(gpu, "SlateUI Title = %s"),
     }
-    out["ins_ui_gt"] = out["ins_slate_gt"] + out["ins_umg_apply"] + out["ins_folio_marker_tick"]
+    out["ins_ui_gt"] = out["ins_slate_gt"] + out["ins_umg_apply"] + out["ins_folio_marker_tick"] + out["ins_folio_world"]
     return out
 
 

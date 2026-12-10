@@ -18,7 +18,7 @@ Run part of it with `--steps` and fewer runs with `--runs`:
 ./scripts/bench.sh --host X:/FolioHosts/FolioBench --no-build --runs 1 --steps capture,analyze,report
 ```
 
-The steps are `capture`, `shots`, `load`, `memory`, `uipreview`, `analyze` and `report`. `analyze` exports each trace with `UnrealInsights.exe` run headless, eight at a time, and writes the exports beside the traces.
+The steps are `capture`, `shots`, `load`, `memory`, `large`, `stress`, `uipreview`, `analyze` and `report`. `analyze` exports each trace with `UnrealInsights.exe` run headless, eight at a time, and writes the exports beside the traces.
 
 ## If something goes wrong
 
@@ -39,6 +39,13 @@ The steps are `capture`, `shots`, `load`, `memory`, `uipreview`, `analyze` and `
 | `..._gi`, `..._worker`, `..._still`, `..._perdraw` | The same with `Slate.EnableGlobalInvalidation` on, with Folio's Update Thread set to Worker, with the reduced-motion theme on, or with `folio.Paint.SingleElement 0` |
 | `umg_party_tween` | The UMG party twin with its bars easing over 0.15 s, as the recipe's transition does |
 | `markers_idle_N`, `markers_busy_N` | N `nameplate.rml` markers (`UFolioMarkerDocument`), with health still or changing every frame |
+| `world_busy`, `world_busy_worker` | The party frames as a world-space document (`UFolioWorldDocument`) with members changing every frame, updating on the game thread or on the worker |
+| `tiles_transform`, `tiles_size` | 1000 tiles animating forever, either `transform` or `width`, `height` and `padding`. Both take `_worker` |
+| `worldshot_<recipe>`, `worldexample_<example>` | A recipe with its mock data, or a plugin example, as an After Tonemap world-space document. `_inscene` draws it In Scene. For checking the world path by eye |
+| `effects_shadow_N`, `effects_filter_N`, `world_effects_N` | N tiles, each with a blurred `box-shadow` or a `drop-shadow` filter, on screen or as a world-space document |
+| `gradients_N` | N tiles with a gradient each, no two alike, resized every frame so every gradient is made again |
+| `large_idle`, `scroll_large` | The 50,000-element list on screen, still or scrolled a step every frame |
+| `stress_worker` | The party frames, 50 busy markers and a world-space document on the worker, with `folio.UpdateOffGameThread` switched every frame. Passes if it finishes |
 | `shot_<recipe>` | Any recipe with its mock data, for screenshots |
 
-`bench.Load <label> [repeats]` times creating, loading and laying out every recipe with `FFolioDocumentHost`. `bench.Memory <label> [count] [recipe]` measures committed memory growth per live document, for every recipe or only the one named, between the trace bookmarks `FolioMemoryA` and `FolioMemoryB`. `analyze.py` describes each number it reports at the top of the file.
+`bench.Load <label> [repeats]` times creating, loading and laying out every recipe with `FFolioDocumentHost`. `bench.Memory <label> [count] [recipe]` measures committed memory growth per live document, for every recipe or only the one named, between the trace bookmarks `FolioMemoryA` and `FolioMemoryB`. `bench.Large <label> [rows] [repeats]` opens one generated document of 7 elements a row, 7142 rows (50,001 elements) by default, and times its load, its first layout and an update after a class change on the body. `bench.Stress <label> [tests]` runs tests for costs that should not grow with a document: `incremental` (one change in 1,000 and 7,000 bound rows), `openclose` (memory over 200 opens), `glyphs` (every Latin to Cyrillic glyph at every size and nine weights), `databind` (a `data-for` over 10,000 rows) and `extremes` (deep nesting, a 32,000-word paragraph). It writes `stress.csv`. Generated documents are written to `<host>/Saved/Bench/generated`. `analyze.py` describes each number it reports at the top of the file.

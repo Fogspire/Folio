@@ -6,6 +6,8 @@ Steps, in order (pick with --steps):
   shots      the speedometer recipe at each resolution, for the sharpness image
   load       bench.Load in fresh processes: load and first layout of every recipe
   memory     bench.Memory: heap per live document for every recipe
+  large      bench.Large: opening one document of about 50,000 elements, and a class change on it
+  stress     bench.Stress: costs that should not grow with a document, leaks, and extremes
   uipreview  load, update and render timings for every recipe in uipreview, outside Unreal
   analyze    reduces the captures to results.json, exporting each trace with headless UnrealInsights
   report     tables and charts from results.json
@@ -34,6 +36,9 @@ CASES = [
     "markers_idle_1", "markers_idle_10", "markers_idle_50", "markers_idle_100",
     "markers_busy_1", "markers_busy_10", "markers_busy_50", "markers_busy_100", "markers_busy_100_worker",
     "folio_pause_perdraw", "folio_party_perdraw", "markers_idle_100_perdraw", "markers_busy_100_perdraw",
+    "world_busy", "world_busy_worker",
+    "tiles_transform", "tiles_size", "tiles_transform_worker", "tiles_size_worker",
+    "effects_shadow_500", "effects_filter_500", "world_effects_500", "gradients_20", "gradients_200", "stress_worker", "large_idle", "scroll_large",
 ]
 RESOLUTIONS = {"1080": (1920, 1080), "2160": (3840, 2160)}
 # A dial of the speedometer recipe, in 1080p pixels.
@@ -63,7 +68,7 @@ def launch(engine: pathlib.Path, host: pathlib.Path, label: str, size: tuple[int
         print(f"  {label}: timed out", file=sys.stderr)
         return False
     text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
-    return "FOLIOBENCH done" in text or "FOLIOBENCH load written" in text or "FOLIOBENCH memory written" in text
+    return any(f"FOLIOBENCH {done}" in text for done in ("done", "load written", "memory written", "large written", "stress written"))
 
 
 def capture(engine: pathlib.Path, host: pathlib.Path, runs: int, resolutions: list[str], cases: list[str]) -> list[str]:
@@ -96,6 +101,16 @@ def load(engine: pathlib.Path, host: pathlib.Path, runs: int) -> None:
 
 def memory(engine: pathlib.Path, host: pathlib.Path) -> None:
     launch(engine, host, "memory", RESOLUTIONS["1080"], "wait;wait;bench.Memory memory_r1 50;bench.Memory memory_r2 50;bench.Memory memory_r3 50;quit", [], 1200)
+
+
+def large(engine: pathlib.Path, host: pathlib.Path, runs: int) -> None:
+    for run in range(1, runs + 1):
+        label = f"large_r{run}"
+        launch(engine, host, label, RESOLUTIONS["1080"], f"wait;wait;bench.Large {label} 7142 5;quit", [], 900)
+
+
+def stress(engine: pathlib.Path, host: pathlib.Path) -> None:
+    launch(engine, host, "stress", RESOLUTIONS["1080"], "wait;wait;bench.Stress stress;quit", [], 1800)
 
 
 def recipe_model(path: pathlib.Path) -> str | None:
@@ -148,7 +163,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--resolutions", default="1080,2160")
     parser.add_argument("--cases", default=",".join(CASES))
-    parser.add_argument("--steps", default="capture,shots,load,memory,uipreview,analyze,report")
+    parser.add_argument("--steps", default="capture,shots,load,memory,large,stress,uipreview,analyze,report")
     args = parser.parse_args()
 
     engine, host, out = pathlib.Path(args.engine), pathlib.Path(args.host), pathlib.Path(args.out)
@@ -169,6 +184,12 @@ def main() -> int:
     if "memory" in steps:
         print("memory", flush=True)
         memory(engine, host)
+    if "large" in steps:
+        print("large", flush=True)
+        large(engine, host, args.runs)
+    if "stress" in steps:
+        print("stress", flush=True)
+        stress(engine, host)
     if "uipreview" in steps:
         print("uipreview", flush=True)
         uipreview(out, args.runs)
@@ -177,7 +198,9 @@ def main() -> int:
         ensure_insights(engine)
         subprocess.run([sys.executable, str(HERE / "analyze.py"), "--host", str(host), "--labels", ",".join(labels),
                         "--out", str(out / "results.json")], check=True)
-        for name in [f"load_r{run}/load.csv" for run in range(1, args.runs + 1)] + [f"memory_r{run}/memory.csv" for run in range(1, 4)]:
+        for name in ([f"load_r{run}/load.csv" for run in range(1, args.runs + 1)]
+                     + [f"large_r{run}/large.csv" for run in range(1, args.runs + 1)]
+                     + [f"memory_r{run}/memory.csv" for run in range(1, 4)] + ["stress/stress.csv"]):
             source = host / "Saved/Bench" / name
             if source.is_file():
                 shutil.copy(source, out / name.replace("/", "_"))

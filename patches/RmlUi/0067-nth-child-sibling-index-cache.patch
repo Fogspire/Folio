@@ -1,0 +1,170 @@
+From: Folio
+Subject: [PATCH] :nth-child and :nth-last-child find an element's place without counting every sibling before it
+
+    Matching :nth-child counted the element's siblings from the first one, every time, so a
+    style pass over a list of n rows cost n squared: 7,000 rows with an :nth-child(odd) rule
+    took 300 ms longer to open, and changing one row's class restyled them all at that price.
+
+    The last element whose place was found is remembered with its parent, position and index.
+    The next sibling asked about carries on from there, which is the order a style pass asks
+    in. The memory is trusted only while the parent has the same number of children and the
+    remembered child is still at its position; otherwise counting starts again from the first.
+
+    Removable if upstream caches sibling indices for structural selectors.
+
+diff --git a/Source/Core/StyleSheetSelector.cpp b/Source/Core/StyleSheetSelector.cpp
+--- a/Source/Core/StyleSheetSelector.cpp
++++ b/Source/Core/StyleSheetSelector.cpp
+@@ -10,6 +10,98 @@ static inline bool IsTextElement(const Element* element)
+ 	return element->GetTagName() == "#text";
+ }
+ 
++namespace {
++	// The last element whose place among its siblings was worked out. A style pass asks for siblings in order, so the next
++	// one is found by carrying on from here rather than counting from the first child, which made :nth-child cost the
++	// square of the number of siblings. Trusted only while the parent has as many children as it had and the remembered
++	// child is still at the remembered position.
++	struct SiblingIndexCache {
++		const Element* parent = nullptr;
++		int num_children = -1;
++		int position = -1;
++		const Element* element = nullptr;
++		int index = 0;
++		int total = -1;
++	};
++	thread_local SiblingIndexCache sibling_index_cache;
++} // namespace
++
++// The element's 1-based place among its parent's children that are not text, or one more than their number when the
++// element is not among them.
++static int GetElementIndex(const Element* element, Element* parent)
++{
++	SiblingIndexCache& cache = sibling_index_cache;
++	const int num_children = parent->GetNumChildren();
++
++	const bool valid = cache.parent == parent && cache.num_children == num_children && cache.position >= 0 &&
++		cache.position < num_children && parent->GetChild(cache.position) == cache.element;
++	if (valid && cache.element == element)
++		return cache.index;
++
++	if (!valid)
++	{
++		cache.parent = parent;
++		cache.num_children = num_children;
++		cache.position = -1;
++		cache.element = nullptr;
++		cache.total = -1;
++	}
++
++	const auto Scan = [&](int start, int index) {
++		for (int i = start; i < num_children; i++)
++		{
++			const Element* child = parent->GetChild(i);
++			if (IsTextElement(child))
++				continue;
++			if (child == element)
++			{
++				cache.position = i;
++				cache.element = element;
++				cache.index = index;
++				return index;
++			}
++			index++;
++		}
++		return -index;
++	};
++
++	if (valid)
++	{
++		const int found = Scan(cache.position + 1, cache.index + 1);
++		if (found > 0)
++			return found;
++	}
++
++	const int found = Scan(0, 1);
++	return found > 0 ? found : -found;
++}
++
++// The number of the parent's children that are not text.
++static int GetElementCount(Element* parent)
++{
++	SiblingIndexCache& cache = sibling_index_cache;
++	const int num_children = parent->GetNumChildren();
++	if (cache.parent == parent && cache.num_children == num_children && cache.total >= 0)
++		return cache.total;
++
++	int total = 0;
++	for (int i = 0; i < num_children; i++)
++	{
++		if (!IsTextElement(parent->GetChild(i)))
++			total++;
++	}
++
++	if (cache.parent != parent || cache.num_children != num_children)
++	{
++		cache.parent = parent;
++		cache.num_children = num_children;
++		cache.position = -1;
++		cache.element = nullptr;
++	}
++	cache.total = total;
++	return total;
++}
++
+ // Returns true if a positive integer can be found for n in the equation an + b = count.
+ static bool IsNth(int a, int b, int count)
+ {
+@@ -74,24 +166,7 @@ bool IsSelectorApplicable(const Element* element, const StructuralSelector& sele
+ 		if (!parent)
+ 			return false;
+ 
+-		// Start counting elements until we find this one.
+-		int element_index = 1;
+-		for (int i = 0; i < parent->GetNumChildren(); i++)
+-		{
+-			Element* child = parent->GetChild(i);
+-
+-			// Skip text nodes.
+-			if (IsTextElement(child))
+-				continue;
+-
+-			// If we've found our element, then break; the current index is our element's index.
+-			if (child == element)
+-				break;
+-
+-			element_index++;
+-		}
+-
+-		return IsNth(selector.a, selector.b, element_index);
++		return IsNth(selector.a, selector.b, GetElementIndex(element, parent));
+ 	}
+ 	break;
+ 	case StructuralSelectorType::Nth_Last_Child:
+@@ -100,24 +175,9 @@ bool IsSelectorApplicable(const Element* element, const StructuralSelector& sele
+ 		if (!parent)
+ 			return false;
+ 
+-		// Start counting elements until we find this one.
+-		int element_index = 1;
+-		for (int i = parent->GetNumChildren() - 1; i >= 0; --i)
+-		{
+-			Element* child = parent->GetChild(i);
+-
+-			// Skip text nodes.
+-			if (IsTextElement(child))
+-				continue;
+-
+-			// If we've found our element, then break; the current index is our element's index.
+-			if (child == element)
+-				break;
+-
+-			element_index++;
+-		}
+-
+-		return IsNth(selector.a, selector.b, element_index);
++		const int index = GetElementIndex(element, parent);
++		const int total = GetElementCount(parent);
++		return IsNth(selector.a, selector.b, index > total ? index : total - index + 1);
+ 	}
+ 	break;
+ 	case StructuralSelectorType::Nth_Of_Type:

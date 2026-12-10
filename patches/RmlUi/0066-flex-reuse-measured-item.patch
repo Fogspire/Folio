@@ -1,0 +1,81 @@
+From: Folio
+Subject: [PATCH] Flex: keep the measuring format of an item that ends up the size it was measured at
+
+    A row flex container with an auto height formats every item twice: once at its main size and
+    an auto height to find its hypothetical cross size, then again at its main size and the line's
+    cross size. When every item in a line is as tall as the line, the second format is given the
+    size the first one produced and lays the item out the same way, so a list of flex rows laid
+    out its text twice for nothing.
+
+    The first result is kept and stands for the second when the sizes match and no child resolves
+    a percentage height against the item or is positioned against it.
+
+    Removable if upstream reuses the measuring layout of a flex item.
+
+diff --git a/Source/Core/Layout/FlexFormattingContext.cpp b/Source/Core/Layout/FlexFormattingContext.cpp
+--- a/Source/Core/Layout/FlexFormattingContext.cpp
++++ b/Source/Core/Layout/FlexFormattingContext.cpp
+@@ -147,8 +147,30 @@ struct FlexItem {
+ 	float used_cross_size;         // Outer size
+ 	float cross_offset;            // Offset within line
+ 	float cross_baseline_top;      // Only used for baseline cross alignment
++
++	// The result of formatting the item to find its hypothetical cross size, kept when the final format at the same size
++	// would lay it out the same way.
++	SharedPtr<LayoutBox> measured_layout;
++	Vector2f measured_size;
+ };
+ 
++// Whether formatting an item with a definite cross size lays it out as formatting it with an auto one did, when the two
++// sizes are equal. Not when a child resolves a percentage height against it or is positioned against it.
++static bool CanReuseMeasuredFormat(Element* element)
++{
++	const int num_children = element->GetNumChildren();
++	for (int i = 0; i < num_children; i++)
++	{
++		const ComputedValues& computed = element->GetChild(i)->GetComputedValues();
++		if (computed.position() == Style::Position::Absolute || computed.position() == Style::Position::Fixed)
++			return false;
++		if (computed.height().type == Style::Height::Percentage || computed.height().type == Style::Height::Calc ||
++			computed.min_height().type != Style::MinHeight::Length || computed.max_height().type != Style::MaxHeight::Length)
++			return false;
++	}
++	return true;
++}
++
+ struct FlexLine {
+ 	FlexLine(Vector<FlexItem>&& items) : items(std::move(items)) {}
+ 	Vector<FlexItem> items;
+@@ -674,8 +696,14 @@ void FlexFormattingContext::Format(Vector2f& flex_resulting_content_size, Vector
+ 				if (content_size.y < 0.0f)
+ 				{
+ 					item.box.SetContent(Vector2f(GetInnerUsedMainSize(item), content_size.y));
+-					FormattingContext::FormatIndependent(flex_container_box, item.element, &item.box, FormattingContextType::Block);
++					UniquePtr<LayoutBox> measured =
++						FormattingContext::FormatIndependent(flex_container_box, item.element, &item.box, FormattingContextType::Block);
+ 					item.hypothetical_cross_size = item.element->GetBox().GetSize().y + item.cross.sum_edges;
++					if (measured && CanReuseMeasuredFormat(item.element))
++					{
++						item.measured_layout = std::move(measured);
++						item.measured_size = item.element->GetBox().GetSize();
++					}
+ 				}
+ 				else
+ 				{
+@@ -946,8 +974,14 @@ void FlexFormattingContext::Format(Vector2f& flex_resulting_content_size, Vector
+ 
+ 			item.box.SetContent(item_size);
+ 
+-			UniquePtr<LayoutBox> item_layout_box =
+-				FormattingContext::FormatIndependent(flex_container_box, item.element, &item.box, FormattingContextType::Block);
++			// Formatted at this size already, to measure it, so that result stands.
++			UniquePtr<LayoutBox> formatted;
++			const LayoutBox* item_layout_box = item.measured_layout.get();
++			if (!item_layout_box || item.measured_size != item_size)
++			{
++				formatted = FormattingContext::FormatIndependent(flex_container_box, item.element, &item.box, FormattingContextType::Block);
++				item_layout_box = formatted.get();
++			}
+ 
+ 			// Set the position of the element within the flex container
+ 			item.element->SetOffset(flex_content_offset + item_offset, element_flex);

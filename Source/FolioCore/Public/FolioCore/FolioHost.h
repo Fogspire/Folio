@@ -3,6 +3,7 @@
 #include "FolioCore/FolioCoreAPI.h"
 
 #include <cstdio>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,10 @@ namespace Folio
 
 		virtual void LogError(const std::string& Message) = 0;
 		virtual void LogWarning(const std::string& Message) = 0;
+
+		/// Runs Body for every index from 0 to Count - 1, spread over threads, and returns when all have. The default
+		/// uses std::thread; a host with a task system of its own should use that instead.
+		FOLIOCORE_API virtual void ParallelFor(int Count, const std::function<void(int)>& Body);
 	};
 
 	/// Installed once, before anything is loaded. Without a host, faces cannot be read from disk

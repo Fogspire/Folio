@@ -409,7 +409,7 @@ The threshold is 18px because 12 to 14dp body text reaches 18px at a 1440p displ
 
 `msdfbake` runs offline and writes into the game's content:
 
-- `msdfbake font` writes `.folioatlas` caches. They are an optimisation: a missing one is generated at runtime, about 0.2-0.5 ms per glyph, so packaging without them works and stutters on first use of a face.
+- `msdfbake font` writes `.folioatlas` caches. They are an optimisation: a missing one is generated at runtime, so packaging without them works and stutters on first use of a face. A glyph costs about 3 ms for each weight on one core, and the glyphs of one string are generated on every core.
 - `msdfbake vector` writes the atlas PNG, its sidecar and a `@spritesheet` block. These are **not** optional. Nothing generates a vector atlas at runtime, so an unbaked SVG is a missing sprite in the packaged build.
 
 So the vector bake belongs in the content pipeline ahead of cook, next to whatever packs the raster atlases, and its outputs are committed like any other art. Re-run it after editing an SVG. RmlUi caches textures by path, so a re-baked atlas at the same path renders stale in the editor until it restarts.

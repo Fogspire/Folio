@@ -152,6 +152,7 @@ namespace Folio
 		std::vector<std::uint32_t> Scripts;
 		std::vector<FBidiRun> Runs;
 		FBidiText Bidi;
+		std::vector<unsigned int> PrepareIndices;
 
 		/// Effect sets, indexed by handle. Entry zero is "no effects", so a handle of 0 keeps
 		/// meaning plain text and RmlUi's default needs no special case.
@@ -168,7 +169,8 @@ namespace Folio
 		/// a 1440p display at its usual ratio; above that, fields resolve stems as well as hinting does.
 		constexpr float DefaultHintThreshold = 18.0f;
 
-		constexpr std::size_t MaxLayouts = 8192;
+		/// Every distinct string a document lays out, for the reason FShapedTextCache gives.
+		constexpr std::size_t MaxLayouts = 32768;
 
 		/// An effect a hinted bitmap can draw: the glyph itself, moved and recoloured. Anything
 		/// that thresholds, blurs or textures the glyph needs the field.
@@ -992,6 +994,22 @@ namespace Folio
 					Laid.Glyph.CharIndex += Item.Begin - unsigned(Lead);
 				}
 			}
+		}
+
+		// Whatever fields the string needs that its faces have not made yet are made together, a run of one face at a
+		// time, rather than one by one as the string is measured.
+		std::vector<unsigned int>& Indices = Impl->PrepareIndices;
+		for (std::size_t Begin = 0; Begin < Layout.Glyphs.size();)
+		{
+			FFolioFontFace* Face = Layout.Glyphs[Begin].Face;
+			Indices.clear();
+			std::size_t End = Begin;
+			for (; End < Layout.Glyphs.size() && Layout.Glyphs[End].Face == Face; ++End)
+			{
+				Indices.push_back(Layout.Glyphs[End].Glyph.GlyphIndex);
+			}
+			Face->PrepareGlyphs(Indices);
+			Begin = End;
 		}
 
 		return Layout;

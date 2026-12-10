@@ -23,6 +23,7 @@ public:
 	virtual bool ReadFile(const std::string& Path, std::vector<unsigned char>& OutData) override;
 	virtual void LogError(const std::string& Message) override;
 	virtual void LogWarning(const std::string& Message) override;
+	virtual void ParallelFor(int Count, const std::function<void(int)>& Body) override;
 
 private:
 	FFolioFileInterface& Files;

@@ -97,6 +97,11 @@ namespace Folio
 		/// Generates the field on first request. Null only if the glyph cannot be rendered at all.
 		const FGlyphBox* GetOrAppendGlyph(unsigned int GlyphIndex);
 
+		/// Makes the fields of every glyph here the face does not have yet, on several threads, so the GetOrAppendGlyph
+		/// that follows finds them. A string in a script seen for the first time otherwise makes its glyphs one at a
+		/// time, at a few milliseconds each.
+		void PrepareGlyphs(const std::vector<unsigned int>& GlyphIndices);
+
 		/// The glyph hinted and rasterized at one pixel size, generated on first request into the
 		/// coverage atlas. Null only if FreeType cannot render it or the atlas is full.
 		///

@@ -4,6 +4,9 @@
 #include "FolioModule.h"
 #include "FolioRmlUi.h"
 
+#include "Async/ParallelFor.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+
 FFolioCoreHost::FFolioCoreHost(FFolioFileInterface& InFiles)
 	: Files(InFiles)
 {
@@ -42,4 +45,11 @@ void FFolioCoreHost::LogError(const std::string& Message)
 void FFolioCoreHost::LogWarning(const std::string& Message)
 {
 	UE_LOG(LogFolio, Warning, TEXT("%s"), *Folio::ToFString(Message));
+}
+
+void FFolioCoreHost::ParallelFor(const int Count, const std::function<void(int)>& Body)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FolioCoreHost::ParallelFor);
+
+	::ParallelFor(Count, [&Body](const int32 Index) { Body(Index); });
 }

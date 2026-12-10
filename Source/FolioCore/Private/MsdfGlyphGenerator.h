@@ -51,6 +51,12 @@ namespace Folio
 	bool GenerateShapeMsdf(void* Shape, double UnitsPerEm, const FMsdfAtlasParams& Params,
 		FMsdfGlyphBitmap& OutBitmap);
 
+	/// Loads a glyph's unscaled outline as a shape for GenerateShapeMsdf, or null if FreeType cannot read one. FreeType
+	/// is not thread-safe, so this is the part of making a glyph that runs one at a time; the field can then be made on
+	/// any thread. Release it with FreeGlyphShape.
+	void* LoadGlyphShape(FT_Face Face, unsigned int GlyphIndex);
+	void FreeGlyphShape(void* Shape);
+
 	/// Horizontal advance in em for a glyph, from the unscaled outline.
 	bool GetGlyphAdvanceEm(FT_Face Face, unsigned int GlyphIndex, float& OutAdvanceEm);
 }

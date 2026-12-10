@@ -98,10 +98,10 @@ namespace Folio
 		static constexpr unsigned int ContextLength = 5;
 
 	private:
-		/// Dropped wholesale rather than evicted one at a time. Runs are cheap to reshape and the
-		/// working set is one screen of text, so a cache this large only fills up when something
-		/// is generating strings, where keeping the oldest is no better than keeping nothing.
-		static constexpr std::size_t MaxEntries = 8192;
+		/// Dropped wholesale rather than evicted one at a time, so it has to hold every distinct string
+		/// a document lays out: one that outgrows it reshapes all its text on every relayout. Sized for
+		/// a 50,000-element document, which has about 21,000.
+		static constexpr std::size_t MaxEntries = 32768;
 
 		std::unique_ptr<IShaper> Shaper;
 		std::unordered_map<std::string, FShapedRun> Runs;

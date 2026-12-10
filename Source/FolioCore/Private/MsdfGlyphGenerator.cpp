@@ -57,20 +57,37 @@ namespace Folio
 			return false;
 		}
 
-		if (FT_Load_Glyph(Face, GlyphIndex, FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING) != 0)
+		void* Glyph = LoadGlyphShape(Face, GlyphIndex);
+		if (Glyph == nullptr)
 		{
 			return false;
 		}
 
-		const double UnitsPerEm = double(Face->units_per_EM);
+		const bool bGenerated = GenerateShapeMsdf(Glyph, double(Face->units_per_EM), Params, OutBitmap);
+		FreeGlyphShape(Glyph);
+		return bGenerated;
+	}
 
-		Shape Glyph;
-		if (readFreetypeOutline(Glyph, &Face->glyph->outline, 1.0) != 0)
+	void* LoadGlyphShape(FT_Face Face, unsigned int GlyphIndex)
+	{
+		if (Face == nullptr || Face->units_per_EM == 0
+			|| FT_Load_Glyph(Face, GlyphIndex, FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING) != 0)
 		{
-			return false;
+			return nullptr;
 		}
 
-		return GenerateShapeMsdf(&Glyph, UnitsPerEm, Params, OutBitmap);
+		msdfgen::Shape* Glyph = new msdfgen::Shape();
+		if (msdfgen::readFreetypeOutline(*Glyph, &Face->glyph->outline, 1.0) != 0)
+		{
+			delete Glyph;
+			return nullptr;
+		}
+		return Glyph;
+	}
+
+	void FreeGlyphShape(void* Shape)
+	{
+		delete static_cast<msdfgen::Shape*>(Shape);
 	}
 
 	bool GenerateShapeMsdf(void* ShapePointer, const double UnitsPerEm, const FMsdfAtlasParams& Params,

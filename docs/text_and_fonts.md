@@ -178,7 +178,9 @@ Folio ships no Japanese or Chinese face. Add one the same way as for Hebrew or A
 
 ## Baking and caching
 
-Glyphs are generated on demand and cached to disk, so only the first run of a face pays for them. `Tools/msdfbake font` pre-bakes a face for a packaged build.
+Glyphs are generated on demand and cached to disk, so only the first run of a face pays for them. A glyph costs about 3 ms for each weight, and the glyphs of one string are spread over every core. 1,258 glyphs at one weight take about 0.25 s on 16 cores. `Tools/msdfbake font` pre-bakes a face for a packaged build.
+
+Each weight, and each of the four optical-size steps of a face with an `opsz` axis, is a face of its own with its own fields, about 25 KB a glyph. Inter's Latin, Greek and Cyrillic at nine weights and every size is over a gigabyte, so keep the weights a game uses to the few it needs.
 
 `folio.Font.Report` (or `uipreview --font-report`) prints which faces are loaded, their variation tuples, and what they cost in pages and glyphs.
 

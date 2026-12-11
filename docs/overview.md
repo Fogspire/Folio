@@ -19,7 +19,6 @@ Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 | **[Hello world](hello_world.md)** | Install the plugin and get a document on screen |
 | **[Folio Studio](studio.md)** | The visual editor |
 | **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** | What the stylesheet language supports. It is close to CSS and is not CSS; read this before writing any |
-| **[AGENTS.md](../AGENTS.md)** | The brief to hand an AI agent asked to build UI with Folio |
 | **[Troubleshooting](hello_world.md#if-nothing-appears)** | A document that does not appear; [known gaps](known_gaps.md) for what Folio does not do yet |
 
 ## Why Folio

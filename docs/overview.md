@@ -19,7 +19,7 @@ Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 | **[Hello world](hello_world.md)** | Install the plugin and get a document on screen |
 | **[Folio Studio](studio.md)** | The visual editor |
 | **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** | What the stylesheet language supports |
-| **[Troubleshooting](hello_world.md#if-nothing-appears)** | [Known gaps](known_gaps.md) for what Folio does not do yet |
+| **[Known gaps](known_gaps.md)** | What Folio does not do yet |
 
 ## Why Folio
 

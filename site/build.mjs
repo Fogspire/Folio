@@ -620,6 +620,8 @@ function landingPage(nav)
 	const youtubePattern = /^\[!\[([^\]]*)\]\(([^)]+)\)\]\(https:\/\/youtu\.be\/([\w-]+)\)$/;
 	const youtubeToken = introTokens.find((t) => youtubePattern.test(t.text.trim()));
 	const youtube = youtubeToken && youtubePattern.exec(youtubeToken.text.trim());
+	// A muted clip the screen plays until it is clicked, when the YouTube showcase replaces it.
+	const attractLoop = fs.existsSync(path.join(ROOT, 'docs/images/showcase_loop.mp4')) ? 'images/showcase_loop.mp4' : null;
 	const outro = introTokens.filter((t) => t !== lead && t !== firstVideo && t !== youtubeToken).map((t) => t.raw).join('\n');
 
 	// The download panel: the Download section's link, and its sentence after the link.
@@ -705,10 +707,13 @@ ${repoTools()}
 <main id="main">
 <section class="cabinet">
 <div class="bezel">
-${youtube ? `<div class="screen-glass paused" data-youtube="${escapeHtml(youtube[3])}">
+${youtube ? (attractLoop ? `<div class="screen-glass attract" data-youtube="${escapeHtml(youtube[3])}">
+<video src="${resolveHref(attractLoop, 'docs/overview.md', outRel)}" poster="${resolveHref(attractLoop.replace(/\.mp4$/, '.jpg'), 'docs/overview.md', outRel)}" autoplay muted loop playsinline preload="auto" aria-label="${escapeHtml(youtube[1])}"></video>
+<button type="button" class="screen-watch">${icon('play')}Watch the showcase with sound</button>
+</div>` : `<div class="screen-glass paused" data-youtube="${escapeHtml(youtube[3])}">
 <img src="${resolveHref(youtube[2], 'docs/overview.md', outRel)}" alt="${escapeHtml(youtube[1])}">
 <button type="button" class="screen-play" aria-label="Play the Folio showcase">${icon('play')}</button>
-</div>` : `<div class="screen-glass">${firstVideo ? `<video src="${firstVideo.text.trim()}" autoplay muted loop playsinline preload="metadata" aria-label="Folio showcase"></video>
+</div>`) : `<div class="screen-glass">${firstVideo ? `<video src="${firstVideo.text.trim()}" autoplay muted loop playsinline preload="metadata" aria-label="Folio showcase"></video>
 <button type="button" class="screen-play" aria-label="Play the showcase">${icon('play')}</button>` : ''}</div>
 <button type="button" class="loop-toggle" aria-pressed="false">Pause</button>`}
 </div>
@@ -893,7 +898,7 @@ function build()
 
 function serve(port = 4173)
 {
-	const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+	const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.gif': 'image/gif', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 	http.createServer((req, res) =>
 	{
 		let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

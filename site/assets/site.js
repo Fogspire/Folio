@@ -282,6 +282,11 @@
 
 	// A YouTube showcase shows its poster until clicked, then loads the player in its place.
 	const tube = document.querySelector('.screen-glass[data-youtube]');
+	if (reduceMotion)
+	{
+		tube?.querySelector('video')?.removeAttribute('autoplay');
+		tube?.querySelector('video')?.pause();
+	}
 	tube?.addEventListener('click', () =>
 	{
 		const frame = document.createElement('iframe');

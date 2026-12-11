@@ -954,7 +954,7 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 {
 	position: relative;
 	width: fit-content;
-	max-width: 1120px;
+	max-width: min(1120px, 100%);
 	margin: 0 auto;
 	padding: clamp(8px, 1.4vw, 18px);
 	background: #1c1c22;
@@ -997,6 +997,29 @@ body.landing { background: var(--black); color: var(--on-black); --focus: var(--
 .loop-toggle:hover { background: #111114; }
 
 .screen-glass video { cursor: pointer; }
+.screen-glass.attract { cursor: pointer; }
+.screen-watch
+{
+	position: absolute;
+	left: 14px;
+	bottom: 14px;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	border: 0;
+	border-radius: 999px;
+	background: #111114d9;
+	color: var(--on-black);
+	box-shadow: 0 0 0 1px #ffffff30, 0 8px 20px -8px #000000b3;
+	padding: 8px 16px 8px 12px;
+	font: 650 12px/1.4 var(--text);
+	font-stretch: 115%;
+	text-transform: uppercase;
+	letter-spacing: .07em;
+	cursor: pointer;
+	transition: background .2s cubic-bezier(.16, 1, .3, 1);
+}
+.screen-glass.attract:hover .screen-watch, .screen-watch:focus-visible { background: var(--red); }
 .screen-play
 {
 	position: absolute;

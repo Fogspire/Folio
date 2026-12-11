@@ -1,6 +1,6 @@
 # Folio
 
-**Custom UI Rendering Framework for Unreal Engine 5.** HTML/CSS-style markup provides rapid development and iteration. Polished results in minutes with Folio instead of days with UMG/Slate. Infinitely scalable; sharp at every size. Data-driven vector gauges written as plain text. World-space UI unaffected by TAA/TSR. Surface projected UI. Common game functionality included.
+**Free game UI framework for Unreal Engine 5, written in markup and stylesheets.** HTML/CSS-style markup provides rapid development and iteration. Polished results in minutes with Folio instead of days with UMG/Slate. Infinitely scalable; sharp at every size. Data-driven vector gauges written as plain text. World-space UI unaffected by TAA/TSR. Surface projected UI. Common game functionality included.
 
 [![Folio 2.0 showcase: a main menu, a racer, a shooter, an MMO raid, a hacking thriller, an RTS and a survival game, all Folio UI](images/showcase.jpg)](https://youtu.be/jgsmPtJ0mls)
 

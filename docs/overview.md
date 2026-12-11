@@ -8,7 +8,7 @@ Folio is free, source included, and built to be the UI layer of a shipping game,
 
 ## Download
 
-**[Download Folio and Folio Studio for Windows](download.md)**: prebuilt, so you unzip them and open them. To build from source on any platform, see [build from source](build_from_source.md).
+**[Download Folio and Folio Studio for Windows](download.md)**: prebuilt - unzip and open them. [Click here for building from source](build_from_source.md).
 
 ## Get started
 
@@ -18,8 +18,8 @@ Requires Unreal Engine 5.8 or later, with Deferred or Forward rendering.
 |---|---|
 | **[Hello world](hello_world.md)** | Install the plugin and get a document on screen |
 | **[Folio Studio](studio.md)** | The visual editor |
-| **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** | What the stylesheet language supports. It is close to CSS and is not CSS; read this before writing any |
-| **[Troubleshooting](hello_world.md#if-nothing-appears)** | A document that does not appear; [known gaps](known_gaps.md) for what Folio does not do yet |
+| **[UI_CONVENTIONS.md](../UI_CONVENTIONS.md)** | What the stylesheet language supports |
+| **[Troubleshooting](hello_world.md#if-nothing-appears)** | [Known gaps](known_gaps.md) for what Folio does not do yet |
 
 ## Why Folio
 
@@ -206,7 +206,7 @@ A short prompt can come back as a finished working screen. Hand it [AGENTS.md](.
 
 ## In the box
 
-Every screen below is a recipe you copy into your own `UI/`, with a tutorial that wires it to game code. See them all in the [gallery](README.md#tutorials).
+Every screen below is a recipe you copy into your own UI folder, with a tutorial that wires it to game code. See them all in the [gallery](README.md#tutorials).
 
 ### Shooters
 
@@ -309,7 +309,7 @@ Folio is developed on Windows. The aim is for it to work as well everywhere else
 
 ---
 
-To build Folio's tools or work on Folio itself, see [Building Folio](building.md). Dependencies and their pins are listed in [Internals](internals.md#dependencies-come-from-fetchcontent-not-vcpkg).
+[Building Folio](building.md) explains how to build Folio's tools and work on Folio itself. Dependencies and their pins are listed in [Internals](internals.md#dependencies-come-from-fetchcontent-not-vcpkg).
 
 ## License
 

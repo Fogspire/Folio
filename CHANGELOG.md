@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* Folio supports Unreal 5.9, with its own prebuilt download for Windows. See [download](docs/download.md)
+
 ## 2.3.0
 * Folio Studio and the VS Code extension complete sprite names and image, font and stylesheet paths as you type
 * Renaming or moving a file updates the paths that name it, with **Rename or Move** in Studio's **Files** or a rename in VS Code's Explorer. See [renaming art](docs/images.md#renaming-art)

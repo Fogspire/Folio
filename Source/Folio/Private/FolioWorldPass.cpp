@@ -6,10 +6,14 @@
 #include "FolioWorldShader.h"
 
 #include "Engine/World.h"
+#include "Misc/EngineVersionComparison.h"
 #include "PostProcess/PostProcessInputs.h"
-// FMobilePostProcessingInputs is declared nowhere else. Renderer/Internal carries the deferred
-// twin; the mobile one stayed private.
+// FMobilePostProcessingInputs is in Renderer/Internal from 5.9, and only in Renderer/Private before it.
+#if UE_VERSION_OLDER_THAN(5, 9, 0)
 #include "PostProcess/PostProcessing.h"
+#else
+#include "PostProcess/MobilePostProcessInputs.h"
+#endif
 #include "PostProcess/PostProcessMaterialInputs.h"
 #include "RenderGraphUtils.h"
 #include "SceneInterface.h"

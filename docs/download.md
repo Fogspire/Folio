@@ -16,9 +16,9 @@ On Windows you can use Folio and Folio Studio without building anything. Both ar
 
 If your team's project already has Folio in its `Plugins` folder, skip this.
 
-1. Download `Folio_<version>_UE5.8_Win64.zip` from the [latest release](https://github.com/Fogspire/Folio/releases/latest).
+1. Download the zip for your engine from the [latest release](https://github.com/Fogspire/Folio/releases/latest): `Folio_<version>_UE5.8_Win64.zip` or `Folio_<version>_UE5.9_Win64.zip`.
 2. Unzip it into `<YourProject>/Plugins/Folio/`.
-3. Open the project in Unreal 5.8, choose **Edit > Plugins**, turn on **Folio**, and restart the editor.
+3. Open the project in Unreal, choose **Edit > Plugins**, turn on **Folio**, and restart the editor.
 
 [Hello world](hello_world.md#3-write-a-document) puts your first document on screen. Packaging a game compiles Folio, so the person who packages needs Visual Studio.
 

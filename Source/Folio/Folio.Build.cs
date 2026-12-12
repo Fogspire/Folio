@@ -70,9 +70,11 @@ public class Folio : ModuleRules
 		PrivateIncludePaths.Add(Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Internal"));
 
 		// FMobilePostProcessingInputs, which the mobile renderer hands to its own
-		// PrePostProcessPassMobile_RenderThread hook, is declared only here. The deferred twin is
-		// in Internal; this one was never promoted.
-		PrivateIncludePaths.Add(Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Private"));
+		// PrePostProcessPassMobile_RenderThread hook, is in Internal from 5.9 and only here before it.
+		if (Target.Version.MajorVersion == 5 && Target.Version.MinorVersion < 9)
+		{
+			PrivateIncludePaths.Add(Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Private"));
+		}
 
 		// Hot reload only. DirectoryWatcher is a Developer module and does not exist in a game
 		// build, which is what the -uidev loose-file override covers instead.

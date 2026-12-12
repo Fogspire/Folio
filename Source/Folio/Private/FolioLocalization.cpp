@@ -218,6 +218,6 @@ namespace Folio::Loc
 		}
 
 		UE_LOG(LogFolio, Display, TEXT("  %d keyed string(s), %d with a translation"),
-			Tagged.size(), Translated);
+			static_cast<int32>(Tagged.size()), Translated);
 	}
 }

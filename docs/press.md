@@ -9,7 +9,7 @@ Everything here is free to use in an article or video about Folio. Click a scree
 | **Name** | Folio |
 | **Developer** | Fogspire (Jared Taylor) |
 | **What it is** | A UI framework for Unreal Engine, with an editor, Folio Studio |
-| **Engine** | Unreal Engine 5.8 |
+| **Engine** | Unreal Engine 5.8 and 5.9 |
 | **Platforms** | Windows, with prebuilt downloads. macOS and Linux are in beta and build from source. Nintendo Switch runs on a devkit. Folio Studio runs on Windows, macOS and Linux |
 | **Price** | Free for any game |
 | **License** | MIT with the Commons Clause. The source is on GitHub |
@@ -22,7 +22,7 @@ Everything here is free to use in an article or video about Folio. Click a scree
 
 ## Short description
 
-Folio is a free UI framework for Unreal Engine 5.8. You write game UI in markup and a stylesheet, which work like HTML and CSS.
+Folio is a free UI framework for Unreal Engine 5.8 and 5.9. You write game UI in markup and a stylesheet, which work like HTML and CSS.
 
 ## Long description
 

@@ -17,7 +17,8 @@ source "$script_dir/vsenv.sh"
 folio_hold_own_window
 
 repo_root="$(cd "$script_dir/.." && pwd)"
-engines=(5.8)
+# Oldest last: the libraries staged in the working tree are left built for the last one.
+engines=(5.9 5.8)
 [[ $# -gt 0 ]] && engines=("$@")
 
 # The zips are built from the working tree, so anything uncommitted would ship without being in the tag.

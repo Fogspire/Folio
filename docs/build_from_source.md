@@ -2,7 +2,7 @@
 
 Builds Folio and Folio Studio from a checkout, on Windows, macOS or Linux. On Windows you can [download both prebuilt](download.md) instead.
 
-You need an Unreal 5.8 project that already builds, and:
+You need an Unreal 5.8 or 5.9 project that already builds, and:
 
 - **Windows:** Visual Studio 2022 with the C++ desktop workload, and [Git for Windows](https://gitforwindows.org/) for Git Bash. Folio finds the CMake and Ninja that ship with Visual Studio.
 - **macOS:** Xcode, plus CMake and Ninja (`brew install cmake ninja`).

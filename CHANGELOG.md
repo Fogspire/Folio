@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.3.1
 * Folio supports Unreal 5.9, with its own prebuilt download for Windows. See [download](docs/download.md)
 
 ## 2.3.0

@@ -1,5 +1,7 @@
 import type { Dialog } from './Dialogs';
 import type { Target } from './edit/target';
+import { followMoves, namesFiles, sidecarOf } from './edit/assets';
+import { applyEdits, TextEdit } from './edit/rcss';
 import { Diagnostic, EngineClient, Inspection, TreeNode } from './engine';
 import { showPanel } from './dock';
 import { BuildStatus, host, HostState, ProjectInfo, TreeFile, UpdateStatus } from './host';
@@ -1310,9 +1312,107 @@ export async function deleteFile(path: string, detail = 'It is moved to the tras
 	return true;
 }
 
+/** A file's text as it stands: its buffer when it has one, else what is on disk. */
+async function currentText(path: string): Promise<string | null> {
+	const buffer = models.get(key(path));
+	if (buffer) return buffer.getValue();
+	const data: Uint8Array | null = await host.readFile(path);
+	return data && new TextDecoder().decode(data);
+}
+
+/**
+ * Edits text files across the project. One with no unsaved changes is written straight away, unformatted.
+ * One with them keeps the edit in its buffer, and is returned for the caller to mention.
+ */
+export async function editFiles(changes: Map<string, TextEdit[]>): Promise<string[]> {
+	const unsaved: string[] = [];
+	for (const [path, edits] of changes) {
+		const wasDirty = !!store.get().dirty[path];
+		const model = await getModel(path);
+		if (!model || !edits.length) continue;
+		await replaceText(path, applyEdits(model.getValue(), edits));
+		if (wasDirty) {
+			unsaved.push(path);
+			continue;
+		}
+		await host.writeFile(path, model.getValue());
+		savedVersions.set(key(path), model.getAlternativeVersionId());
+		recomputeDirty(path, model);
+	}
+	return unsaved;
+}
+
+/** Renames or moves a file, and rewrites every path in the project that names it. */
+export async function renameFile(path: string, target: string): Promise<boolean> {
+	const { project, projectFiles } = store.get();
+	if (!project || path === target) return false;
+	const fail = async (detail: string) => {
+		await ask('Nothing was renamed', detail, ['OK']);
+		return false;
+	};
+	if (target.split('/').some((part) => part === '..' || part === '.' || part === '') || /[<>:"|?*\\(),;=]/.test(relativeTo(project.root, target))) return fail('A path in a document cannot hold any of < > : " | ? * \\ ( ) , ; =');
+	if (extension(target) !== extension(path)) return fail(`The name must end in ${extension(path)}.`);
+	if (!isUnder(join(project.root, 'UI'), target) && isUnder(join(project.root, 'UI'), path)) return fail('The file must stay under UI/.');
+	const sidecar = sidecarOf(path);
+	const movedSidecar = sidecarOf(target);
+	if (!!sidecar !== !!movedSidecar) return fail('A name ends in .msdf.png only for a baked vector atlas, and one must keep that ending.');
+
+	const moves = [{ from: path, to: target }];
+	const known = new Set(projectFiles.map(key));
+	const changes = new Map<string, TextEdit[]>();
+	for (const file of projectFiles) {
+		if (!namesFiles(file)) continue;
+		const text = await currentText(file);
+		const edits = text === null ? [] : followMoves(text, file, project.root, moves, (other) => known.has(key(other)));
+		if (edits.length) changes.set(file, edits);
+	}
+
+	if (sidecar && movedSidecar && (await host.exists(sidecar))) {
+		const error = await host.rename(sidecar, movedSidecar);
+		if (error) return fail(error);
+	}
+	const error = await host.rename(path, target);
+	if (error) {
+		if (sidecar && movedSidecar && (await host.exists(movedSidecar))) await host.rename(movedSidecar, sidecar);
+		return fail(error);
+	}
+
+	// Unsaved edits move with the file, still unsaved.
+	const edited = store.get().dirty[path] ? models.get(key(path))?.getValue() : undefined;
+	const { openFiles, activeFile, document } = store.get();
+	const follow = (file: string) => (file === path ? target : file);
+	const caseOnly = key(path) === key(target);
+	if (caseOnly) dropBuffer(path);
+	await onFilesChanged([target, ...(movedSidecar ? [movedSidecar] : [])]);
+	if (TEXT_EXTENSIONS.has(extension(target))) {
+		await getModel(target);
+		if (edited !== undefined) await replaceText(target, edited);
+	}
+	store.set({ projectFiles: await listProjectFiles(project), openFiles: openFiles.map(follow), activeFile: activeFile && follow(activeFile) });
+	const own = changes.get(path);
+	if (own) {
+		changes.delete(path);
+		changes.set(target, own);
+	}
+	const unsaved = await editFiles(changes);
+	flushPush();
+	if (document === path) await openDocument(target);
+	if (!caseOnly) dropBuffer(path);
+	for (const old of [path, ...(sidecar ? [sidecar] : [])]) for (const wasmPath of toWasm(old)) engine.removeFile(wasmPath);
+
+	const count = changes.size;
+	setStatus(`Renamed to ${relativeTo(project.root, target)}` + (count ? `, and updated ${count} file${count === 1 ? '' : 's'} that name${count === 1 ? 's' : ''} it` : '')
+		+ (unsaved.length ? `. Save ${unsaved.map(basename).join(', ')} to keep the update` : ''));
+	return true;
+}
+
 /** Closes a file that no longer exists and drops everything kept for it. */
 function forgetFile(path: string) {
 	closeFiles([path]);
+	dropBuffer(path);
+}
+
+function dropBuffer(path: string) {
 	models.get(key(path))?.dispose();
 	models.delete(key(path));
 	savedVersions.delete(key(path));

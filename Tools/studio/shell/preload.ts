@@ -50,6 +50,8 @@ const host = {
 	/** Resolves with an error message, or an empty string when it was written. */
 	encodeFrames: (folder: string, fps: number, target: string, format: 'mp4' | 'gif'): Promise<string> => ipcRenderer.invoke('encode-frames', folder, fps, target, format),
 	defaultShell: (): Promise<string> => ipcRenderer.invoke('default-shell'),
+	/** Resolves with an error message, or an empty string when it moved. */
+	rename: (from: string, to: string): Promise<string> => ipcRenderer.invoke('rename', from, to),
 	trash: (target: string): Promise<boolean> => ipcRenderer.invoke('trash', target),
 	terminalInput: (id: number, data: string) => ipcRenderer.send('terminal-input', id, data),
 	terminalResize: (id: number, cols: number, rows: number) => ipcRenderer.send('terminal-resize', id, cols, rows),

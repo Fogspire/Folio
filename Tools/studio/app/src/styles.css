@@ -1066,6 +1066,11 @@ select {
 	margin-top: 6px;
 }
 
+.library-use .row + .dim {
+	display: block;
+	margin-top: 6px;
+}
+
 .library-use input {
 	flex: 1;
 	min-width: 0;

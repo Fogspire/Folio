@@ -6,12 +6,12 @@ Every panel, mouse action, shortcut and setting in [Folio Studio](studio.md).
 
 ## Panels
 
-- **Files** lists the project's documents. Click an `.rml` to put it on the canvas, or an image or font to look at it. Right-click a folder for a new document, a new document from a recipe, or a new stylesheet, and a file to delete it.
+- **Files** lists the project's documents. Click an `.rml` to put it on the canvas, or an image or font to look at it. Right-click a folder for a new document, a new document from a recipe, or a new stylesheet, and a file to rename, move or delete it. **Rename or Move** also updates the paths that name the file. See [renaming art](images.md#renaming-art).
 - **Properties** edits styles, classes, attributes and text. Each value shows the rule it comes from; click the rule to open it in **Code**.
 - **Library** has elements to drag onto the canvas, and recipes to start a new screen from. Click a recipe to preview it, then **Use** to copy it into `UI/screens/` and open the copy.
 - **Sprites** packs a folder of pixel-art frames into an atlas and its `@spritesheet`. See [pack sprites](#pack-sprites).
 - **Outline** shows the document's elements. Right-click one for cut, copy, paste, duplicate, delete and wrap.
-- **Code** completes as you type: tags, attributes, RCSS properties and their values, classes from every stylesheet the document links, and inside a binding the model's fields, a row's members and its commands. Hover a name for what it does; Ctrl+click a class, id, binding or `href` to go to where it is defined. CSS that RCSS silently ignores, such as `text-shadow` or `transition: opacity 120ms`, is underlined with what to write instead, and so is whatever the renderer or the schema reports.
+- **Code** completes as you type: tags, attributes, RCSS properties and their values, classes and sprites from every stylesheet the document links, image and stylesheet paths, and inside a binding the model's fields, a row's members and its commands. Hover a name for what it does; Ctrl+click a class, id, sprite, binding or `href` to go to where it is defined. Press F2 on a sprite to rename it everywhere. CSS that RCSS silently ignores, such as `text-shadow` or `transition: opacity 120ms`, is underlined with what to write instead, and so is whatever the renderer or the schema reports.
 - **Data** lists each model the document binds and creates mocks and schemas. See [show a document's data](studio.md#show-a-documents-data).
 - **Timeline** (Ctrl+Shift+T) holds the document's clock. Play it from the first frame, or drag to any moment, to see an entry animation that otherwise finishes before you look. Below it is a row for each animation and transition on the document's elements, from stylesheets you can edit. Drag a key to move it, drag a bar to change its delay or its right edge to change its length, choose an easing from the row's menu, and click a key to edit its values. Each change is written to the rule or `@keyframes` it came from. Click a row's name to open it in **Code**.
 - **State Machine** draws a state machine as a graph and edits it, and pokes the one running on the canvas. See [editing in Studio](state_machines.md#editing-in-studio).
@@ -81,7 +81,7 @@ MP4 and GIF need `ffmpeg` on the PATH. Without it, only PNG sequence is offered,
 
 ![The Sprites panel with a character's frames packed into an atlas](images/studio_sprites.png)
 
-Right-click a folder of PNG frames in **Files** and choose **Pack PNGs as Sprites**, or click **Frames Folder** in **Sprites** for a folder outside `UI/`. Rename each sprite in its row, untick a frame to leave it out, and drag rows to set the atlas order. Click a cell in the atlas preview to rename its frame. **Pack** writes:
+Right-click a folder of PNG frames in **Files** and choose **Pack PNGs as Sprites**, or click **Frames Folder** in **Sprites** for a folder outside `UI/`. Rename each sprite in its row, untick a frame to leave it out, and drag rows to set the atlas order. Click a cell in the atlas preview to rename its frame. If you pack again after renaming a sprite, the documents and stylesheets that draw it get the new name. **Pack** writes:
 
 - the atlas PNG, each frame scaled up by **Scale** with sharp pixels, in a cell the size of the largest frame, standing on the cell floor;
 - the stylesheet, an `@spritesheet` declaring the same resolution, so each sprite's natural size is still its original pixel size in dp;

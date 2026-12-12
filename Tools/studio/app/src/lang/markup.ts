@@ -13,7 +13,7 @@ export interface AttributeInfo {
 	/** Written bare, with no value. */
 	bare?: boolean;
 	/** What the value holds, which decides what is completed inside it. */
-	value?: 'expression' | 'event' | 'model' | 'loop' | 'class' | 'style' | 'id' | 'path';
+	value?: 'expression' | 'event' | 'model' | 'loop' | 'class' | 'style' | 'id' | 'path' | 'sprite';
 }
 
 export interface ElementInfo {
@@ -58,7 +58,7 @@ export const ELEMENTS: Record<string, ElementInfo> = {
 		doc: 'An image: a sprite, or a file with an optional rectangle.',
 		empty: true,
 		attributes: [
-			attr('sprite', 'A sprite from a `@spritesheet`.'),
+			attr('sprite', 'A sprite from a `@spritesheet`.', { value: 'sprite' }),
 			attr('src', 'An image file, or `folio://<name>` for a texture the game registered.', { value: 'path' }),
 			attr('rect', '`x y width height` within `src`.'),
 			attr('width', 'Width, in pixels.'),

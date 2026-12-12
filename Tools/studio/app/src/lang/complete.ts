@@ -4,13 +4,14 @@
  */
 
 import { Field, Schema } from '../data/schema';
+import { assetItems, AssetSource } from '../edit/assets';
 import { findRules, Range } from '../edit/rcss';
 import { parseRml } from '../edit/rml';
 import { Alias, callAt, classify, Context, RcssContext, Span } from './context';
 import { attributeInfo, attributesFor, ELEMENTS, EVENTS } from './markup';
 import { describeProperty, functionsFor, keywordsFor, propertyNames, vocabulary } from './vocabulary';
 
-export type ItemKind = 'property' | 'keyword' | 'function' | 'tag' | 'attribute' | 'field' | 'command' | 'variable' | 'class' | 'id' | 'model' | 'value';
+export type ItemKind = 'property' | 'keyword' | 'function' | 'tag' | 'attribute' | 'field' | 'command' | 'variable' | 'class' | 'id' | 'model' | 'value' | 'sprite' | 'file';
 
 export interface Item {
 	label: string;
@@ -34,9 +35,10 @@ export interface Sources {
 	models: string[];
 	/** Every stylesheet the document links, its own <style> blocks aside. A linked template gives the ranges of its own. */
 	stylesheets: { text: string; ranges?: Range[] }[];
+	assets: AssetSource;
 }
 
-export const NO_SOURCES: Sources = { schema: () => null, models: [], stylesheets: [] };
+export const NO_SOURCES: Sources = { schema: () => null, models: [], stylesheets: [], assets: { files: [], sprites: [] } };
 
 const TRANSFORMS = ['format', 'round', 'ceil', 'floor', 'abs', 'min', 'max', 'clamp', 'to_lower', 'to_upper'];
 const EVENT_MEMBERS = ['mouse_x', 'mouse_y', 'mouse_delta_x', 'mouse_delta_y', 'button', 'key_identifier', 'value'];
@@ -123,6 +125,8 @@ function selectables(text: string, language: 'rml' | 'rcss', sources: Sources): 
 
 export function complete(text: string, offset: number, language: 'rml' | 'rcss', sources: Sources = NO_SOURCES): Item[] {
 	const context = classify(text, offset, language);
+	const assets = assetItems(text, offset, language, sources.assets).map((item): Item => ({ ...item, insert: item.label }));
+	if (assets.length) return assets;
 	switch (context.kind) {
 		case 'tag': return completeTag(text, context);
 		case 'attribute': return completeAttribute(context);
@@ -254,7 +258,7 @@ function completeRcss(text: string, context: RcssContext, language: 'rml' | 'rcs
 			if (context.atRule && context.atRule !== '@keyframes') return [];
 			const items: Item[] = keywordsFor(context.property).map((word) => ({ label: word, kind: 'keyword', insert: word, range: context.word }));
 			if (!context.fn) {
-				for (const fn of functionsFor(context.property)) items.push({ label: fn, kind: 'function', insert: `${fn}($1)`, snippet: true, range: context.word });
+				for (const fn of functionsFor(context.property)) items.push({ label: fn, kind: 'function', insert: `${fn}($1)`, snippet: true, range: context.word, retrigger: /^(image|ninepatch|fill-image|tiled-.*)$/.test(fn) });
 			}
 			return items;
 		}

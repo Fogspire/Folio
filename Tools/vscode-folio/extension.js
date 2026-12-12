@@ -1460,6 +1460,8 @@ async function lockPreviewGroup() {
 }
 
 function activate(context) {
+	require("./references.js").register(context, rootArgument);
+
 	context.subscriptions.push(
 		vscode.commands.registerCommand("folio.openPreview", openPreview),
 		vscode.commands.registerCommand("folio.refreshPreview", render),

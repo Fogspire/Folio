@@ -614,6 +614,20 @@ function registerIpc() {
 		return [file, ...args].join(' ');
 	});
 
+	ipcMain.handle('rename', (_event, from: string, to: string) => {
+		const source = assertAllowed(from);
+		const target = assertAllowed(to);
+		// On a disk that ignores case, a change of case alone finds the file itself.
+		if (fs.existsSync(target) && source.toLowerCase() !== target.toLowerCase()) return path.basename(target) + ' already exists.';
+		try {
+			fs.mkdirSync(path.dirname(target), { recursive: true });
+			fs.renameSync(source, target);
+			return '';
+		} catch (error) {
+			return error instanceof Error ? error.message : String(error);
+		}
+	});
+
 	// To the system's trash, so a file deleted by mistake can be put back.
 	ipcMain.handle('trash', async (_event, target: string) => {
 		const resolved = assertAllowed(target);

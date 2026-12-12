@@ -27,7 +27,7 @@ const schema: Schema = {
 	commands: { Resume: [], Adjust: ['int Index', 'int Delta'] },
 };
 
-const sources: Sources = { schema: (name) => (name === 'pause' ? schema : null), models: ['pause', 'hud'], stylesheets: [{ text: '.btn { } .btn-primary:hover { }' }] };
+const sources: Sources = { schema: (name) => (name === 'pause' ? schema : null), models: ['pause', 'hud'], stylesheets: [{ text: '.btn { } .btn-primary:hover { }' }], assets: NO_SOURCES.assets };
 
 describe('vocabulary', () => {
 	it('holds what RCSS has and none of what it lacks', () => {

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+* Folio Studio and the VS Code extension complete sprite names and image, font and stylesheet paths as you type
+* Renaming or moving a file updates the paths that name it, with **Rename or Move** in Studio's **Files** or a rename in VS Code's Explorer. See [renaming art](docs/images.md#renaming-art)
+* F2 renames a sprite in its `@spritesheet` and everywhere it is drawn. **Pack** does the same for a packed sprite you renamed
+
 ## 2.2.0
 * A world document can run its update on a worker thread with **Update Thread** set to **Worker**. What it shows is then a frame behind the game. See [world document settings](docs/world_document_settings.md)
 * `box-shadow`, `filter` and `mask-image` work on world documents in **After Tonemap** and **In Scene**. Only `backdrop-filter` still needs **Surface**

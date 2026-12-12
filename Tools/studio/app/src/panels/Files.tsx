@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { popup } from '../commands';
 import { showPanel } from '../dock';
 import { host } from '../host';
 import { basename, dirname, extension, join, relativeTo, stem } from '../paths';
-import { askBake, askBakeFolder, copyLibraryDocument, documentsIn, createFile, deleteFile, openDocument, openFile, store } from '../session';
+import { askBake, askBakeFolder, copyLibraryDocument, documentsIn, createFile, deleteFile, openDocument, openFile, renameFile, store } from '../session';
 import { isPackFile, openFolder, openPack } from '../sprites/session';
 
 /** A file about to be made, waiting for its name. */
@@ -76,6 +76,42 @@ function NameForm({ creating, done }: { creating: Creating; done: () => void }) 
 	);
 }
 
+/** Edits a file's path in the project, starting with its name selected. */
+function RenameForm({ file, done }: { file: string; done: () => void }) {
+	const root = store.get().project!.root;
+	const [path, setPath] = useState(relativeTo(root, file));
+	const input = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		const start = path.length - basename(path).length;
+		input.current!.focus();
+		input.current!.setSelectionRange(start, start + stem(path).length);
+	}, []);
+
+	return (
+		<form
+			className="library-use"
+			onSubmit={async (event) => {
+				event.preventDefault();
+				const target = join(root, path.trim().replace(/\\/g, '/'));
+				if (target === file || (await renameFile(file, target))) done();
+			}}
+		>
+			<span className="dim">Rename or move <b>{basename(file)}</b></span>
+			<div className="row">
+				<input
+					ref={input}
+					value={path}
+					spellCheck={false}
+					onChange={(event) => setPath(event.target.value)}
+					onKeyDown={(event) => { if (event.key === 'Escape') done(); }}
+				/>
+				<button className="button primary" type="submit">Rename</button>
+			</div>
+			<span className="dim">Paths in the project's UI files are updated.{extension(file) === '.rml' && ' Unreal assets and C++ that open this document are not.'}</span>
+		</form>
+	);
+}
+
 interface Folder {
 	name: string;
 	path: string;
@@ -103,9 +139,10 @@ interface RowProps {
 	collapsed: Set<string>;
 	toggle: (path: string) => void;
 	begin: (creating: Creating) => void;
+	rename: (file: string) => void;
 }
 
-function FolderRows({ folder, depth, collapsed, toggle, begin }: RowProps) {
+function FolderRows({ folder, depth, collapsed, toggle, begin, rename }: RowProps) {
 	const root = store.use((state) => state.project?.root ?? '');
 	const documentPath = store.use((state) => state.document);
 	const activeFile = store.use((state) => state.activeFile);
@@ -128,7 +165,7 @@ function FolderRows({ folder, depth, collapsed, toggle, begin }: RowProps) {
 						<span className="twisty">{collapsed.has(child.path) ? '▸' : '▾'}</span>
 						{child.name}
 					</div>
-					{!collapsed.has(child.path) && <FolderRows folder={child} depth={depth + 1} collapsed={collapsed} toggle={toggle} begin={begin} />}
+					{!collapsed.has(child.path) && <FolderRows folder={child} depth={depth + 1} collapsed={collapsed} toggle={toggle} begin={begin} rename={rename} />}
 				</div>
 			))}
 			{folder.files.map((file) => {
@@ -162,9 +199,11 @@ function FolderRows({ folder, depth, collapsed, toggle, begin }: RowProps) {
 								{ id: 'reveal', label: 'Show in the File Manager' },
 								{ id: 'path', label: 'Copy Path' },
 								{ separator: true },
+								{ id: 'rename', label: 'Rename or Move…' },
 								{ id: 'delete', label: 'Delete' },
 							]);
 							if (chosen === 'delete') deleteFile(file);
+							else if (chosen === 'rename') rename(file);
 							else if (chosen === 'sprites') openPack(file);
 							else if (chosen === 'bake') {
 								// The whole document, as it lays out at the canvas size.
@@ -207,6 +246,7 @@ export function FilesPanel() {
 	const files = store.use((state) => state.projectFiles);
 	const [collapsed, setCollapsed] = useState<Set<string>>(() => loadCollapsed(project?.root));
 	const [creating, setCreating] = useState<Creating | null>(null);
+	const [renaming, setRenaming] = useState<string | null>(null);
 	const tree = useMemo(() => (project ? buildTree(project.root, files) : null), [project, files]);
 
 	useEffect(() => setCollapsed(loadCollapsed(project?.root)), [project?.root]);
@@ -222,9 +262,11 @@ export function FilesPanel() {
 	// Empty space is the project's UI folder, so a project with nothing in it can still be started here.
 	const onBackground = (event: React.MouseEvent) => {
 		event.preventDefault();
-		folderMenu(join(project.root, 'UI'), setCreating);
+		folderMenu(join(project.root, 'UI'), begin);
 	};
-	const form = creating && <NameForm key={creating.directory + creating.kind + creating.recipe} creating={creating} done={() => setCreating(null)} />;
+	const begin = (next: Creating) => { setRenaming(null); setCreating(next); };
+	const rename = (file: string) => { setCreating(null); setRenaming(file); };
+	const form = renaming ? <RenameForm key={renaming} file={renaming} done={() => setRenaming(null)} /> : creating && <NameForm key={creating.directory + creating.kind + creating.recipe} creating={creating} done={() => setCreating(null)} />;
 	if (!files.length) {
 		return (
 			<div className="panel empty" onContextMenu={onBackground}>
@@ -236,7 +278,7 @@ export function FilesPanel() {
 	return (
 		<div className="panel tree" onContextMenu={onBackground}>
 			{form}
-			<FolderRows folder={tree} depth={0} collapsed={collapsed} toggle={toggle} begin={setCreating} />
+			<FolderRows folder={tree} depth={0} collapsed={collapsed} toggle={toggle} begin={begin} rename={rename} />
 		</div>
 	);
 }

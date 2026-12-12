@@ -48,6 +48,14 @@ Edits are a protocol rather than a rewrite: one property, one rule, applied in p
 
 Put the caret in a rule in an `.rcss` and the elements it reaches light up in the preview.
 
+## Sprites and paths
+
+Sprite names complete inside `sprite=""` and in decorators such as `image()`. Image, font, stylesheet and state machine paths complete wherever a file can be named.
+
+Press F2 on a sprite to rename it in its `@spritesheet` and everywhere it is drawn. Rename or move a file or folder in the Explorer and the paths that name it are updated, in the files under `UI/`.
+
+`assets.js` is built from Folio Studio's source. After changing `Tools/studio/app/src/edit/assets.ts`, run `npm run build:vscode` in `Tools/studio`.
+
 ## Syntax highlighting
 
 `.rml` and `.rcss` get highlighted on install, reusing VSCode's built-in grammars (XML for markup, CSS for stylesheets).

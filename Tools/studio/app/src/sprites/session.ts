@@ -1,7 +1,9 @@
 import { showPanel } from '../dock';
 import { host } from '../host';
 import { basename, dirname, extension, isUnder, join, relativeTo, stem } from '../paths';
-import { ask, store } from '../session';
+import { renameSprites, spriteSpans } from '../edit/assets';
+import { TextEdit } from '../edit/rcss';
+import { ask, editFiles, getModel, store } from '../session';
 import { createStore } from '../store';
 import {
 	PACK_SUFFIX, PackFile, packAtlas, packProblems, parsePackFile, relativePath, resolvePath, serialisePackFile, spriteName, spritesheet,
@@ -66,6 +68,60 @@ export function packFileFor(stylesheet: string): string {
 
 export function isPackFile(path: string): boolean {
 	return path.toLowerCase().endsWith(PACK_SUFFIX);
+}
+
+/** The packs in the project that write a stylesheet. */
+export async function packsWriting(stylesheet: string): Promise<string[]> {
+	const found: string[] = [];
+	for (const file of store.get().projectFiles.filter(isPackFile)) {
+		const pack = await readPack(file);
+		if (pack && same(resolvePath(dirname(file), pack.stylesheet), stylesheet)) found.push(file);
+	}
+	return found;
+}
+
+async function readPack(file: string): Promise<PackFile | null> {
+	const bytes: Uint8Array | null = await host.readFile(file);
+	try {
+		return bytes && parsePackFile(new TextDecoder().decode(bytes));
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Gives the project's documents and stylesheets the new names of sprites a pack renamed. A name another
+ * stylesheet also defines is left, since a use of it may mean that one. Returns what to tell the person.
+ */
+async function followRenames(before: PackFile, after: { file: string; name: string }[], stylesheet: string): Promise<string> {
+	const names = new Map<string, string>();
+	for (const sprite of before.sprites) {
+		const now = after.find((entry) => same(entry.file, sprite.file));
+		if (now && now.name !== sprite.name) names.set(sprite.name, now.name);
+	}
+	if (!names.size) return '';
+
+	const texts = new Map<string, string>();
+	for (const file of store.get().projectFiles) {
+		if (!['.rml', '.rcss'].includes(extension(file)) || same(file, stylesheet)) continue;
+		const text = (await getModel(file))?.getValue();
+		if (text !== undefined) texts.set(file, text);
+	}
+	const language = (file: string) => (extension(file) === '.rml' ? 'rml' : 'rcss');
+	const shared = new Set<string>();
+	for (const [file, text] of texts) {
+		for (const span of spriteSpans(text, language(file))) if (span.definition && names.delete(span.name)) shared.add(span.name);
+	}
+
+	const changes = new Map<string, TextEdit[]>();
+	for (const [file, text] of texts) {
+		const edits = renameSprites(text, language(file), names, false);
+		if (edits.length) changes.set(file, edits);
+	}
+	const unsaved = await editFiles(changes);
+	return (changes.size ? `. Updated ${changes.size} file${changes.size === 1 ? '' : 's'} to the new names` : '')
+		+ (unsaved.length ? `. Save ${unsaved.map(basename).join(', ')} to keep the update` : '')
+		+ (shared.size ? `. Another stylesheet also defines ${[...shared].join(', ')}, so uses of it were left` : '');
 }
 
 /** The PNGs directly in a folder, in natural order. */
@@ -249,13 +305,15 @@ export async function pack() {
 			return;
 	}
 
+	const before = await readPack(packFile);
 	const chosen = included();
 	const { atlas, layout } = packAtlas(chosen.map((frame) => frame.pixels!), state.scale, state.columns);
 	await host.writeFile(state.atlas, await encodePng(atlas));
 	await host.writeFile(state.stylesheet, spritesheet(chosen.map((frame) => frame.name), layout, state));
 	await host.writeFile(packFile, serialisePackFile({ ...packSettings(), sprites: chosen.map(({ file, name }) => ({ file, name })) }));
 	sprites.set({ packFile });
+	const renamed = before ? await followRenames(before, chosen, state.stylesheet) : '';
 
 	const where = (path: string) => (isUnder(project.root, path) ? relativeTo(project.root, path) : path);
-	setStatus(`Packed ${chosen.length} frames, ${layout.cellWidth}x${layout.cellHeight} cells at ${state.scale}x, into ${where(state.atlas)} and ${where(state.stylesheet)}`);
+	setStatus(`Packed ${chosen.length} frames, ${layout.cellWidth}x${layout.cellHeight} cells at ${state.scale}x, into ${where(state.atlas)} and ${where(state.stylesheet)}${renamed}`);
 }

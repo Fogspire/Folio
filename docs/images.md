@@ -61,6 +61,15 @@ The second sprite names the inner rectangle; everything outside it is a fixed co
 .btn { decorator: shader("sweep #ffffffb0 0.35 0.3 15"), image(btn_base); }
 ```
 
+## Renaming art
+
+[Folio Studio](studio.md) and the [VS Code extension](../Tools/vscode-folio/README.md) update the files under `UI/` that use a name when you change it:
+
+- **An image or any other file:** right-click it in Studio's **Files** and choose **Rename or Move**, or rename it in VS Code's Explorer. VS Code can rename folders too.
+- **A sprite:** put the cursor on its name in the code and press **F2**. If the sheet was packed in Studio, rename the sprite in **Sprites** and click **Pack** instead.
+
+Names written in C++, Blueprints and other Unreal assets are not updated, and neither is a file renamed anywhere else. Run `uipreview --strict` on your documents to find the missing art.
+
 ## Colouring
 
 `image-color` multiplies a sprite by a colour, so one white icon covers every state:

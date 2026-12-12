@@ -5,11 +5,14 @@
 
 import { dataStore } from '../data/models';
 import { inferSchema, Schema } from '../data/schema';
+import { definedSprites, renameSprites, SpriteSpan, spriteSpans } from '../edit/assets';
 import { findRules, Range } from '../edit/rcss';
 import { parseRml } from '../edit/rml';
 import { monaco } from '../monaco';
-import { basename, extension, isUnder, join } from '../paths';
+import { basename, extension, isUnder, join, relativeTo } from '../paths';
 import { documentRootPath, getModel, peekModel, resolveSourcePath, store } from '../session';
+import { NAME_PATTERN } from '../sprites/pack';
+import { packsWriting } from '../sprites/session';
 import { checkRcss, checkRml, Finding } from './check';
 import { complete, hover, Item, ItemKind, signature, Sources } from './complete';
 import { classify } from './context';
@@ -30,6 +33,8 @@ const KINDS: Record<ItemKind, monaco.languages.CompletionItemKind> = {
 	id: monaco.languages.CompletionItemKind.Reference,
 	model: monaco.languages.CompletionItemKind.Module,
 	value: monaco.languages.CompletionItemKind.Value,
+	sprite: monaco.languages.CompletionItemKind.Constant,
+	file: monaco.languages.CompletionItemKind.File,
 };
 
 /** The host path a model was opened from. Session keys its models by path, so this is read back from there. */
@@ -140,6 +145,17 @@ async function modelNames(): Promise<string[]> {
 	return [...names].sort();
 }
 
+/** The project's stylesheets, except the one being edited. */
+async function otherSheets(editing: string): Promise<Sheet[]> {
+	const sheets: Sheet[] = [];
+	for (const path of store.get().projectFiles) {
+		if (extension(path) !== '.rcss' || path.toLowerCase() === editing.toLowerCase()) continue;
+		const text = await readText(path);
+		if (text !== null) sheets.push({ path, text });
+	}
+	return sheets;
+}
+
 interface Gathered {
 	sources: Sources;
 	sheets: Sheet[];
@@ -147,7 +163,7 @@ interface Gathered {
 }
 
 /** Everything outside the text that completing it needs, read before answering since reads are async. */
-async function gather(text: string, language: Language): Promise<Gathered> {
+async function gather(text: string, language: Language, path: string): Promise<Gathered> {
 	const schemas = new Map<string, Schema>();
 	const schemaPaths = new Map<string, string>();
 	if (language === 'rml') {
@@ -161,8 +177,15 @@ async function gather(text: string, language: Language): Promise<Gathered> {
 		}
 	}
 	const sheets = language === 'rml' ? await linkedSheets(text) : [];
+	// A stylesheet does not say which others load beside it, so it is offered every sprite in the project.
+	const spriteSheets = language === 'rml' ? sheets : await otherSheets(path);
+	const { project, projectFiles } = store.get();
+	const assets = {
+		files: project ? projectFiles.map((file) => '/' + relativeTo(project.root, file)) : [],
+		sprites: spriteSheets.flatMap((sheet) => definedSprites(sheet.text, 'rcss', basename(sheet.path), sheet.ranges)),
+	};
 	return {
-		sources: { schema: (name) => schemas.get(name) ?? null, models: await modelNames(), stylesheets: sheets },
+		sources: { schema: (name) => schemas.get(name) ?? null, models: await modelNames(), stylesheets: sheets, assets },
 		sheets,
 		schemaPaths,
 	};
@@ -195,10 +218,10 @@ function toSuggestion(model: monaco.editor.ITextModel, position: monaco.Position
 
 function registerProviders(language: Language) {
 	monaco.languages.registerCompletionItemProvider(language, {
-		triggerCharacters: language === 'rml' ? ['<', '/', ' ', '"', "'", '.', '|', ':', '-'] : [':', ' ', '.', '#', '(', '-'],
+		triggerCharacters: language === 'rml' ? ['<', '/', ' ', '"', "'", '.', '|', ':', '-', '('] : [':', ' ', '.', '#', '(', '-', '/'],
 		async provideCompletionItems(model, position) {
 			const text = model.getValue();
-			const { sources } = await gather(text, language);
+			const { sources } = await gather(text, language, pathOf(model));
 			const items = complete(text, model.getOffsetAt(position), language, sources);
 			return { suggestions: items.map((item) => toSuggestion(model, position, item)) };
 		},
@@ -207,7 +230,7 @@ function registerProviders(language: Language) {
 	monaco.languages.registerHoverProvider(language, {
 		async provideHover(model, position) {
 			const text = model.getValue();
-			const { sources } = await gather(text, language);
+			const { sources } = await gather(text, language, pathOf(model));
 			const found = hover(text, model.getOffsetAt(position), language, sources);
 			return found ? { range: toRange(model, found.range.from, found.range.to), contents: [{ value: found.markdown }] } : null;
 		},
@@ -234,9 +257,58 @@ function registerProviders(language: Language) {
 	monaco.languages.registerDefinitionProvider(language, {
 		async provideDefinition(model, position) {
 			const text = model.getValue();
-			return definition(model, text, model.getOffsetAt(position), language, await gather(text, language));
+			return definition(model, text, model.getOffsetAt(position), language, await gather(text, language, pathOf(model)));
 		},
 	});
+
+	monaco.languages.registerRenameProvider(language, {
+		async resolveRenameLocation(model, position) {
+			const { span, reason } = await renamable(model, position, language);
+			if (span) return { range: toRange(model, span.from, span.to), text: span.name };
+			return { range: monaco.Range.fromPositions(position), text: '', rejectReason: reason };
+		},
+		async provideRenameEdits(model, position, next) {
+			const { span, reason } = await renamable(model, position, language);
+			if (!span) return { edits: [], rejectReason: reason };
+			if (!NAME_PATTERN.test(next)) return { edits: [], rejectReason: 'A sprite name is letters, digits, _ and -, and does not start with a digit.' };
+			const files = await spriteFiles();
+			if (files.some((file) => file.spans.some((entry) => entry.definition && entry.name === next))) return { edits: [], rejectReason: `There is already a sprite named ${next}.` };
+			const names = new Map([[span.name, next]]);
+			return {
+				edits: files.flatMap((file) => renameSprites(file.model.getValue(), file.language, names).map((edit) => ({
+					resource: file.model.uri,
+					versionId: file.model.getVersionId(),
+					textEdit: { range: toRange(file.model, edit.from, edit.to), text: edit.text },
+				}))),
+			};
+		},
+	});
+}
+
+/** Every document and stylesheet in the project, with the sprites it names. */
+async function spriteFiles() {
+	const files: { path: string; model: monaco.editor.ITextModel; language: Language; spans: SpriteSpan[] }[] = [];
+	for (const path of store.get().projectFiles) {
+		const language = extension(path) === '.rml' ? 'rml' : extension(path) === '.rcss' ? 'rcss' : null;
+		const model = language && (await getModel(path));
+		if (model) files.push({ path, model, language, spans: spriteSpans(model.getValue(), language) });
+	}
+	return files;
+}
+
+/** The sprite at a position, or why there is none to rename. */
+async function renamable(model: monaco.editor.ITextModel, position: monaco.Position, language: Language): Promise<{ span?: SpriteSpan; reason?: string }> {
+	const offset = model.getOffsetAt(position);
+	const span = spriteSpans(model.getValue(), language).find((entry) => offset >= entry.from && offset <= entry.to);
+	if (!span) return { reason: 'Only a sprite can be renamed here.' };
+	const defining = (await spriteFiles()).filter((file) => file.spans.some((entry) => entry.definition && entry.name === span.name));
+	if (!defining.length) return { reason: `No stylesheet in the project defines a sprite named ${span.name}.` };
+	for (const file of defining) {
+		// Packing again would write the old name back over the stylesheet.
+		const [pack] = await packsWriting(file.path);
+		if (pack) return { reason: `${basename(file.path)} is packed from ${basename(pack)}. Rename the sprite in Sprites, then Pack.` };
+	}
+	return { span };
 }
 
 /** Where a class, an id, a binding or a linked file is defined. */
@@ -247,6 +319,14 @@ async function definition(model: monaco.editor.ITextModel, text: string, offset:
 		const target = await getModel(path);
 		if (target) locations.push({ uri: target.uri, range: toRange(target, from, to) });
 	};
+
+	const sprite = spriteSpans(text, language).find((span) => !span.definition && offset >= span.from && offset <= span.to);
+	if (sprite) {
+		for (const file of await spriteFiles()) {
+			for (const span of file.spans) if (span.definition && span.name === sprite.name) await at(file.path, span.from, span.to);
+		}
+		return locations;
+	}
 
 	if (context.kind === 'value' && context.attribute === 'class') {
 		const name = text.slice(context.word.from, context.word.to);
@@ -288,7 +368,7 @@ function registerSignatureHelp() {
 		signatureHelpTriggerCharacters: ['(', ','],
 		async provideSignatureHelp(model, position) {
 			const text = model.getValue();
-			const { sources } = await gather(text, 'rml');
+			const { sources } = await gather(text, 'rml', pathOf(model));
 			const found = signature(text, model.getOffsetAt(position), sources);
 			if (!found) return null;
 			return {

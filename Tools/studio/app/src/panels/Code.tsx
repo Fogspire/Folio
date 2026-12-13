@@ -89,6 +89,7 @@ export function CodePanel() {
 	const marks = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
 	const container = useRef<HTMLDivElement>(null);
 	const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+	const scrolledTo = useRef<string | null>(null);
 
 	useEffect(() => {
 		const instance = monaco.editor.create(container.current!, {
@@ -168,6 +169,7 @@ export function CodePanel() {
 	}, [reveal, activeFile]);
 
 	// The selected element's opening tag is marked in the margin, and scrolled to when it is out of view.
+	// Only a new selection scrolls: an edit from the inspector leaves the view where the user put it.
 	useEffect(() => {
 		const instance = editor.current;
 		const model = instance?.getModel();
@@ -182,7 +184,9 @@ export function CodePanel() {
 			range: new monaco.Range(start.lineNumber, 1, end.lineNumber, 1),
 			options: { isWholeLine: true, className: 'selected-source', linesDecorationsClassName: 'selected-source-margin' },
 		}]);
-		if (!instance.hasTextFocus()) instance.revealLineInCenterIfOutsideViewport(start.lineNumber);
+		const key = `${activeFile}|${selection}`;
+		if (scrolledTo.current !== key && !instance.hasTextFocus()) instance.revealLineInCenterIfOutsideViewport(start.lineNumber);
+		scrolledTo.current = key;
 	}, [selection, revision, activeFile, documentPath]);
 
 	const asset = activeFile && (IMAGE_EXTENSIONS.has(extension(activeFile)) || FONT_EXTENSIONS.has(extension(activeFile))) ? activeFile : null;

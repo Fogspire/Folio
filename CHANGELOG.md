@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.3.2
+* Changing a value in Folio Studio's inspector, such as a colour, no longer scrolls **Code** back to the selected element
+
 ## 2.3.1
 * Folio supports Unreal 5.9, with its own prebuilt download for Windows. See [download](docs/download.md)
 

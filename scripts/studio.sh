@@ -191,6 +191,8 @@ run_tests() {
 	mkdir -p "$scratch/assets/UI/screens"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/assets/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/colour/UI/screens/test.rml"
+	mkdir -p "$scratch/mask/UI/screens"
+	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/mask/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/images/UI/screens/test.rml"
 	cp -r "$studio/test/fixtures/data/UI" "$scratch/data/UI"
 	mkdir -p "$scratch/intellisense"
@@ -220,6 +222,8 @@ run_tests() {
 	run_scripted player "$scratch/player" UI/screens/skill_tree.rml
 	echo "Colour picker"
 	run_scripted colour "$scratch/colour" UI/screens/test.rml
+	echo "Mask editor"
+	run_scripted mask "$scratch/mask" UI/screens/test.rml
 	echo "Large images"
 	run_scripted images "$scratch/images" UI/screens/test.rml
 	echo "State machines"

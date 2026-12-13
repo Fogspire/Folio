@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* Folio Studio edits `mask-image` in **Properties**. You can drag a linear, radial or conic gradient's stops and centre, or turn the gradient into a PNG and paint it in your image editor. See [masks](docs/studio_reference.md#masks)
+
 ## 2.3.2
 * Changing a value in Folio Studio's inspector, such as a colour, no longer scrolls **Code** back to the selected element
 

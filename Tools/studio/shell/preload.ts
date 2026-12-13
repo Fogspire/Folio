@@ -13,6 +13,8 @@ const host = {
 	state: () => ipcRenderer.invoke('state'),
 	pickProject: () => ipcRenderer.invoke('pick-project'),
 	pickFolder: (title: string, start: string): Promise<string | null> => ipcRenderer.invoke('pick-folder', title, start),
+	/** A program's path as the system writes it, or null when the dialog is cancelled. */
+	pickProgram: (title: string, start: string): Promise<string | null> => ipcRenderer.invoke('pick-program', title, start),
 	openProject: (root: string) => ipcRenderer.invoke('open-project', root),
 	listTree: (directory: string) => ipcRenderer.invoke('list-tree', directory),
 	readTree: (directory: string) => ipcRenderer.invoke('read-tree', directory),
@@ -44,6 +46,8 @@ const host = {
 		ipcRenderer.invoke('save-file', title, defaultPath, extension, data),
 	/** Resolves with an error message, or an empty string when it opened. */
 	openSaved: (target: string, how: 'open' | 'reveal'): Promise<string> => ipcRenderer.invoke('open-saved', target, how),
+	/** Opens a project file in `program`, or the system's default for it when that is empty. Resolves with an error message, or an empty string. */
+	openWith: (target: string, program: string): Promise<string> => ipcRenderer.invoke('open-with', target, program),
 	findFfmpeg: (): Promise<string | null> => ipcRenderer.invoke('find-ffmpeg'),
 	framesFolder: (): Promise<string> => ipcRenderer.invoke('frames-folder'),
 	pickSavePath: (title: string, defaultPath: string, extension: string): Promise<string | null> => ipcRenderer.invoke('pick-save-path', title, defaultPath, extension),

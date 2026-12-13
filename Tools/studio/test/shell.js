@@ -150,7 +150,7 @@ await wait(200);
 expect(store.get().dialog === null && await host.testMenuKey(['View', 'Zoom In']) === 'CmdOrCtrl+=', 'restoring the defaults puts the menu back');
 commands.runCommand('preferences');
 await wait(300);
-expect(document.querySelectorAll('.dialog .field-row').length === 4 && document.querySelector('.dialog .field-row input').placeholder.length > 0, 'Preferences opens, and names the shell it would use');
+expect(document.querySelectorAll('.dialog .field-row').length === 5 && document.querySelector('.dialog .field-row input').placeholder.length > 0, 'Preferences opens, and names the shell it would use');
 key(document.body, { key: 'Escape' });
 expect(await host.testMenuChecked(['Help', 'Folio on GitHub']) !== null, 'Help links to the repository');
 const made = await host.createShortcuts(studio.shots);

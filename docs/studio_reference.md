@@ -77,6 +77,16 @@ Click **Export…** on the timeline, or use **File > Export Animation**, to rend
 
 MP4 and GIF need `ffmpeg` on the PATH. Without it, only PNG sequence is offered, and you can encode the frames yourself. Frames are drawn with the size and player settings the canvas shows.
 
+## Masks
+
+Click the well beside **mask** in **Properties** to edit the element's `mask-image`. The canvas shows each change, and closing the editor writes it. Escape closes it without writing anything.
+
+- **Gradient** edits a linear, radial or conic gradient. Click the bar to add a stop, drag a stop to move it, and set its **Opacity**. Delete removes the selected stop. Drag in the preview to move a radial or conic gradient's centre, or to turn a linear one. **Invert** swaps the parts that show and the parts that are hidden.
+- **Paint as Image** writes the gradient as a PNG the size of the element to `UI/art/masks/`, makes it the mask and opens it in your image editor. Save it there and the canvas updates.
+- **Image** shows the mask image, with **Edit in Image Editor** and **Show in Folder**.
+
+Transparent pixels hide the element and opaque ones show it. Set the program that opens images in **Edit > Preferences**. Without one, Studio opens them with the system's default program for PNGs.
+
 ## Pack sprites
 
 ![The Sprites panel with a character's frames packed into an atlas](images/studio_sprites.png)
@@ -101,7 +111,7 @@ Studio reopens with the panels as you left them. **View > Layout > Save Layout A
 
 ## Preferences
 
-**Edit > Preferences** sets the terminal's shell and arguments, the font size of the terminal and of **Code**, whether an `.rml` or `.rcss` is formatted on save, on Enter (and `}` or `>`), on paste or when **Code** loses focus (all off by default), and whether Studio restores the last layout and checks for updates when it starts.
+**Edit > Preferences** sets the terminal's shell and arguments, the font size of the terminal and of **Code**, whether an `.rml` or `.rcss` is formatted on save, on Enter (and `}` or `>`), on paste or when **Code** loses focus (all off by default), and whether Studio restores the last layout and checks for updates when it starts. **Image editor** is the program that opens a mask image.
 
 With no shell set, the terminal runs Git Bash on Windows when it is installed and PowerShell otherwise, and `$SHELL` on macOS and Linux. The `FOLIO_STUDIO_SHELL` environment variable is used before those defaults.
 

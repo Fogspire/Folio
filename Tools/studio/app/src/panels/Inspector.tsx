@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { coloursIn } from '../colour';
 import { ColourPicker } from '../ColourPicker';
+import { MaskButton } from '../MaskEditor';
 import { dataStore, knownBindings } from '../data/models';
 import { showPanel } from '../dock';
 import {
@@ -10,7 +11,7 @@ import {
 import { Inspection, RuleProperty } from '../engine';
 import { linkedSheets } from '../lang/editor';
 import { basename } from '../paths';
-import { revealSource, setWriteTarget, store } from '../session';
+import { resolveSourcePath, revealSource, setWriteTarget, store } from '../session';
 
 interface Field {
 	name: string;
@@ -23,6 +24,7 @@ interface Field {
 	slashed?: boolean;
 	options?: string[];
 	colour?: boolean;
+	mask?: boolean;
 }
 
 const sides = (prefix: string, suffix = '') => ['top', 'right', 'bottom', 'left'].map((side) => `${prefix}-${side}${suffix}`);
@@ -106,6 +108,7 @@ const GROUPS: { title: string; fields: Field[] }[] = [
 			{ name: 'decorator' },
 			{ name: 'box-shadow' },
 			{ name: 'filter' },
+			{ name: 'mask-image', label: 'mask', mask: true },
 			{ name: 'font-effect' },
 			{ name: 'transform' },
 			{ name: 'transition' },
@@ -191,9 +194,23 @@ function PropertyRow({ inspection, field, editable }: { inspection: Inspection; 
 	const { origin } = resolved;
 	const shipped = origin !== null && origin !== 'inline' && !isProjectFile(origin.file);
 	const listId = field.options ? `options-${field.name}` : undefined;
+	// A preview is an inline style, so while one shows, the value is written where it was before it.
+	const previewing = useRef(false);
+	const settled = useRef(origin);
+	if (!previewing.current) settled.current = origin;
+	const preview = (value: string) => {
+		previewing.current = true;
+		previewStyle(inspection.id, [[field.name, value]]);
+	};
+	const endPreview = () => {
+		clearPreview(inspection.id, [field.name]);
+		previewing.current = false;
+	};
 
 	const commit = (value: string) => {
 		if (!editable) return;
+		const origin = settled.current;
+		const shipped = origin !== null && origin !== 'inline' && !isProjectFile(origin.file);
 		// A shorthand replaces whatever longhands the rule wrote, or they would go on overriding it.
 		const longhands: [string, null][] = [...(field.longhands ?? []), ...(field.alternatives ?? [])].map((name) => [name, null]);
 
@@ -216,13 +233,29 @@ function PropertyRow({ inspection, field, editable }: { inspection: Inspection; 
 						value={resolved.value || resolved.computed}
 						disabled={!editable}
 						title={`Pick ${field.label ?? field.name}`}
-						onPreview={(value) => previewStyle(inspection.id, [[field.name, value]])}
-						onCancel={() => clearPreview(inspection.id, [field.name])}
+						onPreview={preview}
+						onCancel={endPreview}
 						onCommit={(value) => {
-							clearPreview(inspection.id, [field.name]);
+							endPreview();
 							commit(value);
 						}}
 						documentColours={usedColours}
+					/>
+				)}
+				{field.mask && (
+					<MaskButton
+						value={resolved.value}
+						sourceFile={settled.current && settled.current !== 'inline' ? resolveSourcePath(settled.current.file) : store.get().document}
+						width={inspection.boxes.border[2]}
+						height={inspection.boxes.border[3]}
+						elementName={inspection.attributes.id || (inspection.attributes.class ?? '').split(/\s+/)[0] || inspection.tag}
+						disabled={!editable}
+						onPreview={preview}
+						onCancel={endPreview}
+						onCommit={(value) => {
+							endPreview();
+							commit(value);
+						}}
 					/>
 				)}
 				<CommitInput value={resolved.value} placeholder={resolved.computed} list={listId} onCommit={commit} />

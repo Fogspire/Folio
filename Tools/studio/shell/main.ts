@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme, net, protocol, shell } from 'electron';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -444,6 +444,18 @@ function registerIpc() {
 		return forward(result.filePaths[0]);
 	});
 
+	ipcMain.handle('pick-program', async (_event, title: string, start: string) => {
+		const filters = process.platform === 'win32' ? [{ name: 'Programs', extensions: ['exe', 'bat', 'cmd'] }] : [];
+		const result = await dialog.showOpenDialog(window!, {
+			title,
+			defaultPath: start ? path.normalize(start) : undefined,
+			// A macOS app is a folder, and the dialog only offers it as one item when it may pick folders.
+			properties: process.platform === 'darwin' ? ['openFile', 'openDirectory'] : ['openFile'],
+			filters,
+		});
+		return result.canceled ? null : result.filePaths[0];
+	});
+
 	ipcMain.handle('open-project', (_event, root: string) => {
 		closeWatchers();
 		project = resolveProject(root);
@@ -572,6 +584,25 @@ function registerIpc() {
 			return '';
 		}
 		return shell.openPath(resolved);
+	});
+
+	// Opens a project file in a program the person chose, or the system's default for it when they chose none.
+	ipcMain.handle('open-with', async (_event, target: string, program: string) => {
+		const resolved = path.resolve(target);
+		if (!project || !isInside(project.root, resolved)) return 'not a file in the project';
+		// A scripted run checks the request, and must not start a program on the machine running it.
+		if (testing) return fs.existsSync(resolved) ? '' : `${resolved} does not exist`;
+		if (!program) return shell.openPath(resolved);
+		if (!fs.existsSync(program)) return `${program} does not exist`;
+		return new Promise<string>((resolve) => {
+			const mac = process.platform === 'darwin' && program.endsWith('.app');
+			const child = spawn(mac ? 'open' : program, mac ? ['-a', program, resolved] : [resolved], { detached: true, stdio: 'ignore' });
+			child.once('error', (error) => resolve(error.message));
+			child.once('spawn', () => {
+				child.unref();
+				resolve('');
+			});
+		});
 	});
 
 	ipcMain.handle('find-ffmpeg', () => findFfmpeg());

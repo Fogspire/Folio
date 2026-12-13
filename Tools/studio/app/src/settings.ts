@@ -5,6 +5,8 @@ export interface Settings {
 	terminalShell: string;
 	terminalArguments: string;
 	terminalFontSize: number;
+	/** The program that opens an image to edit it, such as a mask. Empty uses the system's default for the file. */
+	imageEditor: string;
 	codeFontSize: number;
 	/** Whether saving an .rml or .rcss formats it first. */
 	formatOnSave: boolean;
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	terminalShell: '',
 	terminalArguments: '',
 	terminalFontSize: 13,
+	imageEditor: '',
 	codeFontSize: 13,
 	formatOnSave: false,
 	formatOnType: false,

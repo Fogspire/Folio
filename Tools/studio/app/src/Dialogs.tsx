@@ -37,6 +37,20 @@ function Frame({ title, wide, onClose = close, children }: { title: string; wide
 	);
 }
 
+function BrowseProgram({ title, value, onPick }: { title: string; value: string; onPick: (path: string) => void }) {
+	return (
+		<button
+			className="button"
+			onClick={async () => {
+				const picked = await host.pickProgram(title, value);
+				if (picked) onPick(picked);
+			}}
+		>
+			Browse…
+		</button>
+	);
+}
+
 function Preferences() {
 	const settings = store.use((state) => state.settings);
 	const [defaultShell, setDefaultShell] = useState('');
@@ -59,10 +73,11 @@ function Preferences() {
 		<Frame title="Preferences">
 			<div className="dialog-body">
 				<h3>Terminal</h3>
-				<label className="field-row">
+				<div className="field-row">
 					<span>Shell</span>
 					<input value={settings.terminalShell} placeholder={defaultShell} spellCheck={false} onChange={(event) => updateSettings({ terminalShell: event.target.value })} />
-				</label>
+					<BrowseProgram title="Choose a Shell" value={settings.terminalShell} onPick={(terminalShell) => updateSettings({ terminalShell })} />
+				</div>
 				<label className="field-row">
 					<span>Arguments</span>
 					<input value={settings.terminalArguments} placeholder={settings.terminalShell ? 'none' : 'the defaults for that shell'} spellCheck={false} onChange={(event) => updateSettings({ terminalArguments: event.target.value })} />
@@ -88,6 +103,14 @@ function Preferences() {
 					<input type="checkbox" checked={settings.formatOnBlur} onChange={(event) => updateSettings({ formatOnBlur: event.target.checked })} />
 					Format a file when the editor loses focus
 				</label>
+
+				<h3>Images</h3>
+				<div className="field-row">
+					<span>Image editor</span>
+					<input value={settings.imageEditor} placeholder="the system's default" spellCheck={false} onChange={(event) => updateSettings({ imageEditor: event.target.value })} />
+					<BrowseProgram title="Choose an Image Editor" value={settings.imageEditor} onPick={(imageEditor) => updateSettings({ imageEditor })} />
+				</div>
+				<p className="dim">The full path of the program that opens a mask image to edit, such as Krita or Photoshop.</p>
 
 				<h3>Canvas</h3>
 				<label className="check-row">

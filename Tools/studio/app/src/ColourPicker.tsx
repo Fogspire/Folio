@@ -110,6 +110,19 @@ export function ColourPicker({ value, alpha = true, disabled, title, onPreview, 
 	);
 }
 
+/** Where a popover goes: below its anchor, or above when there is no room, and kept inside the window. */
+export function placePopover(anchor: HTMLElement, popover: HTMLElement): { left: number; top: number } {
+	const box = popover.getBoundingClientRect();
+	const target = anchor.getBoundingClientRect();
+	const margin = 8;
+	let left = target.left;
+	let top = target.bottom + 6;
+	if (left + box.width > window.innerWidth - margin) left = target.right - box.width;
+	if (top + box.height > window.innerHeight - margin) top = target.top - box.height - 6;
+	const clampTo = (value: number, size: number, room: number) => Math.max(margin, Math.min(value, room - size - margin));
+	return { left: clampTo(left, box.width, window.innerWidth), top: clampTo(top, box.height, window.innerHeight) };
+}
+
 interface PopoverProps {
 	anchor: HTMLElement;
 	value: string;
@@ -142,17 +155,7 @@ function Popover({ anchor, value, alpha, onPreview, onClose, documentColours }: 
 		}
 	};
 
-	useLayoutEffect(() => {
-		const box = root.current!.getBoundingClientRect();
-		const target = anchor.getBoundingClientRect();
-		const margin = 8;
-		let left = target.left;
-		let top = target.bottom + 6;
-		if (left + box.width > window.innerWidth - margin) left = target.right - box.width;
-		if (top + box.height > window.innerHeight - margin) top = target.top - box.height - 6;
-		const clampTo = (value: number, size: number, room: number) => Math.max(margin, Math.min(value, room - size - margin));
-		setPosition({ left: clampTo(left, box.width, window.innerWidth), top: clampTo(top, box.height, window.innerHeight) });
-	}, [anchor]);
+	useLayoutEffect(() => setPosition(placePopover(anchor, root.current!)), [anchor]);
 
 	useEffect(() => {
 		let live = true;
@@ -313,7 +316,7 @@ function Plane({ colour, onChange }: { colour: Hsva; onChange: (colour: Hsva) =>
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 /** A surface dragged across with the pointer, reporting where as 0-1 each way, and nudged with the arrow keys. */
-function Drag({ className, style, label, onMove, onKey, children }: {
+export function Drag({ className, style, label, onMove, onKey, children }: {
 	className: string;
 	style?: React.CSSProperties;
 	label: string;

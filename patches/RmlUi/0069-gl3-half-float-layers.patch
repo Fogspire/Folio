@@ -1,0 +1,23 @@
+From: Folio
+Subject: [PATCH] GL3 layers are half float
+
+    A pushed layer holds linear values (0035). In 8 bits a dark colour has only a few levels, so
+    content drawn through a layer, a mask most visibly, posterises into coloured bands.
+
+diff --git a/Backends/RmlUi_Renderer_GL3.cpp b/Backends/RmlUi_Renderer_GL3.cpp
+--- a/Backends/RmlUi_Renderer_GL3.cpp
++++ b/Backends/RmlUi_Renderer_GL3.cpp
+@@ -665,7 +665,12 @@
+ 	constexpr GLint wrap_mode = GL_CLAMP_TO_BORDER; // GL_REPEAT GL_MIRRORED_REPEAT GL_CLAMP_TO_EDGE
+ #endif
+ 
+-	constexpr GLenum color_format = GL_RGBA8;   // GL_RGBA8 GL_SRGB8_ALPHA8 GL_RGBA16F
++#if defined(RMLUI_PLATFORM_EMSCRIPTEN) || defined(__ANDROID__)
++	constexpr GLenum color_format = GL_RGBA8;
++#else
++	// Half float: a pushed layer holds linear values, which 8 bits posterise into coloured bands in dark tones.
++	constexpr GLenum color_format = GL_RGBA16F;
++#endif
+ 	constexpr GLint min_mag_filter = GL_LINEAR; // GL_NEAREST
+ 	const Rml::Colourf border_color(0.f, 0.f);
+ 

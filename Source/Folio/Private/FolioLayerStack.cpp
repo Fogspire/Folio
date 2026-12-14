@@ -39,7 +39,7 @@ namespace
 		TEXT("folio.Layers.HalfFloat"), 2,
 		TEXT("Which layers are 16-bit float rather than 8-bit. 8 bits hold linear values, which band visibly in a ")
 		TEXT("soft, dark gradient such as a wide glow or shadow; float costs twice the memory. 0: none. 1: every ")
-		TEXT("layer. 2 (default): layers carrying glow, drop-shadow or a shader filter. Applies from the next allocation."));
+		TEXT("layer. 2 (default): layers carrying glow, drop-shadow, a shader filter or a mask. Applies from the next allocation."));
 
 	TAutoConsoleVariable<int32> CVarLayerPoolBudget(
 		TEXT("folio.Layers.PoolBudgetMB"), 128,
@@ -1001,7 +1001,7 @@ UTextureRenderTarget2D* FFolioLayerStack::DetachCurrent(const float BlurSigma,
 	const FIntPoint PushedClip = Layer.ClipSize;
 	const FIntPoint PushedOrigin = Layer.Origin;
 
-	Prepare(Layer, MarginFor(BlurSigma, Passes), OutOrigin != nullptr, !Passes.IsEmpty());
+	Prepare(Layer, MarginFor(BlurSigma, Passes), OutOrigin != nullptr, !Passes.IsEmpty() || Mask);
 	ResolveAndRecycle(Layer);
 
 	Folio::ApplyColourFilters(Layer.Target.Get(), Colour);
@@ -1078,7 +1078,7 @@ void FFolioLayerStack::CompositeDown(const bool bBlend, const float BlurSigma,
 	}
 	INC_DWORD_STAT(STAT_FolioLayersDrawn);
 
-	Prepare(Source, MarginFor(BlurSigma, Passes), /*bMayShrink*/ true, !Passes.IsEmpty());
+	Prepare(Source, MarginFor(BlurSigma, Passes), /*bMayShrink*/ true, !Passes.IsEmpty() || Mask);
 	ResolveAndRecycle(Source);
 
 	// Colour before blur, which is the order CSS gives and the order that matters: blurring a
@@ -1098,7 +1098,7 @@ void FFolioLayerStack::CompositeDown(const bool bBlend, const float BlurSigma,
 
 		if (SourceScale > 1 && Document.X > 0 && Document.Y > 0)
 		{
-			if (UTextureRenderTarget2D* Small = Obtain(Document, !Passes.IsEmpty()))
+			if (UTextureRenderTarget2D* Small = Obtain(Document, !Passes.IsEmpty() || Mask))
 			{
 				Folio::ResolveSupersample(Source.Target.Get(), Small, SourceScale);
 				Composited = Small;

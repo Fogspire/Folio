@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.4.1
+* A `mask-image` over a dark colour no longer breaks into coloured bands, in the engine or in Folio Studio
+
 ## 2.4.0
 * Folio Studio edits `mask-image` in **Properties**. You can drag a linear, radial or conic gradient's stops and centre, or turn the gradient into a PNG and paint it in your image editor. See [masks](docs/studio_reference.md#masks)
 

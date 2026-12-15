@@ -6,7 +6,7 @@ import { insertNear } from '../edit/commands';
 import { host } from '../host';
 import { basename, dirname, extension, join, stem } from '../paths';
 import { copyLibraryDocument, isLibraryDocument, openDocument, openFile, store } from '../session';
-import { GroupRow, useOpenGroups } from './groups';
+import { GroupRow, matches, SearchField, useOpenGroups } from './groups';
 
 /** A reference group only opens in Code: its `.rml` is a template, not a screen. */
 const GROUPS: { title: string; directory: string; hint: string; reference?: boolean }[] = [
@@ -53,13 +53,15 @@ function displayName(file: string): string {
 
 const OTHER = 'Other';
 
-function Palette() {
+function Palette({ query }: { query: string }) {
+	const snippets = SNIPPETS.filter((snippet) => matches(query, snippet.name, snippet.hint));
+	if (!snippets.length) return null;
 	return (
 		<section>
 			<h3>Elements</h3>
-			<p className="dim">Drag onto the canvas, or click to add to the selection.</p>
+			{!query && <p className="dim">Drag onto the canvas, or click to add to the selection.</p>}
 			<div className="palette">
-				{SNIPPETS.map((snippet) => (
+				{snippets.map((snippet) => (
 					<button
 						key={snippet.name}
 						className="palette-item"
@@ -98,6 +100,7 @@ export function LibraryPanel() {
 	const files = store.use((state) => state.libraryFiles);
 	const documentPath = store.use((state) => state.document);
 	const [name, setName] = useState('');
+	const [query, setQuery] = useState('');
 	const [recipeIndex, setRecipeIndex] = useState<RecipeIndex | null>(null);
 	const [open, toggle, reveal] = useOpenGroups('folio.studio.library.open');
 	const folioRoot = project?.folioRoot ?? null;
@@ -172,8 +175,20 @@ export function LibraryPanel() {
 	};
 
 
+	const needle = query.trim();
+	const recipeText = (file: string) => {
+		const entry = recipeIndex?.recipes.get(stem(file));
+		return [displayName(file), stem(file), entry?.group, entry?.description];
+	};
+	const sections = GROUPS.map((group) => ({
+		group,
+		entries: files.filter((file) => dirname(file).endsWith(group.directory) && matches(needle, ...(group.title === 'Recipes' ? recipeText(file) : [displayName(file), stem(file)]))),
+	})).filter(({ entries }) => entries.length);
+	const anyElement = SNIPPETS.some((snippet) => matches(needle, snippet.name, snippet.hint));
+
 	return (
 		<div className="panel library">
+			<SearchField value={query} onChange={setQuery} placeholder="Search elements, recipes and examples" />
 			{previewing && (
 				<form
 					className="library-use"
@@ -191,17 +206,15 @@ export function LibraryPanel() {
 					</div>
 				</form>
 			)}
-			<Palette />
-			{GROUPS.map((group) => {
-				const entries = files.filter((file) => dirname(file).endsWith(group.directory));
-				if (!entries.length) return null;
+			<Palette query={needle} />
+			{sections.map(({ group, entries }) => {
 				return (
 					<section key={group.title}>
 						<h3>{group.title}</h3>
-						<p className="dim">{group.hint}</p>
+						{!needle && <p className="dim">{group.hint}</p>}
 						{group.title === 'Recipes' && recipeIndex ? (
 							genres(recipeIndex, entries).map(([genre, files]) => {
-								const expanded = open.has(genre);
+								const expanded = !!needle || open.has(genre);
 								return (
 									<div key={genre}>
 										<GroupRow name={genre} count={files.length} open={expanded} toggle={toggle} />
@@ -215,6 +228,7 @@ export function LibraryPanel() {
 					</section>
 				);
 			})}
+			{needle && !anyElement && !sections.length && <p className="dim">Nothing matches.</p>}
 		</div>
 	);
 }

@@ -36,3 +36,25 @@ export function GroupRow({ name, count, open, toggle }: { name: string; count: n
 		</div>
 	);
 }
+
+/** True when every word of the query appears somewhere in the text. An empty query matches everything. */
+export function matches(query: string, ...text: (string | undefined)[]): boolean {
+	const haystack = text.join(' ').toLowerCase();
+	return query.toLowerCase().split(/\s+/).every((word) => haystack.includes(word));
+}
+
+/** A filter field pinned to the top of a scrolling panel. Escape clears it. */
+export function SearchField({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+	return (
+		<div className="panel-search">
+			<input
+				type="search"
+				value={value}
+				placeholder={placeholder}
+				spellCheck={false}
+				onChange={(event) => onChange(event.target.value)}
+				onKeyDown={(event) => { if (event.key === 'Escape' && value) { event.stopPropagation(); onChange(''); } }}
+			/>
+		</div>
+	);
+}

@@ -1033,7 +1033,25 @@ select {
 /* Library */
 
 .library {
-	padding: 10px 0;
+	padding: 0 0 10px;
+}
+
+/* Pinned above a panel's scrolling rows. */
+.panel-search {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding: 8px 8px 6px;
+	margin-bottom: 4px;
+	background: var(--bg-panel);
+}
+
+.panel-search input {
+	width: 100%;
+}
+
+.panel-note {
+	padding: 0 12px;
 }
 
 .library section {

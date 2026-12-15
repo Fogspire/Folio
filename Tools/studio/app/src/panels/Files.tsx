@@ -5,6 +5,7 @@ import { host } from '../host';
 import { basename, dirname, extension, join, relativeTo, stem } from '../paths';
 import { askBake, askBakeFolder, copyLibraryDocument, documentsIn, createFile, deleteFile, openDocument, openFile, renameFile, store } from '../session';
 import { isPackFile, openFolder, openPack } from '../sprites/session';
+import { matches, SearchField } from './groups';
 
 /** A file about to be made, waiting for its name. */
 interface Creating {
@@ -247,7 +248,12 @@ export function FilesPanel() {
 	const [collapsed, setCollapsed] = useState<Set<string>>(() => loadCollapsed(project?.root));
 	const [creating, setCreating] = useState<Creating | null>(null);
 	const [renaming, setRenaming] = useState<string | null>(null);
-	const tree = useMemo(() => (project ? buildTree(project.root, files) : null), [project, files]);
+	const [query, setQuery] = useState('');
+	const needle = query.trim();
+	const tree = useMemo(
+		() => (project ? buildTree(project.root, needle ? files.filter((file) => matches(needle, relativeTo(project.root, file))) : files) : null),
+		[project, files, needle],
+	);
 
 	useEffect(() => setCollapsed(loadCollapsed(project?.root)), [project?.root]);
 
@@ -277,8 +283,11 @@ export function FilesPanel() {
 	}
 	return (
 		<div className="panel tree" onContextMenu={onBackground}>
+			<SearchField value={query} onChange={setQuery} placeholder="Search files" />
 			{form}
-			<FolderRows folder={tree} depth={0} collapsed={collapsed} toggle={toggle} begin={begin} rename={rename} />
+			{/* While searching every folder holding a match shows open. */}
+			<FolderRows folder={tree} depth={0} collapsed={needle ? new Set() : collapsed} toggle={toggle} begin={begin} rename={rename} />
+			{needle && !tree.folders.size && !tree.files.length && <p className="dim panel-note">Nothing matches.</p>}
 		</div>
 	);
 }

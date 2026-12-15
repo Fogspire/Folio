@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.0
+* `uipreview --watch-shot out.png` runs without a window and takes the screenshot again each time you save. See [testing a document](docs/testing_a_document.md)
+* `scripts/shots.sh` renders many screens at once onto a contact sheet, and can diff them against an earlier render. See [screenshots of many screens](docs/testing_a_document.md#screenshots-of-many-screens)
+* **Show in Folder** in Folio Studio opens your default file manager when it isn't Explorer
+
 ## 2.4.1
 * A `mask-image` over a dark colour no longer breaks into coloured bands, in the engine or in Folio Studio
 

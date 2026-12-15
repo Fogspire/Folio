@@ -17,7 +17,9 @@ DocumentState CaptureDocumentState(Rml::Context* context, Rml::ElementDocument* 
 	if (!context || !document)
 		return state;
 
-	if (Rml::Element* focused = context->GetFocusElement())
+	// The document itself holding focus is the resting state the reloaded one starts in anyway.
+	Rml::Element* focused = context->GetFocusElement();
+	if (focused && focused != document)
 	{
 		state.focus_path = ComputeElementPath(focused);
 		state.focus_visible = focused->IsPseudoClassSet("focus-visible");

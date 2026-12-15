@@ -28,7 +28,12 @@ It is `bin/win64/uipreview.exe` in the Folio folder. The [download](download.md)
 
 # One picture per frame from the first, for an animation a single capture cannot show.
 ./bin/win64/uipreview.exe UI/screens/settings.rml --root . --filmstrip out/ --filmstrip-frames 30
+
+# Keep running without a window, and take the picture again each time you save.
+./bin/win64/uipreview.exe UI/screens/settings.rml --root . --watch-shot out.png
 ```
+
+`--watch-shot` prints `shot out.png n=3 errors=0 warnings=1` after each picture, so a script or an agent can edit a file, wait for the line and look at the result. It takes the same flags as `--screenshot`, such as `--theme` and `--size`. It can't be combined with `--keys`, `--filmstrip` or the reports, because those render once and exit.
 
 To follow game data over time, give the filmstrip `--filmstrip-data frames.json`. It is a JSON array with one entry per frame, or `null` where nothing changes. Each entry names data models and the values to write into them before that frame, as the game would. Values you leave out keep what they had. `"@themes"` turns themes on and off, and `"@text-scale"` sets the text scale:
 
@@ -43,6 +48,50 @@ To follow game data over time, give the filmstrip `--filmstrip-data frames.json`
 To compare two screenshots pixel for pixel, take both with `--no-font-cache`. The glyph cache holds glyphs from the documents you opened before and packs them in a different order from one run to the next. A few text pixels can then differ by a level.
 
 **[Folio Studio](studio.md)** draws with the same renderer and shows which rule set each property.
+
+## Screenshots of many screens
+
+`scripts/shots.sh` renders a set of screens in parallel and puts them all on one contact sheet:
+
+```bash
+./scripts/shots.sh "UI/screens/*.rml" --root .
+```
+
+The pictures go to `Saved/FolioShots/latest/<screen>/<variant>.png`. `contact.png` beside them shows them all in one image, and `index.html` shows them with each screen's warnings. The contact sheet needs Pillow (`pip install pillow`). Without it you still get the pictures and the page.
+
+To see what a change did, render before it, then diff against that render:
+
+```bash
+./scripts/shots.sh "UI/screens/*.rml" --root . --out Saved/FolioShots/before
+# ...change something...
+./scripts/shots.sh "UI/screens/*.rml" --root . --baseline Saved/FolioShots/before
+```
+
+Each changed shot is listed with the share of pixels that moved and the box they are in. `contact_changed.png` shows only those shots, as before, after and a heat map. `--fail-on-change` exits 6 if anything changed, and `--strict` exits 5 if any shot warns.
+
+`--watch` renders the set again when you save a file under the root.
+
+For states, themes and sizes, write a manifest and pass `--manifest UI/shots.json`. Paths in it are relative to `root`, which is relative to the manifest:
+
+```json
+{
+  "root": "..",
+  "size": "1920x1080",
+  "variants": {
+    "default": [],
+    "gamepad": ["--input-device", "gamepad"],
+    "big-text": ["--text-scale", "1.5"]
+  },
+  "screens": [
+    "UI/screens/*.rml",
+    {"name": "settings-audio", "document": "UI/screens/settings.rml", "keys": "down,down,enter", "variants": ["default"]}
+  ]
+}
+```
+
+Each screen is rendered once per variant. A screen can set `keys` to take its picture after that input, `data` for a mock data file, `size`, its own `args`, and `variants` to use only some of them. `--only "settings*/*"` renders the shots whose `screen/variant` matches. Flags after `--` go to every run.
+
+If a shot reads as changed when nothing was edited, it is usually a text pixel off by one level from the glyph cache. Raise `--tolerance`, or pass `--exact`, which renders without the cache and is slower.
 
 ## The checks
 

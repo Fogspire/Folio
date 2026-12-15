@@ -50,8 +50,9 @@ public:
 	void Advance(double time_seconds);
 	/** Asks for another frame when a shader filter that reads the time was drawn. */
 	void KeepAnimatedFiltersDrawing();
-	/** Reloads whatever the changed files call for. Paths are absolute, lowercased, forward slashed. */
-	void HandleFileChanges(const std::vector<std::string>& changed);
+	/** Reloads whatever the changed files call for, and says whether any did. Paths are absolute,
+	    lowercased, forward slashed. */
+	bool HandleFileChanges(const std::vector<std::string>& changed);
 	/** Resizes the context and rescales it to match, which is what makes a resized window behave
 	    like a resized game window. */
 	void ApplyViewportSize(int width, int height);
@@ -123,6 +124,10 @@ private:
 	void RebuildDocument();
 
 	int RunInteractive();
+	/** Hidden, on the fixed capture step: settles, captures, then waits for the next change. */
+	int RunWatchShot();
+	/** Settles the document and writes --watch-shot, reporting the result on stdout. */
+	void WriteWatchShot(int count);
 	int RunOneShot();
 	/** Captures every frame from the document's first, leaving the last one unswapped so a
 	    --screenshot after it is the frame the filmstrip ends on. */

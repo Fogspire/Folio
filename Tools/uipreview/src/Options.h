@@ -53,6 +53,9 @@ struct Options {
 	std::string keys;
 	std::string shot_each;
 	std::string screenshot;
+	/** Written again after every reload the watcher triggers, with a line on stdout naming it, so a
+	    script or an agent can edit, save and read the picture without relaunching anything. */
+	std::string watch_shot;
 	/** `selector=out.png` per element to render alone, on nothing, and write with alpha. Repeatable,
 	    so one baker document produces a whole set in one run. */
 	std::vector<std::string> bakes;

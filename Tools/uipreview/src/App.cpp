@@ -39,6 +39,9 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Debugger.h>
 
+#include <chrono>
+#include <thread>
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -162,7 +165,7 @@ bool App::Initialise()
 	// A run that renders a fixed number of frames and exits has nothing to show anyone, and a
 	// window that appears for a moment steals focus from whatever the person running the harness
 	// is actually doing. IsOneShot covers every such mode, so a new one cannot be forgotten here.
-	backend_options.visible = !options.IsOneShot();
+	backend_options.visible = !options.IsOneShot() && options.watch_shot.empty();
 	backend_options.vsync = backend_options.visible;
 	backend_options.resizable = backend_options.visible;
 
@@ -288,7 +291,7 @@ bool App::Initialise()
 
 	// Initialising the debugger adds its beacon element to the context, which shows up as a
 	// warning marker in captured images. Keep it out of an unattended capture entirely.
-	if (options.debug || (!options.IsOneShot() && !options.host_driven))
+	if (options.debug || (!options.IsOneShot() && options.watch_shot.empty() && !options.host_driven))
 	{
 		Rml::Debugger::Initialise(context);
 		Rml::Debugger::SetVisible(options.debug);
@@ -856,7 +859,9 @@ void App::ApplyViewportSize(int width, int height)
 
 int App::Run()
 {
-	const int result = options.IsOneShot() ? RunOneShot() : RunInteractive();
+	const int result = options.IsOneShot() ? RunOneShot()
+		: !options.watch_shot.empty() ? RunWatchShot()
+		: RunInteractive();
 
 	// After the run, so the counts reflect what the document actually asked for rather than what
 	// was registered.
@@ -1267,7 +1272,7 @@ int App::RunOneShot()
 	return 0;
 }
 
-void App::HandleFileChanges(const std::vector<std::string>& changed)
+bool App::HandleFileChanges(const std::vector<std::string>& changed)
 {
 	// The set of files RmlUi actually opened is the dependency list: the document, every
 	// imported stylesheet, every font and texture. Deriving it this way means no @import
@@ -1327,7 +1332,7 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 	}
 
 	if (!rebuild_document && !reload_styles && !reload_data && !reload_textures && !reload_machines)
-		return;
+		return false;
 
 	diagnostics.Reset();
 
@@ -1371,6 +1376,7 @@ void App::HandleFileChanges(const std::vector<std::string>& changed)
 	}
 
 	diagnostics.PrintSummary(diagnostics.Relative(document_path));
+	return true;
 }
 
 void App::RebuildDocument()
@@ -1451,6 +1457,52 @@ int App::RunInteractive()
 		// Interactive mode follows wall time rather than the fixed capture step.
 		StepLive(Backend::GetTime());
 		Backend::SwapBuffers();
+	}
+	WriteAssetsWanted();
+	return 0;
+}
+
+void App::WriteWatchShot(int count)
+{
+	PumpFrames(options.frames);
+	const bool written = CaptureTo(options.watch_shot);
+	Backend::SwapBuffers();
+
+	std::printf("shot %s n=%d errors=%d warnings=%d%s\n", options.watch_shot.c_str(), count,
+		diagnostics.ErrorCount(), diagnostics.WarningCount(), written ? "" : " failed");
+	std::fflush(stdout);
+}
+
+int App::RunWatchShot()
+{
+	FileWatcher watcher;
+	if (!watcher.Start(root))
+	{
+		diagnostics.Report(Severity::Error, "E-WATCH", "could not watch " + diagnostics.Relative(root));
+		return 4;
+	}
+
+	diagnostics.PrintSummary(diagnostics.Relative(document_path));
+	int count = 1;
+	WriteWatchShot(count);
+
+	while (Backend::ProcessEvents(context))
+	{
+		std::vector<std::string> changed = watcher.Drain();
+		if (changed.empty())
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			continue;
+		}
+
+		// An editor saves in several writes, and a save-all touches several files: take them as one change.
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		for (std::string& path : watcher.Drain())
+			changed.push_back(std::move(path));
+
+		// The shot is not a dependency, so writing it inside the root does not trigger another.
+		if (HandleFileChanges(changed))
+			WriteWatchShot(++count);
 	}
 	WriteAssetsWanted();
 	return 0;

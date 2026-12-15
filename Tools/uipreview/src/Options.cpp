@@ -73,6 +73,8 @@ void PrintUsage(std::FILE* stream)
 		"Capture\n"
 		"  --screenshot <FILE>   Render to a PNG and exit\n"
 		"  --shot-each <DIR>     With --keys, write a PNG after each input\n"
+		"  --watch-shot <FILE>   Stay running without a window, and rewrite the PNG each time a\n"
+		"                        file the document uses is saved. Prints 'shot <FILE> ...' per write\n"
 		"  --filmstrip <DIR>     Write one PNG per frame from the document's first, with a\n"
 		"                        filmstrip.json naming them. Captures an animation over time\n"
 		"                        rather than the state it settles into\n"
@@ -488,6 +490,11 @@ ParseResult ParseCommandLine(int argc, char** argv, Options& o, std::string& err
 				return ParseResult::Error;
 			}
 		}
+		else if (arg == "--watch-shot")
+		{
+			if (!TakeValue(argc, argv, i, "--watch-shot", o.watch_shot, error))
+				return ParseResult::Error;
+		}
 		else if (arg == "--screenshot")
 		{
 			if (!TakeValue(argc, argv, i, "--screenshot", o.screenshot, error))
@@ -562,6 +569,18 @@ ParseResult ParseCommandLine(int argc, char** argv, Options& o, std::string& err
 	if (!o.filmstrip.empty() && o.dt_ms <= 0.0)
 	{
 		error = "--filmstrip needs --dt above zero, or every frame is the same instant";
+		return ParseResult::Error;
+	}
+
+	if (!o.watch_shot.empty() && o.IsOneShot())
+	{
+		error = "--watch-shot keeps running, so it cannot be combined with a mode that renders once and exits";
+		return ParseResult::Error;
+	}
+
+	if (!o.watch_shot.empty() && !o.watch)
+	{
+		error = "--watch-shot needs the watcher, so it cannot be combined with --no-watch";
 		return ParseResult::Error;
 	}
 

@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme, net, protocol, shell } from 'electron';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -48,6 +48,41 @@ function argument(name: string): string | undefined {
 
 function forward(value: string): string {
 	return value.split(path.sep).join('/');
+}
+
+let folderOpener: string | null | undefined;
+
+/** The program Windows opens folders with, or null when that is Explorer. */
+function replacementFileManager(): string | null {
+	if (folderOpener !== undefined) return folderOpener;
+	folderOpener = null;
+	if (process.platform !== 'win32') return folderOpener;
+	try {
+		const output = execFileSync('reg', ['query', 'HKCR\\Directory\\shell\\open\\command', '/ve'], { encoding: 'utf8', windowsHide: true });
+		const command = output.split('REG_', 2)[1] ?? '';
+		if (command && !/explorer\.exe/i.test(command)) folderOpener = command;
+	} catch {
+		// No open command of its own: folders go to Explorer.
+	}
+	return folderOpener;
+}
+
+/**
+ * Shows a file in its folder. Electron always reveals in Explorer, so when another file manager
+ * is the default, the folder goes to it through the default verb instead, without the selection.
+ */
+function revealInFolder(target: string): void {
+	if (!replacementFileManager()) {
+		shell.showItemInFolder(target);
+		return;
+	}
+	const folder = fs.existsSync(target) && fs.statSync(target).isDirectory() ? target : path.dirname(target);
+	spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${folder}"`], {
+		detached: true,
+		stdio: 'ignore',
+		windowsHide: true,
+		windowsVerbatimArguments: true,
+	}).unref();
 }
 
 function isInside(directory: string, target: string): boolean {
@@ -497,7 +532,7 @@ function registerIpc() {
 
 	ipcMain.handle('exists', (_event, target: string) => fs.existsSync(assertAllowed(target)));
 	ipcMain.handle('watch', (_event, directory: string) => watchDirectory(assertAllowed(directory)));
-	ipcMain.handle('reveal', (_event, target: string) => shell.showItemInFolder(assertAllowed(target)));
+	ipcMain.handle('reveal', (_event, target: string) => revealInFolder(assertAllowed(target)));
 	ipcMain.handle('check-updates', () => checkForUpdates(studioDir, app.getVersion()));
 
 	// A layout is saved wherever the person says, and the ones kept in the default place are listed in the menu.
@@ -580,7 +615,7 @@ function registerIpc() {
 		const resolved = path.resolve(target);
 		if (!savedFiles.has(resolved) && !(project && isInside(project.root, resolved))) return 'not a file Studio saved';
 		if (how === 'reveal') {
-			shell.showItemInFolder(resolved);
+			revealInFolder(resolved);
 			return '';
 		}
 		return shell.openPath(resolved);

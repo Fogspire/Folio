@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0
+* Folio Studio searches the project's files with **Search** (Ctrl+Shift+F), including changes you haven't saved. See [Studio reference](docs/studio_reference.md#panels)
+* `box-shadow` draws in Folio Studio again. 2.5.1 stopped it drawing there, but not in the engine
+* Clicking a stylesheet problem in Folio Studio's **Problems** opens that stylesheet at the line, rather than the document
+* Group headings in Folio Studio's **Library** and **Docs** lists are bold, with their items indented under them
+
 ## 2.5.1
 * A `mask-image` over a dark colour no longer breaks into coloured bands in Folio Studio. 2.4.1 fixed it in the engine and uipreview, but not in Studio.
 

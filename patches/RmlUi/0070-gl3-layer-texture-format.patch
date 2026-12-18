@@ -1,0 +1,49 @@
+From: Folio
+Subject: [PATCH] GL3 saves a layer into a texture of its own format
+
+    GLES and WebGL copy colour only between formats of one kind, so with half float layers (0069)
+    SaveLayerAsTexture failed in WebGL and every box-shadow drew nothing. Removable with 0069.
+
+diff --git a/Backends/RmlUi_Renderer_GL3.cpp b/Backends/RmlUi_Renderer_GL3.cpp
+--- a/Backends/RmlUi_Renderer_GL3.cpp
++++ b/Backends/RmlUi_Renderer_GL3.cpp
+@@ -857,6 +857,30 @@
+ 		glDeleteShader(id);
+ }
+ 
++// A texture in a layer's own format, since GLES and WebGL copy and blit colour only between formats of one kind:
++// a half float layer cannot land in an 8-bit texture.
++static GLuint CreateLayerTexture(Rml::Vector2i dimensions)
++{
++	const GLenum format = LayerColorFormat();
++	if (format == GL_RGBA8)
++		return CreateTexture({}, dimensions, false);
++
++	GLuint texture_id = 0;
++	glGenTextures(1, &texture_id);
++	if (texture_id == 0)
++		return 0;
++
++	glBindTexture(GL_TEXTURE_2D, texture_id);
++	glTexImage2D(GL_TEXTURE_2D, 0, format, dimensions.x, dimensions.y, 0, GL_RGBA, GL_FLOAT, nullptr);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
++	glBindTexture(GL_TEXTURE_2D, 0);
++
++	return texture_id;
++}
++
+ } // namespace Gfx
+ 
+ RenderInterface_GL3::RenderInterface_GL3()
+@@ -2095,7 +2119,7 @@
+ 	const Rml::Rectanglei bounds = scissor_state;
+ 
+ 	// Holds a layer's contents, which are already in the layer's own space.
+-	GLuint render_texture = Gfx::CreateTexture({}, bounds.Size(), false);
++	GLuint render_texture = Gfx::CreateLayerTexture(bounds.Size());
+ 	if (render_texture == 0)
+ 	{
+ 		Rml::Log::Message(Rml::Log::LT_ERROR, "Failed to create render texture.");

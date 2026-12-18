@@ -130,8 +130,9 @@ void Diagnostics::FromRmlUi(Rml::Log::Type type, const std::string& message)
 
 	// Log::ParseError prefixes "<file>:<line>: ", so try that first.
 	static const std::regex prefix_pattern(R"(^(.+?):(\d+): (.*)$)", std::regex::optimize);
-	// Most warnings instead append "at <file>:<line>" or "declared at <file>:<line>".
-	static const std::regex suffix_pattern(R"(\bat ([^\s:]+(?::[^\s:]*)?[^\s:]*):(\d+)\.?$)", std::regex::optimize);
+	// Most warnings instead name the place mid-sentence: "at <file>:<line>", "At <file>:<line>" or
+	// "in <file>: <line>". The last one wins, since a quoted declaration earlier in the message can contain anything.
+	static const std::regex place_pattern(R"(\b(?:at|At|in) ((?:[A-Za-z]:)?[^\s:']+): ?(\d+)\b)", std::regex::optimize);
 
 	std::smatch match;
 	if (std::regex_match(text, match, prefix_pattern))
@@ -140,10 +141,13 @@ void Diagnostics::FromRmlUi(Rml::Log::Type type, const std::string& message)
 		line = std::atoi(match[2].str().c_str());
 		text = match[3].str();
 	}
-	else if (std::regex_search(text, match, suffix_pattern))
+	else
 	{
-		file = match[1].str();
-		line = std::atoi(match[2].str().c_str());
+		for (std::sregex_iterator it(text.begin(), text.end(), place_pattern), end; it != end; ++it)
+		{
+			file = (*it)[1].str();
+			line = std::atoi((*it)[2].str().c_str());
+		}
 	}
 
 	Report(severity, ClassifyRmlUi(type, message), text, file, line);

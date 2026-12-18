@@ -7,6 +7,7 @@ import { host } from './host';
 import { commandForKey, commandInfo, comboOf, keysFor, toAccelerator } from './keys';
 import { formatActiveFile } from './lang/editor';
 import { monaco } from './monaco';
+import { FOCUS_SEARCH } from './panels/Search';
 import {
 	answerDialog, askBake, askExportAnimation, canvasScale, checkFlashing, checkForUpdatesNow, findNode, openFile, openProject, pickProject, quit, rebuildAndRestart, revertAll, saveAll, select, setEditing, setMode, setZoom, store, toggleTimeline, toggleUpdateCheck,
 } from './session';
@@ -105,6 +106,15 @@ function zoomBy(factor: number) {
 	setZoom((zoom === 'fit' ? canvasScale.value : zoom) * factor);
 }
 
+/** Opens Search with the editor's selection as the query, when it is one line. */
+function searchProjectFiles(editor: ReturnType<typeof focusedEditor>) {
+	const selection = editor?.getSelection();
+	const selected = selection && !selection.isEmpty() ? editor!.getModel()?.getValueInRange(selection) ?? null : null;
+	showPanel('search');
+	// After the panel has mounted, since it may have been closed.
+	window.setTimeout(() => window.dispatchEvent(new CustomEvent(FOCUS_SEARCH, { detail: selected && !selected.includes('\n') ? selected : null })));
+}
+
 /** Runs a command by name. The menu bar, the context menus and the keyboard all end up here. */
 export function runCommand(command: string, argument?: string) {
 	const { selection } = store.get();
@@ -113,6 +123,7 @@ export function runCommand(command: string, argument?: string) {
 	// With the caret in text, the clipboard and undo commands mean the text.
 	const native = editor || field;
 
+	if (command === 'panel:search') return searchProjectFiles(editor);
 	if (command.startsWith('panel:')) return showPanel(command.slice('panel:'.length));
 
 	switch (command) {

@@ -7,6 +7,7 @@ Every panel, mouse action, shortcut and setting in [Folio Studio](studio.md).
 ## Panels
 
 - **Files** lists the project's documents. Click an `.rml` to put it on the canvas, or an image or font to look at it. Right-click a folder for a new document, a new document from a recipe, or a new stylesheet, and a file to rename, move or delete it. **Rename or Move** also updates the paths that name the file. See [renaming art](images.md#renaming-art).
+- **Search** (Ctrl+Shift+F) finds text in the project's files, including changes you haven't saved. **Aa** matches case, **ab** matches whole words and **.\*** takes a regular expression. Click a result to open it in **Code** at that line. With text selected in **Code**, Ctrl+Shift+F searches for it.
 - **Properties** edits styles, classes, attributes and text. Each value shows the rule it comes from; click the rule to open it in **Code**.
 - **Library** has elements to drag onto the canvas, and recipes to start a new screen from. Click a recipe to preview it, then **Use** to copy it into `UI/screens/` and open the copy.
 - **Sprites** packs a folder of pixel-art frames into an atlas and its `@spritesheet`. See [pack sprites](#pack-sprites).
@@ -38,6 +39,7 @@ Every document you open stays open as a tab over the canvas and in **Code**. Cli
 | Ctrl+wheel, Ctrl+=, Ctrl+- | Zooms the canvas. |
 | Middle-drag | Pans the canvas. |
 | Ctrl+0, Ctrl+1 | Fits the canvas in view, or shows it at actual size. |
+| Ctrl+Shift+F | Searches the project's files. See **Search** under [panels](#panels). |
 | Ctrl+T | Goes to a file by name. Type any part of it, such as `alti` for `altitude.rml`, pick with Up and Down, and press Enter. Tab completes the chosen name. |
 | Ctrl+Z | Undoes the last edit from anywhere outside a text editor. |
 | Ctrl+S | Saves. |

@@ -15,6 +15,7 @@
 	--text-dim: #858585;
 	--text-faint: #5e5e5e;
 	--accent: #7d9bb8;
+	--accent-wash: #7d9bb855;
 	--error: #c77878;
 	--warning: #c2b577;
 	--mono: 'Roboto Mono', Consolas, Menlo, monospace;
@@ -3119,4 +3120,97 @@ select {
 .library .group-rows .tree-row,
 .docs-list .tree-row.in-group {
 	padding-left: 24px;
+}
+
+/* Search */
+
+.search-bar {
+	display: flex;
+	gap: 2px;
+	align-items: center;
+}
+
+.search-bar input {
+	flex: 1;
+	min-width: 0;
+	margin-right: 4px;
+}
+
+.search-toggle {
+	flex: none;
+	width: 24px;
+	height: 22px;
+	font: 11px var(--mono);
+	color: var(--text-faint);
+	background: none;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+.search-toggle:hover {
+	color: var(--text);
+	background: var(--bg-hover);
+}
+
+.search-toggle.active {
+	color: #f0f0f0;
+	background: var(--bg-selected);
+	border-color: var(--accent);
+}
+
+.search-summary {
+	margin-bottom: 4px;
+	color: var(--text-dim);
+}
+
+.search-summary.error {
+	color: var(--error);
+}
+
+.search-file {
+	padding-left: 6px;
+}
+
+.search-name {
+	color: var(--text);
+	font-weight: 600;
+}
+
+.search-folder {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--text-faint);
+}
+
+.search-file .count {
+	color: var(--text-faint);
+	font-variant-numeric: tabular-nums;
+}
+
+.search-hit {
+	padding-left: 24px;
+	font: 11.5px var(--mono);
+	color: var(--text-dim);
+}
+
+.search-line {
+	flex: none;
+	min-width: 28px;
+	text-align: right;
+	padding-right: 6px;
+	color: var(--text-faint);
+	font-variant-numeric: tabular-nums;
+}
+
+.search-preview {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: pre;
+}
+
+.search-preview mark {
+	color: #f0f0f0;
+	background: var(--accent-wash);
+	border-radius: 2px;
 }

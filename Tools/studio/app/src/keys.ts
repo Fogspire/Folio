@@ -55,6 +55,7 @@ export const COMMANDS: CommandInfo[] = [
 	command('View', 'panel:code', 'Show Code', 'app'),
 	command('View', 'panel:files', 'Show Files', 'app'),
 	command('View', 'panel:library', 'Show Library', 'app'),
+	command('View', 'panel:search', 'Search Project Files', 'app', 'Ctrl+Shift+F'),
 	command('View', 'panel:outline', 'Show Outline', 'app'),
 	command('View', 'panel:inspector', 'Show Properties', 'app'),
 	command('View', 'panel:data', 'Show Data', 'app'),

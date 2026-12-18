@@ -397,7 +397,7 @@ function buildMenu() {
 		{
 			label: 'View',
 			submenu: [
-				...['Canvas', 'Code', 'Files', 'Library', 'Sprites', 'Outline', 'Properties', 'Data', 'Problems', 'Activity', 'Screen Reader', 'Docs', 'Terminal']
+				...['Canvas', 'Code', 'Files', 'Search', 'Library', 'Sprites', 'Outline', 'Properties', 'Data', 'Problems', 'Activity', 'Screen Reader', 'Docs', 'Terminal']
 					.map((label) => item(label, 'panel:' + (PANEL_IDS[label] ?? label.toLowerCase()))),
 				separator,
 				item('Messages', 'show-messages'),

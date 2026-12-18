@@ -17,6 +17,7 @@ import { MachinePanel } from './panels/Machine';
 import { OutlinePanel } from './panels/Outline';
 import { ProblemsPanel } from './panels/Problems';
 import { ScreenReaderPanel } from './panels/ScreenReader';
+import { SearchPanel } from './panels/Search';
 import { SpritesPanel } from './panels/Sprites';
 import { TerminalPanel } from './panels/Terminal';
 import { basename } from './paths';
@@ -35,6 +36,7 @@ const components = {
 	outline: OutlinePanel,
 	problems: ProblemsPanel,
 	reader: ScreenReaderPanel,
+	search: SearchPanel,
 	sprites: SpritesPanel,
 	terminal: TerminalPanel,
 };

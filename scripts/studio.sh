@@ -188,6 +188,9 @@ run_tests() {
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/shell/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/activity/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/sprites/UI/screens/test.rml"
+	mkdir -p "$scratch/search/UI/screens"
+	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/search/UI/screens/test.rml"
+	printf '.panel\n{\n\tbox-shadow: #00000080 0 6dp 24dp 0;\n\tBox-Shadow: none;\n}\n' > "$scratch/search/UI/screens/search_test.rcss"
 	mkdir -p "$scratch/assets/UI/screens"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/assets/UI/screens/test.rml"
 	cp "$repo_root/rcss/recipes/main_menu.rml" "$scratch/colour/UI/screens/test.rml"
@@ -216,6 +219,8 @@ run_tests() {
 	run_scripted activity "$scratch/activity" UI/screens/test.rml
 	echo "Sprites"
 	run_scripted sprites "$scratch/sprites" UI/screens/test.rml
+	echo "Search"
+	run_scripted search "$scratch/search" UI/screens/test.rml
 	echo "Renaming files and sprites"
 	run_scripted assets "$scratch/assets" UI/screens/test.rml
 	echo "Player settings and accessibility"

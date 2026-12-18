@@ -757,6 +757,67 @@ export async function documentsUsingMachine(machine: string): Promise<string[]> 
 	return found;
 }
 
+export interface SearchOptions {
+	caseSensitive: boolean;
+	wholeWord: boolean;
+	regex: boolean;
+}
+
+export interface SearchHit {
+	line: number;
+	/** 1-based, as the editor counts. */
+	column: number;
+	length: number;
+	text: string;
+}
+
+export interface SearchResult {
+	files: { file: string; hits: SearchHit[] }[];
+	/** Set when the search stopped at the limit rather than at the last file. */
+	truncated: boolean;
+}
+
+/** The pattern a search runs, or null for a regular expression that does not compile. */
+export function searchPattern(query: string, options: SearchOptions): RegExp | null {
+	let source = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	if (options.wholeWord) source = `\\b(?:${source})\\b`;
+	try {
+		return new RegExp(source, options.caseSensitive ? 'g' : 'gi');
+	} catch {
+		return null;
+	}
+}
+
+/** Searches the project's text files line by line, reading unsaved edits rather than the files on disk. */
+export async function searchProject(pattern: RegExp, limit = 2000): Promise<SearchResult> {
+	const result: SearchResult = { files: [], truncated: false };
+	let count = 0;
+	for (const file of store.get().projectFiles) {
+		if (!TEXT_EXTENSIONS.has(extension(file))) continue;
+		const text = models.get(key(file))?.getValue() ?? new TextDecoder().decode((await host.readFile(file)) ?? new Uint8Array());
+		const hits: SearchHit[] = [];
+		text.split(/\r?\n/).forEach((line, index) => {
+			pattern.lastIndex = 0;
+			for (let match = pattern.exec(line); match; match = pattern.exec(line)) {
+				// A pattern that can match nothing, such as a*, would otherwise match at the same place forever.
+				if (!match[0].length) {
+					pattern.lastIndex++;
+					continue;
+				}
+				hits.push({ line: index + 1, column: match.index + 1, length: match[0].length, text: line });
+			}
+		});
+		if (!hits.length) continue;
+		result.files.push({ file, hits: hits.slice(0, limit - count) });
+		count += hits.length;
+		if (count >= limit) {
+			result.truncated = true;
+			break;
+		}
+	}
+	return result;
+}
+
 /** The stylesheets whose @spritesheet takes its image from this file, by file name. */
 async function spritesheetsUsing(image: string): Promise<string[]> {
 	const name = basename(image).toLowerCase();

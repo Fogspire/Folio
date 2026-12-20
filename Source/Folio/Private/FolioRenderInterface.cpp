@@ -1610,7 +1610,9 @@ void FFolioRenderInterface::SetTransform(const Rml::Matrix4f* Transform)
 	// rotateX or rotateY under a perspective make w vary from point to point, which no affine transform can
 	// express; ProjectGeometry does those per vertex instead.
 	const Rml::Matrix4f& M = *Transform;
-	bProjective = FMath::Abs(M[0][3]) > UE_KINDA_SMALL_NUMBER || FMath::Abs(M[1][3]) > UE_KINDA_SMALL_NUMBER;
+	// These are per pixel, a few degrees under a deep perspective is around 5e-5, and that still adds up across a screen.
+	constexpr float MinWPerPixel = 1.0e-7f;
+	bProjective = FMath::Abs(M[0][3]) > MinWPerPixel || FMath::Abs(M[1][3]) > MinWPerPixel;
 	if (bProjective)
 	{
 		ProjectiveMatrix = M;

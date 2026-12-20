@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.6.1
 * Folio Studio's **Code** shows a colour swatch for colours inside a function, such as `filter: glow(#5636b1b6 6dp 4)` or `linear-gradient(...)`. Picking a colour there writes the hex Folio reads
 * A `<text>` with `reveal` follows its parent's `opacity` and `color` while it types. It stayed invisible until the reveal finished if the parent was fading in from 0
 

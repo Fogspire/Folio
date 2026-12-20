@@ -8,6 +8,7 @@ import { inferSchema, Schema } from '../data/schema';
 import { definedSprites, renameSprites, SpriteSpan, spriteSpans } from '../edit/assets';
 import { findRules, Range } from '../edit/rcss';
 import { parseRml } from '../edit/rml';
+import { formatHex } from '../colour';
 import { monaco } from '../monaco';
 import { basename, extension, isUnder, join, relativeTo } from '../paths';
 import { documentRootPath, getModel, peekModel, resolveSourcePath, store } from '../session';
@@ -15,6 +16,7 @@ import { NAME_PATTERN } from '../sprites/pack';
 import { packsWriting } from '../sprites/session';
 import { checkRcss, checkRml, Finding } from './check';
 import { complete, hover, Item, ItemKind, signature, Sources } from './complete';
+import { colourSpans } from './colours';
 import { classify } from './context';
 import { formatEdits, formatModel, toMonacoEdits } from './formatting';
 
@@ -234,6 +236,15 @@ function registerProviders(language: Language) {
 			const found = hover(text, model.getOffsetAt(position), language, sources);
 			return found ? { range: toRange(model, found.range.from, found.range.to), contents: [{ value: found.markdown }] } : null;
 		},
+	});
+
+	// Monaco's own detector misses a colour inside a function and reads alpha as 0-1, where RCSS has 0-255.
+	monaco.languages.registerColorProvider(language, {
+		provideDocumentColors: (model) => colourSpans(model.getValue(), language).map((span) => ({
+			range: toRange(model, span.from, span.to),
+			color: { red: span.colour.r, green: span.colour.g, blue: span.colour.b, alpha: span.colour.a },
+		})),
+		provideColorPresentations: (_model, { color }) => [{ label: formatHex({ r: color.red, g: color.green, b: color.blue, a: color.alpha }) }],
 	});
 
 	monaco.languages.registerDocumentFormattingEditProvider(language, {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { coloursIn } from '../colour';
 import { ColourPicker } from '../ColourPicker';
 import { MaskButton } from '../MaskEditor';
@@ -11,6 +11,7 @@ import {
 import { Inspection, RuleProperty } from '../engine';
 import { linkedSheets } from '../lang/editor';
 import { basename } from '../paths';
+import { matches, SearchField } from './groups';
 import { resolveSourcePath, revealSource, setWriteTarget, store } from '../session';
 
 interface Field {
@@ -152,6 +153,11 @@ function resolve(inspection: Inspection, field: Field): Resolved {
 	const first = sources.find(Boolean) ?? null;
 	if (!first) return { value: '', computed, origin: null };
 	return { value: format(field, names.map((name, index) => sources[index]?.value ?? inspection.computed[name] ?? '')), computed, origin: first };
+}
+
+/** Whether a property row answers a search, by its name, its label or the value set on it. */
+function fieldMatches(inspection: Inspection, field: Field, query: string): boolean {
+	return matches(query, field.name, field.label, ...(field.longhands ?? []), resolve(inspection, field).value);
 }
 
 /** The colours the open document and the stylesheets it links already use, most used first. */
@@ -331,12 +337,13 @@ function Classes({ inspection, editable }: { inspection: Inspection; editable: b
 	);
 }
 
-function Attributes({ inspection, editable }: { inspection: Inspection; editable: boolean }) {
-	const entries = Object.entries(inspection.attributes).filter(([name]) => name !== 'id' && name !== 'class' && name !== 'style');
+function Attributes({ inspection, editable, query }: { inspection: Inspection; editable: boolean; query: string }) {
+	const entries = Object.entries(inspection.attributes).filter(([name, value]) => name !== 'id' && name !== 'class' && name !== 'style' && matches(query, name, value));
 	const [name, setName] = useState('');
 	// Read so the suggestions follow the models as they load and change.
 	dataStore.use((state) => state.models);
 	const bindings = knownBindings();
+	if (query && !entries.length) return null;
 
 	return (
 		<section>
@@ -359,7 +366,7 @@ function Attributes({ inspection, editable }: { inspection: Inspection; editable
 					{editable && <button className="origin" title="Remove attribute" onClick={() => setElementAttribute(inspection.id, attribute, null)}>×</button>}
 				</div>
 			))}
-			{editable && (
+			{editable && !query && (
 				<div className="prop">
 					<input
 						className="attribute-name"
@@ -384,6 +391,10 @@ export function InspectorPanel() {
 	// Read so the panel follows edits: whether an element is editable depends on the parsed markup.
 	store.use((state) => state.revision);
 	const [extra, setExtra] = useState('');
+	// Null while the search bar is closed.
+	const [query, setQuery] = useState<string | null>(null);
+	const searchInput = useRef<HTMLInputElement>(null);
+	const panel = useRef<HTMLDivElement>(null);
 
 	if (!inspection) return <div className="panel empty">Select an element on the canvas or in Outline.</div>;
 
@@ -393,8 +404,32 @@ export function InspectorPanel() {
 	const others = inspection.rules.filter((entry) => !entry.inherited && !GROUPED.has(entry.name));
 	const otherInline = Object.keys(inspection.inline).filter((name) => !GROUPED.has(name));
 
+	const filter = query?.trim() ?? '';
+	const groups = GROUPS.map((group) => ({ ...group, fields: group.fields.filter((field) => fieldMatches(inspection, field, filter)) })).filter((group) => group.fields.length);
+	const otherNames = [...new Set([...others.map((entry) => entry.name), ...otherInline])].filter((name) => fieldMatches(inspection, { name }, filter));
+	const identity = {
+		id: matches(filter, 'id', inspection.attributes.id),
+		class: matches(filter, 'class', inspection.attributes.class),
+		text: text !== null && matches(filter, 'text', text),
+	};
+	const attributeHits = Object.entries(inspection.attributes).some(([name, value]) => name !== 'id' && name !== 'class' && name !== 'style' && matches(filter, name, value));
+	const nothing = filter && !groups.length && !otherNames.length && !identity.id && !identity.class && !identity.text && !attributeHits;
+
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== 'KeyF') return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (query === null) setQuery('');
+		else searchInput.current?.select();
+	};
+	const closeSearch = () => {
+		setQuery(null);
+		panel.current?.focus();
+	};
+
 	return (
-		<div className="panel inspector">
+		<div className="panel inspector" ref={panel} tabIndex={-1} onKeyDown={onKeyDown}>
+			{query !== null && <SearchField value={query} onChange={setQuery} placeholder="Find a property" inputRef={searchInput} onClose={closeSearch} />}
 			<div className="inspector-title">
 				<span className="tag-name">{inspection.id === '' ? 'body' : inspection.tag}</span>
 				<span className="dim"> {Math.round(boxes.border[2])} × {Math.round(boxes.border[3])} at {Math.round(boxes.border[0])}, {Math.round(boxes.border[1])}</span>
@@ -406,18 +441,18 @@ export function InspectorPanel() {
 				</p>
 			)}
 
-			<section>
-				<div className="prop set">
+			{(identity.id || identity.class || identity.text) && <section>
+				{identity.id && <div className="prop set">
 					<label>id</label>
 					<div className="prop-value">
 						<CommitInput value={inspection.attributes.id ?? ''} onCommit={(value) => editable && setElementAttribute(inspection.id, 'id', value || null)} />
 					</div>
-				</div>
-				<div className="prop set">
+				</div>}
+				{identity.class && <div className="prop set">
 					<label>class</label>
 					<Classes inspection={inspection} editable={editable} />
-				</div>
-				{text !== null && (
+				</div>}
+				{identity.text && text !== null && (
 					<div className="prop set">
 						<label>text</label>
 						<div className="prop-value">
@@ -425,23 +460,25 @@ export function InspectorPanel() {
 						</div>
 					</div>
 				)}
-			</section>
+			</section>}
 
-			{editable && <TargetPicker inspection={inspection} />}
+			{editable && !filter && <TargetPicker inspection={inspection} />}
 
-			{GROUPS.map((group) => (
+			{nothing && <p className="dim">No properties match "{filter}".</p>}
+
+			{groups.map((group) => (
 				<section key={group.title}>
 					<h3>{group.title}</h3>
 					{group.fields.map((field) => <PropertyRow key={field.name} inspection={inspection} field={field} editable={editable} />)}
 				</section>
 			))}
 
-			<section>
+			{(!filter || otherNames.length > 0) && <section>
 				<h3>Other</h3>
-				{[...new Set([...others.map((entry) => entry.name), ...otherInline])].map((name) => (
+				{otherNames.map((name) => (
 					<PropertyRow key={name} inspection={inspection} field={{ name }} editable={editable} />
 				))}
-				{editable && (
+				{editable && !filter && (
 					<div className="prop">
 						<input
 							className="attribute-name"
@@ -463,9 +500,9 @@ export function InspectorPanel() {
 						</div>
 					</div>
 				)}
-			</section>
+			</section>}
 
-			<Attributes inspection={inspection} editable={editable} />
+			<Attributes inspection={inspection} editable={editable} query={filter} />
 		</div>
 	);
 }

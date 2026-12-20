@@ -796,14 +796,20 @@ select {
 /* Inspector */
 
 .inspector {
-	padding: 10px 12px 20px;
+	padding: 0 12px 20px;
 	user-select: text;
+	outline: none;
+}
+
+.inspector .panel-search {
+	margin: 0 -12px;
+	padding: 8px 12px 6px;
 }
 
 .inspector-title {
 	font-family: var(--mono);
 	font-size: 12px;
-	margin-bottom: 12px;
+	margin: 10px 0 12px;
 	word-break: break-all;
 }
 

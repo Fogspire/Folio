@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { RefObject, useState } from 'react';
 import { host } from '../host';
 
 function load(key: string): Set<string> {
@@ -43,17 +43,32 @@ export function matches(query: string, ...text: (string | undefined)[]): boolean
 	return query.toLowerCase().split(/\s+/).every((word) => haystack.includes(word));
 }
 
-/** A filter field pinned to the top of a scrolling panel. Escape clears it. */
-export function SearchField({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+/**
+ * A filter field pinned to the top of a scrolling panel. Escape clears it, or with `onClose`, closes it.
+ */
+export function SearchField({ value, onChange, placeholder, inputRef, onClose }: {
+	value: string;
+	onChange: (value: string) => void;
+	placeholder: string;
+	inputRef?: RefObject<HTMLInputElement | null>;
+	onClose?: () => void;
+}) {
 	return (
 		<div className="panel-search">
 			<input
+				ref={inputRef}
 				type="search"
 				value={value}
 				placeholder={placeholder}
 				spellCheck={false}
+				autoFocus={!!onClose}
 				onChange={(event) => onChange(event.target.value)}
-				onKeyDown={(event) => { if (event.key === 'Escape' && value) { event.stopPropagation(); onChange(''); } }}
+				onKeyDown={(event) => {
+					if (event.key !== 'Escape' || (!value && !onClose)) return;
+					event.stopPropagation();
+					if (onClose) onClose();
+					else onChange('');
+				}}
 			/>
 		</div>
 	);

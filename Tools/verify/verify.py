@@ -830,6 +830,20 @@ def main() -> int:
             else:
                 harness.ok("text speed and instant text differ from authored")
 
+        # A reveal draws its own glyphs, so a fade on the panel around it has to reach them.
+        fade = tests_dir / "reveal_fade.rml"
+        fading = out / "reveal.fading.png"
+        settled = out / "reveal.settled.png"
+        for path, extra in ((fading, []), (settled, ["--reduced-motion"])):
+            harness.run([str(fade), "--root", str(repo), "--size", "640x200", "--dp-ratio", "1", "--frames", "60",
+                         "--no-assets-wanted", "--screenshot", str(path), *extra])
+        if not fading.is_file() or not settled.is_file():
+            harness.fail("could not capture the fading reveal")
+        elif fading.read_bytes() != settled.read_bytes():
+            harness.fail("text revealed inside a panel that faded in is not drawn at the panel's opacity")
+        else:
+            harness.ok("a reveal follows its panel's opacity")
+
         # The screen effect layers have to actually leave. This is the one setting whose whole job is
         # that a marked element stops being drawn, so a theme that silently stopped matching would be
         # invisible until a player with photosensitivity found it.

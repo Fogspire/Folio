@@ -1,0 +1,15 @@
+<rml>
+<head>
+	<title>A reveal inside a parent that fades in</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+		body { width: 100%; height: 100%; background-color: #000000; font-family: Inter; font-size: 40dp; color: #ffffff; }
+		#panel { animation: 0.3s linear arrive; }
+		text { display: block; reveal: typewriter; reveal-rate: 20; }
+	</style>
+</head>
+<body>
+	<div id="panel"><text id="line" data-noloc="">A line that types while its panel fades in, long enough to still be going.</text></div>
+</body>
+</rml>

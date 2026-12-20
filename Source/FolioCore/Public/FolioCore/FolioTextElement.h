@@ -274,11 +274,15 @@ namespace Folio::Text
 	{
 		Rml::String Text;
 		Rml::String Language;
+		/// Where the line was laid out, and what keeps a line's scramble its own.
 		Rml::Vector2f Position;
+		/// The text node the line came from. Its colour, opacity and offset are read as each frame
+		/// is drawn, since all three can animate without a new layout.
+		Rml::ObserverPtr<Rml::Element> Source;
+		/// The line's place inside Source.
+		Rml::Vector2f LinePosition;
 		Rml::FontFaceHandle Face = 0;
 		Rml::FontEffectsHandle Effects = 0;
-		Rml::ColourbPremultiplied Colour;
-		float Opacity = 1.0f;
 		Rml::Style::Direction Direction = Rml::Style::Direction::Auto;
 		Rml::Style::FontKerning Kerning = Rml::Style::FontKerning::Auto;
 		float LetterSpacing = 0.0f;
@@ -471,10 +475,14 @@ namespace Folio::Text
 
 			for (const FTextSegment& Segment : Segments)
 			{
-				if (Segment.Face == 0)
+				Rml::Element* Source = Segment.Source.get();
+				if (Segment.Face == 0 || Source == nullptr)
 				{
 					continue;
 				}
+
+				const auto& Computed = Source->GetComputedValues();
+				const float Opacity = Computed.opacity();
 
 				Rml::TextShapingContext Shaping{
 					Segment.Language, Segment.Direction, Segment.Kerning, Segment.LetterSpacing};
@@ -488,7 +496,8 @@ namespace Folio::Text
 
 				Rml::TexturedMeshList Meshes;
 				Engine->GenerateStringPainted(*Manager, Segment.Face, Segment.Effects, Segment.Text,
-					Segment.Position, Segment.Colour, Segment.Opacity, Shaping, Painter, Meshes);
+					Source->GetAbsoluteOffset() + Segment.LinePosition, Computed.color().ToPremultiplied(Opacity), Opacity,
+					Shaping, Painter, Meshes);
 
 				for (Rml::TexturedMesh& Textured : Meshes)
 				{
@@ -532,6 +541,11 @@ namespace Folio::Text
 				|| Changed.Contains(Ids.Reveal) || Changed.Contains(Ids.Scramble) || Changed.Contains(Ids.ScrambleRate))
 			{
 				RebuildSchedule();
+				bSegmentsDirty = true;
+			}
+
+			if (Changed.Contains(Rml::PropertyId::FontEffect))
+			{
 				bSegmentsDirty = true;
 			}
 		}
@@ -997,10 +1011,10 @@ namespace Folio::Text
 				FTextSegment& Segment = Segments.emplace_back();
 				Segment.Text = Line.text;
 				Segment.Position = Origin + Line.position;
+				Segment.Source = Text->GetObserverPtr();
+				Segment.LinePosition = Line.position;
 				Segment.Face = Face;
 				Segment.Effects = PrepareEffects(Text, Face);
-				Segment.Colour = Computed.color().ToPremultiplied(Computed.opacity());
-				Segment.Opacity = Computed.opacity();
 				Segment.Language = Computed.language();
 				Segment.Direction = Line.direction != Rml::Style::Direction::Auto ? Line.direction : Computed.direction();
 				Segment.ContextBefore = Line.context_before;

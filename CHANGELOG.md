@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.2
+* Press Ctrl+F in Folio Studio's **Properties** to find a property by name, label or value. See [Studio reference](docs/studio_reference.md#panels)
+* A `rotateX` or `rotateY` of a few degrees under a deep `perspective` draws tilted. It was drawn flat
+
 ## 2.6.1
 * Folio Studio's **Code** shows a colour swatch for colours inside a function, such as `filter: glow(#5636b1b6 6dp 4)` or `linear-gradient(...)`. Picking a colour there writes the hex Folio reads
 * A `<text>` with `reveal` follows its parent's `opacity` and `color` while it types. It stayed invisible until the reveal finished if the parent was fading in from 0

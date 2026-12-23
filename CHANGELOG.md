@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.6.3
+* Elements with a 3D transform, such as `rotateX` under `perspective`, take less CPU time to draw when they aren't moving
+
 ## 2.6.2
 * Press Ctrl+F in Folio Studio's **Properties** to find a property by name, label or value. See [Studio reference](docs/studio_reference.md#panels)
 * A `rotateX` or `rotateY` of a few degrees under a deep `perspective` draws tilted. It was drawn flat

@@ -162,6 +162,15 @@ public:
 		std::vector<Folio::EdgeSkirt::FVertex> Skirt;
 	};
 
+	/** Geometry RmlUi holds a handle to, with what ProjectKept last made of it and where: most of a tilted screen stands still. */
+	struct FHeldGeometry : FCompiledGeometry
+	{
+		mutable FCompiledGeometry Projected;
+		mutable Rml::Matrix4f ProjectedBy;
+		mutable Rml::Vector2f ProjectedAt;
+		mutable bool bProjected = false;
+	};
+
 	/** One glyph run, kept in the document's own space until there is a screen to put it on. */
 	struct FDeferredField
 	{
@@ -612,7 +621,7 @@ private:
 	TStrongObjectPtr<class UMaterialInterface> MsdfMaterial;
 	bool bMsdfMaterialChecked = false;
 
-	TMap<Rml::CompiledGeometryHandle, TUniquePtr<FCompiledGeometry>> Geometries;
+	TMap<Rml::CompiledGeometryHandle, TUniquePtr<FHeldGeometry>> Geometries;
 	TMap<Rml::TextureHandle, TUniquePtr<FTexture>> Textures;
 	TMap<Rml::CompiledShaderHandle, TUniquePtr<FShader>> Shaders;
 
@@ -802,6 +811,9 @@ private:
 	 * show it is subdivided first, so each piece is small enough for linear to be right.
 	 */
 	void ProjectGeometry(const FCompiledGeometry& Source, Rml::Vector2f Translation, FCompiledGeometry& Out) const;
+
+	/** ProjectGeometry for geometry that outlives the draw: worked out again only when it moved. */
+	const FCompiledGeometry& ProjectKept(const FHeldGeometry& Source, Rml::Vector2f Translation) const;
 
 	/** Reused by ProjectGeometry, so a frame does not allocate per transformed element. */
 	FCompiledGeometry ProjectedScratch;

@@ -278,7 +278,7 @@ Rml::CompiledGeometryHandle FFolioRenderInterface::CompileGeometry(const Rml::Sp
 	TRACE_CPUPROFILER_EVENT_SCOPE(Folio_CompileGeometry);
 	SCOPE_CYCLE_COUNTER(STAT_FolioCompileGeometry);
 
-	TUniquePtr<FCompiledGeometry> Compiled = MakeUnique<FCompiledGeometry>();
+	TUniquePtr<FHeldGeometry> Compiled = MakeUnique<FHeldGeometry>();
 
 	// RmlUi expresses `image(src repeat)` as one quad whose coordinates run to the tile count and
 	// leaves the wrapping to the sampler, and it never tells the backend which decorator it is
@@ -454,6 +454,20 @@ void FFolioRenderInterface::ProjectGeometry(const FCompiledGeometry& Source, con
 	}
 }
 
+const FFolioRenderInterface::FCompiledGeometry& FFolioRenderInterface::ProjectKept(const FHeldGeometry& Source,
+	const Rml::Vector2f Translation) const
+{
+	if (Source.bProjected && Source.ProjectedAt == Translation && Source.ProjectedBy == ProjectiveMatrix)
+	{
+		return Source.Projected;
+	}
+	ProjectGeometry(Source, Translation, Source.Projected);
+	Source.bProjected = true;
+	Source.ProjectedAt = Translation;
+	Source.ProjectedBy = ProjectiveMatrix;
+	return Source.Projected;
+}
+
 void FFolioRenderInterface::WidenSkirt(const FCompiledGeometry& Source, const Rml::Vector2f Translation,
 	FCompiledGeometry& Out) const
 {
@@ -484,7 +498,7 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 		return;
 	}
 
-	const TUniquePtr<FCompiledGeometry>* Found = Geometries.Find(Handle);
+	const TUniquePtr<FHeldGeometry>* Found = Geometries.Find(Handle);
 	if (!Found || !Found->IsValid())
 	{
 		return;
@@ -499,8 +513,15 @@ void FFolioRenderInterface::RenderGeometry(const Rml::CompiledGeometryHandle Han
 	}
 	if (bProjective)
 	{
-		ProjectGeometry(*Drawn, Translation, ProjectedScratch);
-		Drawn = &ProjectedScratch;
+		if (Drawn == &WidenedScratch)
+		{
+			ProjectGeometry(*Drawn, Translation, ProjectedScratch);
+			Drawn = &ProjectedScratch;
+		}
+		else
+		{
+			Drawn = &ProjectKept(**Found, Translation);
+		}
 		At = Rml::Vector2f(0.0f, 0.0f);
 	}
 
@@ -1703,7 +1724,7 @@ void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operat
 		return;
 	}
 
-	const TUniquePtr<FCompiledGeometry>* Found = Geometries.Find(GeometryHandle);
+	const TUniquePtr<FHeldGeometry>* Found = Geometries.Find(GeometryHandle);
 	if (!Found || !Found->IsValid() || (*Found)->Vertices.IsEmpty())
 	{
 		return;
@@ -1713,8 +1734,7 @@ void FFolioRenderInterface::RenderToClipMask(const Rml::ClipMaskOperation Operat
 	const FCompiledGeometry* Shape = Found->Get();
 	if (bProjective)
 	{
-		ProjectGeometry(*Shape, Translation, ProjectedScratch);
-		Shape = &ProjectedScratch;
+		Shape = &ProjectKept(**Found, Translation);
 		At = Rml::Vector2f(0.0f, 0.0f);
 	}
 
@@ -2694,7 +2714,7 @@ const FFolioRenderInterface::FTexture* FFolioRenderInterface::GetEffectTexture(
 void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 	const Rml::CompiledGeometryHandle GeometryHandle, const Rml::Vector2f Translation, Rml::TextureHandle)
 {
-	const TUniquePtr<FCompiledGeometry>* Found = Geometries.Find(GeometryHandle);
+	const TUniquePtr<FHeldGeometry>* Found = Geometries.Find(GeometryHandle);
 	if ((!ElementList && !DrawList && Layers.IsEmpty()) || !Found || !Found->IsValid()
 		|| (*Found)->Vertices.IsEmpty())
 	{
@@ -2705,8 +2725,7 @@ void FFolioRenderInterface::RenderShader(const Rml::CompiledShaderHandle Shader,
 	const FCompiledGeometry* Drawn = Found->Get();
 	if (bProjective)
 	{
-		ProjectGeometry(*Drawn, Translation, ProjectedScratch);
-		Drawn = &ProjectedScratch;
+		Drawn = &ProjectKept(**Found, Translation);
 		At = Rml::Vector2f(0.0f, 0.0f);
 	}
 

@@ -1,5 +1,6 @@
 #include "DataModel.h"
 #include "FolioCore/FolioPath.h"
+#include "FolioCore/FolioRamp.h"
 
 #include "Diagnostics.h"
 
@@ -235,6 +236,7 @@ bool JsonDataModel::MountEmpty(Rml::Context* context, const std::string& model_n
 		return false;
 	}
 	Folio::RegisterPathTransforms(constructor);
+	Folio::RegisterRampTransform(constructor);
 
 	auto slot = std::make_unique<ordered_json>(ordered_json::object());
 	constructor.BindCustomDataVariable("preview", definitions->For(*slot));
@@ -286,6 +288,7 @@ bool JsonDataModel::Mount(Rml::Context* context, const std::string& model_name, 
 		return false;
 	}
 	Folio::RegisterPathTransforms(constructor);
+	Folio::RegisterRampTransform(constructor);
 
 	std::vector<std::string> unbindable;
 	FindUnbindable(parsed, "", 0, false, unbindable);

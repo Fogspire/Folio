@@ -1,5 +1,6 @@
 #include "FolioObjectModel.h"
 #include "FolioCore/FolioPath.h"
+#include "FolioCore/FolioRamp.h"
 
 #include "FolioAsyncUpdate.h"
 #include "FolioModule.h"
@@ -703,6 +704,7 @@ bool FFolioObjectModel::Mount(Rml::Context* Context, const FString& InModelName,
 		return false;
 	}
 	Folio::RegisterPathTransforms(Constructor);
+	Folio::RegisterRampTransform(Constructor);
 
 	Source = InSource;
 	ModelName = InModelName;

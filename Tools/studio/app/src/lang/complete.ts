@@ -40,7 +40,7 @@ export interface Sources {
 
 export const NO_SOURCES: Sources = { schema: () => null, models: [], stylesheets: [], assets: { files: [], sprites: [] } };
 
-const TRANSFORMS = ['format', 'round', 'ceil', 'floor', 'abs', 'min', 'max', 'clamp', 'to_lower', 'to_upper'];
+const TRANSFORMS = ['format', 'round', 'ceil', 'floor', 'abs', 'min', 'max', 'clamp', 'to_lower', 'to_upper', 'arc', 'wedge', 'ramp'];
 const EVENT_MEMBERS = ['mouse_x', 'mouse_y', 'mouse_delta_x', 'mouse_delta_y', 'button', 'key_identifier', 'value'];
 /** The descriptors an `@font-face` block takes, with the keywords each accepts. */
 const FONT_FACE_DESCRIPTORS: Record<string, string[]> = { 'font-family': [], src: ['url()'], 'font-style': ['normal', 'italic'], 'font-weight': ['normal', 'bold'] };

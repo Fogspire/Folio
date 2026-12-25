@@ -60,6 +60,7 @@ SHOTS = (
     ("bidi.rml", "1400x760", "1"),
     ("small_text.rml", "1000x300", "1"),
     ("small_text.rml", "1000x300", "2"),
+    ("ramp.rml", "500x400", "1"),
 )
 
 # Typed into tests/bidi_input.rml's right-to-left field, with the value and caret (in characters)
@@ -154,6 +155,7 @@ def main() -> int:
     # exists to be caught, so a clean exit from it would mean the sprite checks had stopped working.
     hud_json = str(tests_dir / "hud.json")
     motion_json = str(tests_dir / "motion.json")
+    ramp_json = str(tests_dir / "ramp.json")
     setup: dict[str, dict] = {
         "data_model": {"args": ["--data", hud_json]},
         "data_alias": {"args": ["--data", hud_json]},
@@ -164,6 +166,8 @@ def main() -> int:
         "menu": {"args": ["--data", hud_json]},
         "layout_cache_swap": {"args": ["--data", str(tests_dir / "layout_cache_swap.json")]},
         "layout_cache_data_if": {"args": ["--data", str(tests_dir / "layout_cache_data_if.json")]},
+        "ramp": {"args": ["--data", ramp_json]},
+        "ramp_errors": {"args": ["--data", ramp_json], "expect": 5},
         "missing_assets": {"expect": 5},
         "effect_edges": {"expect": 5},
         "path_errors": {"expect": 5},
@@ -272,7 +276,8 @@ def main() -> int:
         png = out / name
 
         harness.run([str(document), "--size", size, "--dp-ratio", ratio,
-                     "--no-assets-wanted", "--screenshot", str(png)])
+                     "--no-assets-wanted", "--screenshot", str(png),
+                     *setup.get(document.stem, {}).get("args", [])])
         if not png.is_file():
             harness.fail(f"no screenshot for {name}")
             continue

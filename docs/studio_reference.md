@@ -6,9 +6,9 @@ Every panel, mouse action, shortcut and setting in [Folio Studio](studio.md).
 
 ## Panels
 
-- **Files** lists the project's documents. Click an `.rml` to put it on the canvas, or an image or font to look at it. Right-click a folder for a new document, a new document from a recipe, or a new stylesheet, and a file to rename, move or delete it. **Rename or Move** also updates the paths that name the file. See [renaming art](images.md#renaming-art).
+- **Files** lists the project's documents. Click an `.rml` to put it on the canvas, or an image or font to look at it. Right-click a folder for a new document, a new document from a recipe, a new stylesheet or a new colour ramp, and a file to rename, move or delete it. **Rename or Move** also updates the paths that name the file. See [renaming art](images.md#renaming-art).
 - **Search** (Ctrl+Shift+F) finds text in the project's files, including changes you haven't saved. **Aa** matches case, **ab** matches whole words and **.\*** takes a regular expression. Click a result to open it in **Code** at that line. With text selected in **Code**, Ctrl+Shift+F searches for it.
-- **Properties** edits styles, classes, attributes and text. Each value shows the rule it comes from; click the rule to open it in **Code**. Press Ctrl+F in it to find a property by name, label or value; Escape closes the search.
+- **Properties** edits styles, classes, attributes and text. Each value shows the rule it comes from; click the rule to open it in **Code**. A colour bound with `data-style-*` has a swatch that edits its [colour ramp](data_binding.md#a-colour-from-a-value). Press Ctrl+F in it to find a property by name, label or value; Escape closes the search.
 - **Library** has elements to drag onto the canvas, and recipes to start a new screen from. Click a recipe to preview it, then **Use** to copy it into `UI/screens/` and open the copy.
 - **Sprites** packs a folder of pixel-art frames into an atlas and its `@spritesheet`. See [pack sprites](#pack-sprites).
 - **Outline** shows the document's elements. Right-click one for cut, copy, paste, duplicate, delete and wrap.

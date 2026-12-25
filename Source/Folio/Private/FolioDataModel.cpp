@@ -1,5 +1,6 @@
 #include "FolioDataModel.h"
 #include "FolioCore/FolioPath.h"
+#include "FolioCore/FolioRamp.h"
 
 #include "FolioModule.h"
 
@@ -332,6 +333,7 @@ bool FFolioDataModel::Mount(Rml::Context* Context, const FString& ModelName, con
 		return false;
 	}
 	Folio::RegisterPathTransforms(Constructor);
+	Folio::RegisterRampTransform(Constructor);
 
 	for (const auto& Entry : Parsed->Values)
 	{

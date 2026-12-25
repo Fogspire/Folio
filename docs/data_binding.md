@@ -69,7 +69,7 @@ Folio only binds properties marked `BlueprintReadOnly`, `BlueprintReadWrite` or 
 | `data-style-width="..."` | Computes a style property. Arithmetic works, and the result needs units, so `+ '%'`. |
 | `data-class-low="..."` | Adds or removes a class from a condition. Let RCSS decide what "low" *looks* like. |
 
-Bind a **condition**, not a colour: the document decides appearance, and your C++ never mentions red. Write `&lt;` for less-than inside an XML attribute.
+Bind a **condition**, not a colour: the document decides appearance, and your C++ never mentions red. To blend between colours as a value changes, use [`ramp`](#a-colour-from-a-value). Write `&lt;` for less-than inside an XML attribute.
 
 ## 3. See it before writing any C++
 
@@ -236,9 +236,34 @@ The inner list has the same three element types as the outer one, and `.size` to
 
 **A nested list the preview shows but the game leaves empty.** A shape no `UPROPERTY` can hold renders from the mock and is empty in the engine: an array directly inside an array (`TArray<TArray<>>` is not a property), or anything more than four levels down. The preview warns about both as `W-DATA-SHAPE` when it mounts the mock.
 
+## A colour from a value
+
+`ramp` picks a colour off a gradient, so a bar can go smoothly from red through yellow to green as its value rises:
+
+```html
+<div class="fill" data-style-background-color="(Health / MaxHealth) | ramp('#d9534f', '#f0c832', '#63c98a')"></div>
+```
+
+The value runs from 0 to 1, and anything outside takes the colour at that end. Colours are spread evenly unless you give one a position, as in a `linear-gradient`: `ramp('#d9534f', '#f0c832 30%', '#63c98a')`. Two colours at the same position make a hard step.
+
+To use the same ramp in several places, put it in `UI/ramps/health.ramp` with one colour to a line:
+
+```text
+#d9534f
+#f0c832 30%
+#63c98a
+```
+
+Then use its name: `ramp('health')`. Saving the file updates the open documents.
+
+[Folio Studio](studio.md) has an editor for both. Click the swatch beside a colour binding, such as `data-style-background-color`, under **Attributes** in **Properties**. Drag a stop to move it, click the bar to add one, or pick a ramp from the menu. **Save as Ramp...** writes the stops to a file. Right-click a folder in **Files** for **New Colour Ramp...**
+
+It works with any colour property, such as `data-style-color` or `data-style-border-color`. If the value jumps, add `transition: background-color spring(120, 22)` to fade to the new colour. For a data model the game creates itself, call `Folio::RegisterRampTransform` on its constructor.
+
 ## If it does not work
 
 - **`{{ braces }}` shown literally.** Nothing is bound to that model name, and no mock file was found. Check the name matches `data-model` exactly, and the log for `nothing is bound`.
 - **A property is missing from the model.** It has no `BlueprintReadOnly`, `BlueprintReadWrite` or `EditAnywhere`. The log names it.
 - **Values never change.** Check whether the log says notification or polling. A source that implements `INotifyFieldValueChanged` but never broadcasts never updates and is not polled as a fallback: the bug is a missing broadcast in the setter.
 - **`72.000000` instead of `72`.** Add `| format(0)`.
+- **A `ramp` colour is transparent.** One of its colours could not be read, or there is no ramp file with that name. The log says which.

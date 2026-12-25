@@ -1,0 +1,15 @@
+<rml>
+<head>
+	<title>Health bar</title>
+	<meta name="folio-size" content="400x200"/>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		body { width: 100%; height: 100%; background-color: #202028; }
+		div { width: 200dp; height: 40dp; }
+	</style>
+</head>
+<body data-model="player">
+	<div id="plain" data-style-background-color="Health"></div>
+	<div id="inline" data-style-background-color="(Health / 1) | ramp('#d9534f', '#f0c832', '#63c98a')"></div>
+</body>
+</rml>

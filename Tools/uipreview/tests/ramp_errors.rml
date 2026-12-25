@@ -1,0 +1,16 @@
+<rml>
+<head>
+	<title>Colour ramp errors</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		div { width: 50dp; height: 50dp; }
+	</style>
+</head>
+<body data-model="ramp">
+	<!-- Each must warn, so --strict exits 5. -->
+	<div data-style-background-color="0.5 | ramp"></div>
+	<div data-style-background-color="0.5 | ramp('red', 'nope')"></div>
+	<div data-style-background-color="0.5 | ramp('red', 'blue half%')"></div>
+	<div data-style-background-color="0.5 | ramp('missing')"></div>
+</body>
+</rml>

@@ -2702,6 +2702,37 @@ select {
 	font-size: 11px;
 }
 
+.ramp-stops {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.ramp-stops:disabled {
+	opacity: 0.5;
+}
+
+.ramp-source select {
+	max-width: 150px;
+}
+
+.ramp-name {
+	flex: 1;
+	min-width: 0;
+}
+
+.ramp-file {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-width: 420px;
+	padding: 12px;
+}
+
 /* State machine */
 
 .machine-panel {

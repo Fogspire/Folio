@@ -5,7 +5,7 @@
  * else (lengths, colour hints, several layers) reads as null, and the value stays text.
  */
 
-import { formatHex, parseColour, Rgba } from '../colour';
+import { cssColour, formatHex, parseColour, Rgba } from '../colour';
 
 export type GradientKind = 'linear' | 'radial' | 'conic';
 
@@ -100,7 +100,8 @@ function splitStop(text: string): { colour: string; rest: string[] } {
 	return { colour, rest: text.slice(colour.length).trim().split(/\s+/).filter(Boolean) };
 }
 
-function parseStops(parts: string[]): GradientStop[] | null {
+/** Reads stops, filling in the positions left out. Null for fewer than `least`, or for one that is not a colour and percentages. */
+export function parseStops(parts: string[], least = 2): GradientStop[] | null {
 	const raw: { colour: Rgba; position: number | null }[] = [];
 	for (const part of parts) {
 		const { colour: colourText, rest } = splitStop(part);
@@ -113,7 +114,7 @@ function parseStops(parts: string[]): GradientStop[] | null {
 			raw.push({ colour, position });
 		}
 	}
-	if (raw.length < 2) return null;
+	if (raw.length < least) return null;
 
 	// Missing positions as CSS fills them in: the ends at 0% and 100%, the rest spread evenly between known ones.
 	if (raw[0].position === null) raw[0].position = 0;
@@ -208,18 +209,25 @@ export function formatGradient(gradient: Gradient): string {
 	return `${gradient.repeating ? 'repeating-' : ''}${gradient.kind}-gradient(${[...prelude, ...stops].join(', ')})`;
 }
 
-/** The opacity the gradient has at a point along it, 0-1, as the stops blend. */
-export function opacityAt(stops: GradientStop[], position: number): number {
+/** The colour a gradient has at a point along it, blended premultiplied as the renderer does. */
+export function colourAt(stops: GradientStop[], position: number): Rgba {
 	const sorted = [...stops].sort((a, b) => a.position - b.position);
-	if (position <= sorted[0].position) return sorted[0].colour.a;
-	for (let index = 1; index < sorted.length; index++) {
-		const before = sorted[index - 1];
-		const after = sorted[index];
-		if (position > after.position) continue;
-		const span = after.position - before.position;
-		return span <= 0 ? after.colour.a : before.colour.a + ((after.colour.a - before.colour.a) * (position - before.position)) / span;
-	}
-	return sorted[sorted.length - 1].colour.a;
+	if (position <= sorted[0].position) return sorted[0].colour;
+	const next = sorted.findIndex((stop) => stop.position > position);
+	if (next === -1) return sorted[sorted.length - 1].colour;
+	const from = sorted[next - 1];
+	const to = sorted[next];
+	const t = (position - from.position) / (to.position - from.position);
+	const a = from.colour.a * (1 - t) + to.colour.a * t;
+	const mix = (channel: 'r' | 'g' | 'b') => (a > 0 ? (from.colour[channel] * from.colour.a * (1 - t) + to.colour[channel] * to.colour.a * t) / a : 0);
+	return { r: mix('r'), g: mix('g'), b: mix('b'), a };
+}
+
+/** Stops as a left to right CSS gradient, for drawing in the editor itself. */
+export function stripCss(stops: GradientStop[]): string {
+	const sorted = [...stops].sort((a, b) => a.position - b.position);
+	const parts = sorted.map((stop) => `${cssColour(stop.colour)} ${stop.position}%`);
+	return `linear-gradient(to right, ${(parts.length > 1 ? parts : [parts[0], parts[0]]).join(', ')})`;
 }
 
 /** What a mask-image value names when it is one image: a file path or a sprite, as written. */

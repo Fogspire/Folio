@@ -1,8 +1,8 @@
 import type { Inspection, RuleProperty } from '../engine';
 import { monaco } from '../monaco';
 import { extension, isUnder } from '../paths';
-import { engine, findNode, flushPush, getModel, openDocument, peekModel, resolveSourcePath, select, store } from '../session';
-import { appendRule, findRule, Range, removeDeclaration, setDeclaration, setInlineStyle, TextEdit } from './rcss';
+import { engine, findNode, flushPush, getModel, openDocument, peekModel, previewText, resolveSourcePath, select, store } from '../session';
+import { appendRule, applyEdits, findRule, Range, removeDeclaration, setDeclaration, setInlineStyle, TextEdit } from './rcss';
 import {
 	attributeOf, duplicateElement, elementAt, extractMarkup, insertMarkup, moveElement, ownStyleBlock, parseRml, removeElement,
 	RmlDocument, RmlElement, setAttribute, setText, unescapeText,
@@ -186,6 +186,15 @@ export async function setElementAttribute(id: string, name: string, value: strin
 	if (!found) return;
 	const edit = setAttribute(found.source.text, found.element, name, value);
 	if (edit) await commit(found.source.path, [edit], found.element.start);
+}
+
+/** Draws the document as if an attribute held another value, without writing it. Returns the document's path, to take it back with. */
+export function previewElementAttribute(id: string, name: string, value: string): string | null {
+	const found = withElement(id);
+	const edit = found && setAttribute(found.source.text, found.element, name, value);
+	if (!found || !edit) return null;
+	previewText(found.source.path, applyEdits(found.source.text, [edit]));
+	return found.source.path;
 }
 
 export async function renameElementAttribute(id: string, from: string, to: string) {

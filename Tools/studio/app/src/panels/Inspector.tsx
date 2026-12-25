@@ -2,6 +2,8 @@ import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { coloursIn } from '../colour';
 import { ColourPicker } from '../ColourPicker';
 import { MaskButton } from '../MaskEditor';
+import { RampButton } from '../RampEditor';
+import { takesRamp } from '../edit/ramp';
 import { dataStore, knownBindings } from '../data/models';
 import { showPanel } from '../dock';
 import {
@@ -357,6 +359,7 @@ function Attributes({ inspection, editable, query }: { inspection: Inspection; e
 						onCommit={(next) => (next ? renameElementAttribute(inspection.id, attribute, next) : setElementAttribute(inspection.id, attribute, null))}
 					/>
 					<div className="prop-value">
+						{takesRamp(attribute, value) && <RampButton key={inspection.id + attribute} elementId={inspection.id} attribute={attribute} expression={value} disabled={!editable} documentColours={usedColours} />}
 						<CommitInput
 							value={value}
 							list={attribute.startsWith('data-') && bindings.length ? 'known-bindings' : undefined}

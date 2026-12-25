@@ -10,7 +10,7 @@ import { matches, SearchField } from './groups';
 /** A file about to be made, waiting for its name. */
 interface Creating {
 	directory: string;
-	kind: '.rml' | '.rcss' | '.fsm';
+	kind: '.rml' | '.rcss' | '.fsm' | '.ramp';
 	/** The recipe it is copied from, for a document that does not start empty. */
 	recipe: string | null;
 }
@@ -23,6 +23,7 @@ async function folderMenu(directory: string, begin: (creating: Creating) => void
 		{ label: 'New Document from Recipe', enabled: recipes.length > 0, submenu: recipes.map((file) => ({ id: 'recipe:' + file, label: stem(file) })) },
 		{ id: 'stylesheet', label: 'New Stylesheet…' },
 		{ id: 'machine', label: 'New State Machine…' },
+		{ id: 'ramp', label: 'New Colour Ramp…' },
 		{ separator: true },
 		{ id: 'bake', label: 'Bake Documents to PNG…', enabled: documentsIn(directory).length > 0 },
 		{ id: 'sprites', label: 'Pack PNGs as Sprites…', enabled: store.get().projectFiles.some((file) => extension(file) === '.png' && dirname(file).toLowerCase() === directory.toLowerCase()) },
@@ -33,6 +34,7 @@ async function folderMenu(directory: string, begin: (creating: Creating) => void
 	if (chosen === 'document') begin({ directory, kind: '.rml', recipe: null });
 	else if (chosen === 'stylesheet') begin({ directory, kind: '.rcss', recipe: null });
 	else if (chosen === 'machine') begin({ directory, kind: '.fsm', recipe: null });
+	else if (chosen === 'ramp') begin({ directory: join(store.get().project!.root, 'UI/ramps'), kind: '.ramp', recipe: null });
 	else if (chosen?.startsWith('recipe:')) begin({ directory, kind: '.rml', recipe: chosen.slice('recipe:'.length) });
 	else if (chosen === 'bake') askBakeFolder(directory);
 	else if (chosen === 'sprites') openFolder(directory);
@@ -42,7 +44,7 @@ async function folderMenu(directory: string, begin: (creating: Creating) => void
 
 function NameForm({ creating, done }: { creating: Creating; done: () => void }) {
 	const root = store.get().project!.root;
-	const suggestion = creating.recipe ? stem(creating.recipe) : creating.kind === '.rml' ? 'screen' : creating.kind === '.fsm' ? 'machine' : 'styles';
+	const suggestion = creating.recipe ? stem(creating.recipe) : creating.kind === '.rml' ? 'screen' : creating.kind === '.fsm' ? 'machine' : creating.kind === '.ramp' ? 'ramp' : 'styles';
 	const [name, setName] = useState('');
 
 	return (
@@ -60,7 +62,7 @@ function NameForm({ creating, done }: { creating: Creating; done: () => void }) 
 			}}
 		>
 			<span className="dim">
-				New {creating.recipe ? stem(creating.recipe) + ' document' : creating.kind === '.rml' ? 'document' : creating.kind === '.fsm' ? 'state machine' : 'stylesheet'} in <b>{relativeTo(root, creating.directory)}/</b>
+				New {creating.recipe ? stem(creating.recipe) + ' document' : creating.kind === '.rml' ? 'document' : creating.kind === '.fsm' ? 'state machine' : creating.kind === '.ramp' ? 'colour ramp' : 'stylesheet'} in <b>{relativeTo(root, creating.directory)}/</b>
 			</span>
 			<div className="row">
 				<input

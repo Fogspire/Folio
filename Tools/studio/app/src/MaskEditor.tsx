@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { cssColour } from './colour';
+import { cssColour, formatHex } from './colour';
 import { Drag, placePopover } from './ColourPicker';
-import { defaultGradient, formatGradient, Gradient, GradientKind, GradientStop, maskImageSource, opacityAt, parseGradient, RADIAL_SIZES, RadialSize } from './edit/gradient';
+import { defaultGradient, formatGradient, Gradient, GradientKind, GradientStop, colourAt, maskImageSource, parseGradient, stripCss, RADIAL_SIZES, RadialSize } from './edit/gradient';
 import { host } from './host';
 import { dirname, extension, join } from './paths';
 import { resolveSourcePath, store } from './session';
@@ -268,7 +268,7 @@ function GradientEditor({ gradient, unreadable, width, height, selected, onSelec
 				)}
 			</div>
 
-			<StopStrip gradient={gradient} selected={selected} onSelect={onSelect} onChange={onChange} onRemove={removeStop} />
+			<StopStrip stops={gradient.stops} selected={selected} onSelect={onSelect} onChange={(stops) => onChange({ ...gradient, stops })} onRemove={removeStop} />
 
 			<div className="mk-fields">
 				<NumberInput label="Position" value={stop.position} unit="%" min={0} max={100} onChange={(position) => setStop(selected, { position })} />
@@ -292,23 +292,25 @@ function GradientEditor({ gradient, unreadable, width, height, selected, onSelec
 }
 
 /** The stops along a bar: drag one to move it, click the bar to add one, Delete removes the selected one. */
-function StopStrip({ gradient, selected, onSelect, onChange, onRemove }: {
-	gradient: Gradient;
+export function StopStrip({ stops, coloured, selected, onSelect, onChange, onRemove }: {
+	stops: GradientStop[];
+	/** Draws the stops in their own colours. A mask's are drawn white, since only their opacity counts. */
+	coloured?: boolean;
 	selected: number;
 	onSelect: (index: number) => void;
-	onChange: (gradient: Gradient) => void;
+	onChange: (stops: GradientStop[]) => void;
 	onRemove: (index: number) => void;
 }) {
 	const bar = useRef<HTMLDivElement>(null);
 	const dragging = useRef<number | null>(null);
-	const sorted = [...gradient.stops].sort((a, b) => a.position - b.position);
-	const strip = `linear-gradient(to right, ${sorted.map((entry) => `${cssColour({ r: 1, g: 1, b: 1, a: entry.colour.a })} ${entry.position}%`).join(', ')})`;
+	const shown = (stop: GradientStop) => (coloured ? stop.colour : { r: 1, g: 1, b: 1, a: stop.colour.a });
+	const strip = stripCss(stops.map((stop) => ({ ...stop, colour: shown(stop) })));
 
 	const at = (clientX: number) => {
 		const box = bar.current!.getBoundingClientRect();
 		return Math.round(clamp(((clientX - box.left) / box.width) * 100, 0, 100) * 10) / 10;
 	};
-	const move = (index: number, position: number) => onChange({ ...gradient, stops: gradient.stops.map((entry, i) => (i === index ? { ...entry, position } : entry)) });
+	const move = (index: number, position: number) => onChange(stops.map((entry, i) => (i === index ? { ...entry, position } : entry)));
 
 	return (
 		<div
@@ -317,9 +319,8 @@ function StopStrip({ gradient, selected, onSelect, onChange, onRemove }: {
 			onPointerDown={(event) => {
 				if ((event.target as HTMLElement).closest('.mk-stop')) return;
 				const position = at(event.clientX);
-				const neighbour = sorted.reduce((best, entry) => (Math.abs(entry.position - position) < Math.abs(best.position - position) ? entry : best));
-				const index = gradient.stops.length;
-				onChange({ ...gradient, stops: [...gradient.stops, { colour: { ...neighbour.colour, a: opacityAt(gradient.stops, position) }, position }] });
+				const index = stops.length;
+				onChange([...stops, { colour: colourAt(stops, position), position }]);
 				onSelect(index);
 				dragging.current = index;
 				event.currentTarget.setPointerCapture(event.pointerId);
@@ -332,12 +333,12 @@ function StopStrip({ gradient, selected, onSelect, onChange, onRemove }: {
 			}}
 		>
 			<span className="mk-bar cp-checker"><span style={{ background: strip }} /></span>
-			{gradient.stops.map((entry, index) => (
+			{stops.map((entry, index) => (
 				<button
 					key={index}
 					className={'mk-stop' + (index === selected ? ' selected' : '')}
 					style={{ left: `${entry.position}%` }}
-					title={`${Math.round(entry.position)}%, opacity ${Math.round(entry.colour.a * 100)}%`}
+					title={`${Math.round(entry.position)}%, ${coloured ? formatHex(entry.colour) + ', ' : ''}opacity ${Math.round(entry.colour.a * 100)}%`}
 					onPointerDown={(event) => {
 						onSelect(index);
 						dragging.current = index;
@@ -357,7 +358,7 @@ function StopStrip({ gradient, selected, onSelect, onChange, onRemove }: {
 						}
 					}}
 				>
-					<span className="cp-checker"><span style={{ background: cssColour({ r: 1, g: 1, b: 1, a: entry.colour.a }) }} /></span>
+					<span className="cp-checker"><span style={{ background: cssColour(shown(entry)) }} /></span>
 				</button>
 			))}
 		</div>
@@ -488,7 +489,7 @@ async function writeMaskImage(gradient: Gradient, width: number, height: number,
 	return { file, reference: `/UI/art/masks/${name}.png` };
 }
 
-function NumberInput({ label, value, unit, min, max, onChange }: { label: string; value: number; unit: string; min: number; max: number; onChange: (value: number) => void }) {
+export function NumberInput({ label, value, unit, min, max, onChange }: { label: string; value: number; unit: string; min: number; max: number; onChange: (value: number) => void }) {
 	const text = String(Math.round(value * 10) / 10);
 	const [draft, setDraft] = useState<string | null>(null);
 	const apply = () => {

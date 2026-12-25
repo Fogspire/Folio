@@ -9,6 +9,8 @@
 #include "FolioWorldDocument.h"
 #include "SFolioCanvas.h"
 
+#include "FolioCore/FolioRamp.h"
+
 #include "DirectoryWatcherModule.h"
 #include "IDirectoryWatcher.h"
 #include "Misc/Paths.h"
@@ -32,6 +34,7 @@ namespace
 		Style,
 		Terms,
 		Machine,
+		Ramp,
 		Asset,
 	};
 
@@ -54,6 +57,10 @@ namespace
 		if (Extension == TEXT("fsm"))
 		{
 			return EChangeKind::Machine;
+		}
+		if (Extension == TEXT("ramp"))
+		{
+			return EChangeKind::Ramp;
 		}
 
 		// Anything else RmlUi opened is art, and there is no list of image extensions to keep in
@@ -214,13 +221,15 @@ bool FFolioHotReload::Flush(float)
 	bool bStyle = false;
 	bool bTerms = false;
 	bool bMachine = false;
+	bool bRamp = false;
 	bool bAsset = false;
 
 	for (const FString& Path : Changed)
 	{
 		// Only files a document actually pulled in. Without this, saving anything anywhere under
 		// UI/ reloads every open document, including the mock data and notes nothing reads.
-		if (!Dependencies.Contains(Path))
+		// A ramp is exempt: one that was missing when a document asked for it was never opened.
+		if (!Dependencies.Contains(Path) && ClassifyChange(Path) != EChangeKind::Ramp)
 		{
 			continue;
 		}
@@ -231,14 +240,21 @@ bool FFolioHotReload::Flush(float)
 		case EChangeKind::Style:  bStyle = true; break;
 		case EChangeKind::Terms:  bTerms = true; break;
 		case EChangeKind::Machine: bMachine = true; break;
+		case EChangeKind::Ramp:   bRamp = true; break;
 		case EChangeKind::Asset:  bAsset = true; break;
 		default: break;
 		}
 	}
 
-	if (!bMarkup && !bStyle && !bTerms && !bMachine && !bAsset)
+	if (!bMarkup && !bStyle && !bTerms && !bMachine && !bRamp && !bAsset)
 	{
 		return false;
+	}
+
+	if (bRamp)
+	{
+		Folio::ClearRamps();
+		bMarkup = true;
 	}
 
 	// A machine keeps the state it is in across its own reload, so this is cheap and needs no rebuild.

@@ -4,6 +4,7 @@ import { elementContaining } from '../edit/rml';
 import { formatIfEditable } from '../lang/editor';
 import { monaco } from '../monaco';
 import { FileTabs } from '../FileTabs';
+import { RampFile } from '../RampEditor';
 import { host } from '../host';
 import { basename, extension, isUnder } from '../paths';
 import { FONT_EXTENSIONS, IMAGE_EXTENSIONS, peekModel, save, select, store } from '../session';
@@ -191,10 +192,13 @@ export function CodePanel() {
 
 	const asset = activeFile && (IMAGE_EXTENSIONS.has(extension(activeFile)) || FONT_EXTENSIONS.has(extension(activeFile))) ? activeFile : null;
 
+	const shipped = !!activeFile && !!project && project.folioRoot !== project.root && isUnder(project.folioRoot, activeFile);
+
 	return (
 		<div className="panel code-panel">
 			<FileTabs files={openFiles} active={activeFile} />
 			{asset && <AssetPreview path={asset} />}
+			{activeFile && extension(activeFile) === '.ramp' && <RampFile key={activeFile} path={activeFile} readOnly={shipped} />}
 			<div className="code-editor" ref={container} style={{ display: asset ? 'none' : undefined }} />
 		</div>
 	);

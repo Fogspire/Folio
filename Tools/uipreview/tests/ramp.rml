@@ -1,0 +1,32 @@
+<rml>
+<head>
+	<title>Colour ramps</title>
+	<link type="text/rcss" href="/folio/folio.rcss"/>
+	<style>
+		/*
+			Each pair is a row of `ramp` swatches over the linear-gradient with the same stops. A swatch is the colour
+			at its own centre, so the two rows have to line up.
+		*/
+		body { width: 100%; height: 100%; background-color: #202028; }
+		.row { display: flex; width: 500dp; height: 30dp; }
+		.row div { width: 50dp; height: 30dp; }
+		.gradient { width: 500dp; height: 30dp; margin-bottom: 20dp; }
+		#even { decorator: linear-gradient(to right, #dc3232, #f0c832, #3cc850); }
+		#placed, .placed { decorator: linear-gradient(to right, #dc3232 20%, #f0c832 30%, #32a0dc, #3cc850 90%); }
+		#hard { decorator: linear-gradient(to right, #ff0000, #00ff00 50%, #0000ff 50%, #ffffff); }
+		#faded { decorator: linear-gradient(to right, #ff0000, #0000ff00); }
+	</style>
+</head>
+<body data-model="ramp">
+	<div class="row"><div data-for="step : Steps" data-style-background-color="(it_index / 10 + 0.05) | ramp('#dc3232', '#f0c832', '#3cc850')"></div></div>
+	<div class="gradient" id="even"></div>
+	<div class="row"><div data-for="step : Steps" data-style-background-color="(it_index / 10 + 0.05) | ramp('rgb(220, 50, 50) 20%', '#f0c832 30%', '#32a0dc', '#3cc850 90%')"></div></div>
+	<div class="gradient" id="placed"></div>
+	<div class="row"><div data-for="step : Steps" data-style-background-color="(it_index / 10 + 0.05) | ramp('red', 'lime 50%', 'blue 50%', 'white')"></div></div>
+	<div class="gradient" id="hard"></div>
+	<div class="row"><div data-for="step : Steps" data-style-background-color="(it_index / 10 + 0.05) | ramp('red', '#0000ff00')"></div></div>
+	<div class="gradient" id="faded"></div>
+	<div class="row"><div data-for="step : Steps" data-style-background-color="(it_index / 10 + 0.05) | ramp('placed')"></div></div>
+	<div class="gradient placed"></div>
+</body>
+</rml>

@@ -630,7 +630,7 @@ function movedTo(path, moves) {
   const move = moves.find((entry) => isUnder(entry.from, path));
   return move ? move.to + path.slice(move.from.length) : null;
 }
-var PATH = /[^"'(),;<>{}\r\n:=]{1,260}?\.(?:rml|rcss|fsm|json|terms|png|jpg|tga|svg|ttf|otf)(?![-\w.])/gi;
+var PATH = /[^"'(),;<>{}\r\n:=]{1,260}?\.(?:rml|rcss|fsm|ramp|json|terms|png|jpg|tga|svg|ttf|otf)(?![-\w.])/gi;
 function pathsIn(text, rml) {
   let ranges = [{ from: 0, to: text.length }];
   if (rml) {

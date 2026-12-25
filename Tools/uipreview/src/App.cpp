@@ -26,6 +26,7 @@
 #include "FolioCore/FolioFlipbook.h"
 #include "FolioCore/FolioLineGraph.h"
 #include "FolioCore/FolioPath.h"
+#include "FolioCore/FolioRamp.h"
 #include "FolioCore/FolioScale.h"
 #include "FolioCore/FolioFilters.h"
 #include "FolioCore/FolioFontEffects.h"
@@ -303,6 +304,7 @@ bool App::Initialise()
 	// After the localizer, because a pseudo run inflates the terms as well. A place name that
 	// only overflows once it is substituted is exactly the layout this mode is looking for.
 	LoadTerms();
+	Folio::ClearRamps();
 
 	MountInputModel();
 	MountDataModel();
@@ -1314,14 +1316,14 @@ bool App::HandleFileChanges(const std::vector<std::string>& changed)
 		 * be in it. Every one of those is a change the author expects to see, and a reload of a
 		 * document that did not need one costs a frame.
 		 */
-		const bool markup = extension == ".rml" || extension == ".rcss" || extension == ".fsm";
+		const bool markup = extension == ".rml" || extension == ".rcss" || extension == ".fsm" || extension == ".ramp";
 
 		if (!markup && dependencies.find(path) == dependencies.end())
 			continue;
 
 		if (extension == ".fsm")
 			reload_machines = true;
-		else if (extension == ".rml")
+		else if (extension == ".rml" || extension == ".ramp")
 			rebuild_document = true;
 		else if (extension == ".rcss")
 			reload_styles = true;
@@ -1383,6 +1385,7 @@ void App::RebuildDocument()
 {
 	const DocumentState state = CaptureDocumentState(context, document);
 
+	Folio::ClearRamps();
 	behaviours.Detach();
 	machines.Detach();
 	// Unloaded rather than closed, which would play the document's exit-animations first.

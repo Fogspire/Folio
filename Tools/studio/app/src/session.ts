@@ -12,6 +12,7 @@ import { basename, dirname, extension, isUnder, join, relativeTo, stem } from '.
 import { loadSettings, saveSettings, Settings } from './settings';
 import { createStore } from './store';
 import { blankMachine } from './edit/fsm';
+import { defaultStops, formatRampFile } from './edit/ramp';
 
 export interface Reveal {
 	path: string;
@@ -210,11 +211,11 @@ export const INSPECTED_PROPERTIES = [
 	'overflow-x', 'overflow-y', 'transform', 'filter', 'box-shadow', 'decorator', 'font-effect', 'transition',
 ];
 
-const TEXT_EXTENSIONS = new Set(['.rml', '.rcss', '.fsm', '.json', '.terms', '.md', '.txt']);
+const TEXT_EXTENSIONS = new Set(['.rml', '.rcss', '.fsm', '.ramp', '.json', '.terms', '.md', '.txt']);
 /** Files a tab shows a picture of, or a specimen of, rather than their text. */
 export const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.svg']);
 export const FONT_EXTENSIONS = new Set(['.ttf', '.otf']);
-const LISTED_EXTENSIONS = new Set(['.rml', '.rcss', '.fsm', '.json', '.terms', '.png', '.jpg', '.tga', '.svg', '.ttf', '.otf']);
+const LISTED_EXTENSIONS = new Set(['.rml', '.rcss', '.fsm', '.ramp', '.json', '.terms', '.png', '.jpg', '.tga', '.svg', '.ttf', '.otf']);
 /** Folio directories the renderer reads from: stylesheets and recipes, fonts, examples and the plugin's mocks. */
 const FOLIO_DIRECTORIES = ['rcss', 'fonts', 'examples', 'UI'];
 
@@ -1238,6 +1239,15 @@ export function flushPush() {
 	}
 }
 
+/** Draws a file as if it held other text, without touching its buffer. Null puts back what the buffer holds. */
+export function previewText(path: string, text: string | null) {
+	const shown = text ?? models.get(key(path))?.getValue();
+	const paths = toWasm(path);
+	if (shown === undefined || !paths.length || !engine.isOpen) return;
+	for (const wasmPath of paths) engine.writeFile(wasmPath, shown);
+	engine.filesChanged(paths);
+}
+
 export async function getModel(path: string): Promise<monaco.editor.ITextModel | null> {
 	const existing = models.get(key(path));
 	if (existing) return existing;
@@ -1641,9 +1651,9 @@ const BLANK_DOCUMENT = `<rml>
 `;
 
 /** Creates an empty document or stylesheet in a directory of the project, and opens it. */
-export async function createFile(directory: string, name: string, kind: '.rml' | '.rcss' | '.fsm'): Promise<string | null> {
+export async function createFile(directory: string, name: string, kind: '.rml' | '.rcss' | '.fsm' | '.ramp'): Promise<string | null> {
 	const { project } = store.get();
-	const bare = name.trim().replace(/\.(rml|rcss|fsm)$/i, '');
+	const bare = name.trim().replace(/\.(rml|rcss|fsm|ramp)$/i, '');
 	if (!project || !bare) return null;
 
 	const target = join(directory, bare + kind);
@@ -1651,7 +1661,7 @@ export async function createFile(directory: string, name: string, kind: '.rml' |
 		setStatus(basename(target) + ' already exists');
 		return null;
 	}
-	await host.writeFile(target, kind === '.rml' ? BLANK_DOCUMENT.replace('TITLE', basename(bare)) : kind === '.fsm' ? blankMachine() : '');
+	await host.writeFile(target, kind === '.rml' ? BLANK_DOCUMENT.replace('TITLE', basename(bare)) : kind === '.fsm' ? blankMachine() : kind === '.ramp' ? formatRampFile(defaultStops()) : '');
 
 	// The watcher would deliver this too, but not before the file is opened below.
 	await onFilesChanged([target]);

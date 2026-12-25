@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatGradient, maskImageSource, opacityAt, parseGradient } from '../app/src/edit/gradient';
+import { colourAt, formatGradient, maskImageSource, parseGradient } from '../app/src/edit/gradient';
 
 const roundTrip = (text: string) => formatGradient(parseGradient(text)!);
 
@@ -50,9 +50,9 @@ describe('gradient', () => {
 
 	it('blends opacity between stops', () => {
 		const stops = parseGradient('linear-gradient(#ffffff 20%, #ffffff00 60%)')!.stops;
-		expect(opacityAt(stops, 0)).toBe(1);
-		expect(opacityAt(stops, 40)).toBeCloseTo(0.5);
-		expect(opacityAt(stops, 100)).toBe(0);
+		expect(colourAt(stops, 0).a).toBe(1);
+		expect(colourAt(stops, 40).a).toBeCloseTo(0.5);
+		expect(colourAt(stops, 100).a).toBe(0);
 	});
 
 	it('names the file or sprite of an image mask', () => {

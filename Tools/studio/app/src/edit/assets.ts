@@ -130,7 +130,7 @@ function movedTo(path: string, moves: Move[]): string | null {
 	return move ? move.to + path.slice(move.from.length) : null;
 }
 
-const PATH = /[^"'(),;<>{}\r\n:=]{1,260}?\.(?:rml|rcss|fsm|json|terms|png|jpg|tga|svg|ttf|otf)(?![-\w.])/gi;
+const PATH = /[^"'(),;<>{}\r\n:=]{1,260}?\.(?:rml|rcss|fsm|ramp|json|terms|png|jpg|tga|svg|ttf|otf)(?![-\w.])/gi;
 
 /** Every path written in a text, shortest reading last: one with a space in it may be a word and then a path. */
 function pathsIn(text: string, rml: boolean): Span[][] {

@@ -406,9 +406,10 @@ bool UFolioMarkerDocument::Project(float& OutOpacity)
 
 bool UFolioMarkerDocument::GetScreenRect(FVector2D& TopLeft, FVector2D& RectSize) const
 {
-	TopLeft = bOnScreen ? ScreenTopLeft : FVector2D::ZeroVector;
-	RectSize = bOnScreen ? ScreenSize : FVector2D::ZeroVector;
-	return bOnScreen;
+	const bool bDrawn = IsOnScreen();
+	TopLeft = bDrawn ? ScreenTopLeft : FVector2D::ZeroVector;
+	RectSize = bDrawn ? ScreenSize : FVector2D::ZeroVector;
+	return bDrawn;
 }
 
 void UFolioMarkerDocument::RequestWorkerUpdates()

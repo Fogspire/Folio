@@ -278,9 +278,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Folio")
 	FVector2D GetLaidOutSize() const;
 
-	/** Whether it drew last frame: on screen, in front of the camera, and not faded out. */
+	/**
+	 * Whether it draws: visible, on screen, in front of the camera, and not faded out. Visibility is asked for
+	 * here too, as bOnScreen stands still while the game is paused.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Folio")
-	bool IsOnScreen() const { return bOnScreen; }
+	bool IsOnScreen() const { return bOnScreen && IsVisible(); }
 
 	/** Every registered marker. The layer widget walks this; a game has no reason to. */
 	static const TArray<UFolioMarkerDocument*>& GetLive();
@@ -301,8 +304,8 @@ public:
 		mutable TSharedPtr<struct FFolioMarkerPaint> Paint;
 	};
 
-	/** Null when the marker did not draw this frame. */
-	const FPlacement* GetPlacement() const { return bOnScreen ? &Placement : nullptr; }
+	/** Null when the marker does not draw this frame. */
+	const FPlacement* GetPlacement() const { return IsOnScreen() ? &Placement : nullptr; }
 
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;

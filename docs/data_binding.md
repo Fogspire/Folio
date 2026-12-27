@@ -190,6 +190,8 @@ Three element types work:
 | `TArray<UObject*>` | The same, from the **declared** class. A derived element's extra properties are not visible, because a member name resolves against one shape. |
 | `TArray<float>`, `TArray<FString>`, … | The element itself: `{{ tag }}`, no member. |
 
+A row can have its own image too. [Images from game data](images.md#images-from-game-data) has an example.
+
 Arrays are read only. An element is mirrored, so a write would land on the copy; bind a command and change the array in C++ instead.
 
 **Changing the length is a change.** Appending, removing or emptying dirties the array, and `data-for` rebuilds its children rather than reusing them against stale values. That also means a list that churns every frame relays out every frame; a kill feed of five rows is nothing, five hundred nameplates is not. See **[performance](performance_profiling.md)**.

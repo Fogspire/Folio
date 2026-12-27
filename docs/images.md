@@ -102,6 +102,34 @@ Photographic or many-coloured art has no vector option: a distance field is cove
 
 `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa` all work. `hsl()`, `hsla()`, `lab()`, `lch()`, `oklab()`, `oklch()` and the HTML colour names are accepted too.
 
+## Images from game data
+
+To let game data pick the image, bind a string that holds the image's source. In the row struct from [Lists](data_binding.md#lists), that is an `FString`:
+
+```cpp
+UPROPERTY(BlueprintReadOnly, Category = "HUD") FString Icon;
+UPROPERTY(BlueprintReadOnly, Category = "HUD") int32 Count = 0;
+```
+
+```html
+<div data-for="item : Items">
+	<img data-attr-src="item.Icon"/>
+	<span>{{ item.Count }}</span>
+</div>
+```
+
+Use `data-attr-src`, because `{{ braces }}` only work in text. In the mock file, write the path as an ordinary string:
+
+```json
+{ "Items": [ { "Count": 3, "Icon": "/UI/art/grenade.png" } ] }
+```
+
+| The image is | Set the string to | Bind it with |
+|---|---|---|
+| A file in `UI/` | `/UI/art/grenade.png` | `data-attr-src` |
+| A sprite | `icon_grenade` | `data-attr-sprite` |
+| An Unreal texture | `folio://hud/grenade`, after [registering it](#textures-the-game-provides) | `data-attr-src` |
+
 ## Textures the game provides
 
 A scene capture, a rendered inventory item or a video frame has no path for a document to name. Register the texture and name it with the `folio://` scheme:
@@ -166,6 +194,8 @@ RmlUi caches a texture by its path and never looks at the file again, so a re-pa
 **A game texture shows another screen's picture.** Two documents named the same texture and the last registration won. The log says `texture '<name>' was registered as '<old>' and is now '<new>'. Names are global, so every document asking for it gets the new one. Prefix by screen to keep them apart.`
 
 **A game texture is a placeholder in `uipreview`.** The preview has no engine. Put a PNG at `UI/art/preview/<name>.png` to draw that instead.
+
+**A bound image is a placeholder, and the name on it ends in a quote mark.** The string in the mock file has escaped quotes, like `"\"/UI/art/grenade.png\""`. Write `"/UI/art/grenade.png"`.
 
 **A magenta box with a sprite's name across it.** The sprite does not resolve. Its name is listed in `ASSETS_WANTED.md` with the size it was drawn at; add the art and re-pack.
 

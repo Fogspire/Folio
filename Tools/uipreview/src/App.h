@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DataModel.h"
+#include "ImageCache.h"
 #include "InputScript.h"
 #include "Localization.h"
 #include "FontCache.h"
@@ -37,6 +38,11 @@ public:
 
 	bool Initialise();
 	int Run();
+
+	/** Starts with images an earlier App left, rather than decoding them again. Before Initialise. */
+	void AdoptImages(CachedImages images) { adopted_images = std::move(images); }
+	/** Leaves the decoded images in `heir` on destruction, for an App about to open on the same GL context. */
+	void LeaveImagesTo(CachedImages& heir) { image_heir = &heir; }
 
 	/**
 	 * Renders one frame, advancing the virtual clock by the configured step.
@@ -152,6 +158,8 @@ private:
 	/** Owned by the backend, which constructs them once the GL context exists. */
 	PreviewSystemInterface* system_interface = nullptr;
 	PreviewRenderInterface* render_interface = nullptr;
+	CachedImages adopted_images;
+	CachedImages* image_heir = nullptr;
 
 	MissingAssets missing_assets;
 	JsonDataModel data_model {diagnostics};

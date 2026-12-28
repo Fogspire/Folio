@@ -159,8 +159,14 @@ std::string Percent(const float coverage)
 	return std::to_string(int(std::lround(coverage * 100.0f))) + "%";
 }
 
-/** Decoded size below which an image is not worth a word: a 2048 square. */
+/** Decoded size at which an oversized image is worth a warning alone: a 2048 square. */
 constexpr double LargeImageBytes = 2048.0 * 2048.0 * 4.0;
+
+/** Decoded size at which a document's oversized images are worth a warning together. */
+constexpr double LargeTotalBytes = 64.0 * 1024.0 * 1024.0;
+
+/** Decoded size below which an image is never named, whatever the total: a 512 square. */
+constexpr double SmallImageBytes = 512.0 * 512.0 * 4.0;
 
 /** The screen a resized image still has to be sharp on. */
 constexpr float SharpWidth = 3840.0f;
@@ -169,7 +175,8 @@ constexpr float SharpHeight = 2160.0f;
 /**
  * Images far larger than the document ever draws them. Each costs its full size in memory, decoded,
  * and the time to decode it, which is what stalls a hot reload. Only once the size a 4K screen needs
- * is at most half the image: below that, resizing saves too little to be worth the warning.
+ * is at most half the image: below that, resizing saves too little to be worth the warning. Smaller
+ * images are named too once the oversized ones add up to as much as a few large ones.
  */
 void CheckImageSizes(const Options& options, App& app, Diagnostics& diagnostics, const Rml::Vector2i viewport)
 {
@@ -178,13 +185,28 @@ void CheckImageSizes(const Options& options, App& app, Diagnostics& diagnostics,
 		return;
 
 	const float to_sharp = std::max(SharpWidth / float(viewport.x), SharpHeight / float(viewport.y));
+	const auto decoded_bytes = [](const PreviewRenderInterface::ImageUse& image) {
+		return double(image.size.x) * double(image.size.y) * 4.0;
+	};
+
+	std::vector<PreviewRenderInterface::ImageUse> oversized;
+	double total = 0.0;
 	for (const PreviewRenderInterface::ImageUse& image : render->DrawnImages())
 	{
-		const double bytes = double(image.size.x) * double(image.size.y) * 4.0;
-		const float keep = std::min(1.0f, image.drawn_scale * to_sharp);
-		if (bytes < LargeImageBytes || keep > 0.5f)
+		if (decoded_bytes(image) < SmallImageBytes || image.drawn_scale * to_sharp > 0.5f)
 			continue;
 
+		oversized.push_back(image);
+		total += decoded_bytes(image);
+	}
+
+	for (const PreviewRenderInterface::ImageUse& image : oversized)
+	{
+		const double bytes = decoded_bytes(image);
+		if (bytes < LargeImageBytes && total < LargeTotalBytes)
+			continue;
+
+		const float keep = image.drawn_scale * to_sharp;
 		const int width = std::max(1, int(std::ceil(float(image.size.x) * keep)));
 		const int height = std::max(1, int(std::ceil(float(image.size.y) * keep)));
 		const int megabytes = int(std::lround(bytes / (1024.0 * 1024.0)));

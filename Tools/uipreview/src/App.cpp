@@ -85,7 +85,9 @@ App::~App()
 		Rml::Shutdown();
 
 	// The image cache outlives RmlUi's release of its textures, and has to go while the GL context is still here.
-	if (render_interface)
+	if (render_interface && image_heir)
+		*image_heir = render_interface->TakeImages();
+	else if (render_interface)
 		render_interface->ReleaseImages();
 
 	Folio::ReleaseCore();
@@ -177,6 +179,7 @@ bool App::Initialise()
 		[this]() {
 			auto owned = Rml::MakeUnique<PreviewRenderInterface>(diagnostics, missing_assets);
 			owned->SetSlateColour(!options.after_tonemap);
+			owned->AdoptImages(std::move(adopted_images));
 			render_interface = owned.get();
 			return Rml::UniquePtr<RenderInterface_GL3>(std::move(owned));
 		},

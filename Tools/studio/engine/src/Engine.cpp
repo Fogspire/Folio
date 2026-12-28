@@ -446,9 +446,15 @@ public:
 	    noScreenEffects and contrast. */
 	bool Open(const std::string& settings_text)
 	{
-		Close();
-
 		const json settings = json::parse(settings_text, nullptr, false);
+
+		// The same document opened again, as a mock edit or the timeline does, draws the same images.
+		uipreview::CachedImages images;
+		if (app && settings.is_object() && settings.value("document", std::string()) == options.document
+			&& settings.value("root", std::string()) == options.root)
+			app->LeaveImagesTo(images);
+
+		Close();
 		if (!settings.is_object())
 			return false;
 
@@ -489,6 +495,7 @@ public:
 
 		diagnostics.Reset();
 		app = std::make_unique<uipreview::App>(options, diagnostics);
+		app->AdoptImages(std::move(images));
 
 		if (!app->Initialise() || !app->GetDocument())
 		{

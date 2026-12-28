@@ -2118,6 +2118,10 @@ select {
 	border-left: 2px solid var(--error);
 }
 
+.warning-banner {
+	border-left: 2px solid var(--warning);
+}
+
 .crash-detail {
 	color: var(--text-dim);
 	user-select: text;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FilterProgram.h"
+#include "ImageCache.h"
 #include "MsdfProgram.h"
 
 #include "FolioCore/FolioEdgeSkirt.h"
@@ -13,6 +14,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace uipreview {
@@ -90,6 +92,11 @@ public:
 	/** Frees every cached image. Before the GL context goes. */
 	void ReleaseImages();
 
+	/** Hands over every cached image, textures included. Call after Rml::Shutdown, which releases textures through this cache. */
+	CachedImages TakeImages() { return std::exchange(images, {}); }
+	/** Starts the cache with images another renderer decoded, skipping any whose texture this GL context lacks. */
+	void AdoptImages(CachedImages adopted);
+
 	struct ImageUse {
 		std::string source;
 		Rml::Vector2i size;
@@ -133,19 +140,7 @@ private:
 	Diagnostics& diagnostics;
 	MissingAssets& missing_assets;
 
-	/**
-	 * Decoded PNGs by source, kept while RmlUi releases its textures on every reload. Decoding a large
-	 * image takes long enough to stall Studio on each pause in typing; comparing its bytes does not.
-	 */
-	struct CachedImage {
-		std::vector<unsigned char> encoded;
-		Rml::TextureHandle texture = {};
-		Rml::Vector2i size;
-		bool requested = false;
-		float drawn_scale = 0.0f;
-	};
-
-	std::map<std::string, CachedImage> images;
+	CachedImages images;
 	std::map<Rml::TextureHandle, std::string> image_sources;
 
 	/** The cached texture for these bytes, decoding them only when they differ from what is cached. */

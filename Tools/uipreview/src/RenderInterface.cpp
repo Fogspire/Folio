@@ -303,6 +303,20 @@ void PreviewRenderInterface::ReleaseImages()
 	image_sources.clear();
 }
 
+void PreviewRenderInterface::AdoptImages(CachedImages adopted)
+{
+	for (auto& [source, image] : adopted)
+	{
+		if (!glIsTexture((GLuint)image.texture))
+			continue;
+
+		image.requested = false;
+		image.drawn_scale = 0.0f;
+		image_sources[image.texture] = source;
+		images[source] = std::move(image);
+	}
+}
+
 std::vector<PreviewRenderInterface::ImageUse> PreviewRenderInterface::DrawnImages() const
 {
 	std::vector<ImageUse> out;

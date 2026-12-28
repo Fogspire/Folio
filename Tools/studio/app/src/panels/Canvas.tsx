@@ -2,6 +2,7 @@ import type { IDockviewPanelProps } from 'dockview-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { elementMenu, revealInCode } from '../commands';
 import { MARKUP_MIME } from '../dnd';
+import { showPanel } from '../dock';
 import { FileTabs } from '../FileTabs';
 import {
 	clearPreview, defaultTarget, deleteElement, dpRatio, elementsReachedBy, duplicate, elementText, insertInto, isEditable, LEAF_TAGS, moveInto, previewStyle,
@@ -17,6 +18,9 @@ import {
 	isLibraryDocument, MIN_ZOOM, restart, seekTimeline, select, setCulture, setEditing, setHover, setPlayer, setRenderScale, setTimelinePlaying, setViewport, setZoom, store,
 	toggleTimeline, updateSettings,
 } from '../session';
+
+/** The most one frame moves a playing timeline, in seconds, so a stall does not skip the animation being watched. */
+const MAX_TIMELINE_STEP = 0.05;
 
 const SIZES: [string, number, number][] = [
 	['1920 × 1080', 1920, 1080],
@@ -826,6 +830,28 @@ function LibraryBanner({ path }: { path: string }) {
 	);
 }
 
+/** Says so where the lag is felt when the document draws images far larger than it needs. Problems has the detail. */
+function LargeImageBanner() {
+	const images = store.use((state) => state.checks).filter((entry) => entry.code === 'W-PERF-OVERSIZEDIMAGE');
+	const [hidden, setHidden] = useState('');
+	const shown = images.map((entry) => entry.data?.path).sort().join('|');
+	if (!images.length || shown === hidden) return null;
+
+	const { path, width, height } = images[0].data!;
+	return (
+		<div className="library-banner warning-banner" role="status">
+			<span>
+				{images.length === 1
+					? <><b>{basename(String(path))}</b> is {width} × {height}, far larger than it is drawn. It can slow down Studio and the game.</>
+					: <><b>{images.length} images</b> are far larger than they are drawn. They can slow down Studio and the game.</>}
+			</span>
+			<span className="spacer" />
+			<button className="button" onClick={() => showPanel('problems')} title="Problems lists each image and the size that is enough">Show in Problems</button>
+			<button className="button" onClick={() => setHidden(shown)}>Hide</button>
+		</div>
+	);
+}
+
 function TimelineBar() {
 	const timeline = store.use((state) => state.timeline);
 	const duration = store.use((state) => state.settings.timelineDuration);
@@ -920,7 +946,7 @@ export function CanvasPanel(props: IDockviewPanelProps) {
 			if (!engine.isOpen || document.visibilityState !== 'visible') return;
 			if (!props.api.isVisible && clockWatchers.value === 0) return;
 			// The timeline owns the clock while it is open, and draws only when it moves.
-			if (store.get().timeline) advanceTimeline(elapsed);
+			if (store.get().timeline) advanceTimeline(Math.min(elapsed, MAX_TIMELINE_STEP));
 			else engine.frame(time / 1000);
 		};
 		handle = requestAnimationFrame(tick);
@@ -1007,6 +1033,7 @@ export function CanvasPanel(props: IDockviewPanelProps) {
 			<Toolbar scale={scale} />
 			<TimelineBar />
 			<CrashBanner />
+			<LargeImageBanner />
 			{documentPath && isLibraryDocument(documentPath) && <LibraryBanner path={documentPath} />}
 			<div className={'canvas-viewport' + (panning ? ' panning' : '')} ref={viewport} onMouseDownCapture={startPan} onAuxClick={(event) => event.preventDefault()}>
 				<div className={'canvas-stage' + (background === 'none' ? ' checker' : '')} ref={stage} style={{ background: background === 'none' ? undefined : background, width: width * scale, height: height * scale, transform: pan.x || pan.y ? `translate(${pan.x}px, ${pan.y}px)` : undefined, visibility: documentOpen ? 'visible' : 'hidden' }}>

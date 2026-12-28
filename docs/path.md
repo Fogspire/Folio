@@ -31,6 +31,24 @@ Every path above is in `examples/path_styles.rml`, with its data in `UI/mock/pat
 
 The gradient is laid out over the content box, as a decorator's is over its element. A gauge's arc is shaded by where it is in the box, and its colours stay in place as the arc grows. `Tools/uipreview/tests/path_paint.rml` has one of each.
 
+### A panel and border that fade out
+
+Borders can't take a gradient, but one path can draw the panel and its border, and fade both without a `mask-image`:
+
+```html
+<path class="panel" viewbox="0 0 220 340" d="M 28 0 H 220 L 192 340 H 0 Z"/>
+```
+
+```css
+.panel {
+	display: block; width: 220dp; height: 340dp; path-width: 3dp;
+	path-fill: linear-gradient(to bottom, #26262600, #262626 45%);
+	path-stroke: linear-gradient(to bottom, #b0b0b000, #b0b0b0 45%);
+}
+```
+
+Fade to the same colour with `00` alpha. Only the path fades, so text or images on top of it need their own fade.
+
 ## Attributes
 
 | | |

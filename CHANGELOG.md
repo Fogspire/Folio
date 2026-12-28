@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.7.1
 * Folio Studio doesn't load a document's images again when you edit its mock data or open the timeline. Large PNGs made it freeze each time
 * The timeline in Folio Studio plays from the start after a slow load. It skipped ahead by the time the load took
 * Folio Studio's canvas shows a notice when a document draws images far larger than it needs
 * `W-PERF-OVERSIZEDIMAGE` also warns about smaller PNGs when a document's oversized images add up to 64 MB
+* Markers you hide while the game is paused disappear straight away. They stayed on screen until it resumed
 
 ## 2.7.0
 * `ramp` picks a colour off a gradient from a bound value, like a colour ramp in a material: `data-style-background-color="Health | ramp('#d9534f', '#f0c832', '#63c98a')"`. See [data binding](docs/data_binding.md#a-colour-from-a-value)
